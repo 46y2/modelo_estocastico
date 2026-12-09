@@ -1,0 +1,1342 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>46 &amp; 2 · Cadenas de Markov Absorbibles — IPLACEX (2027–2030)</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --bg-primary: #142024;
+      --bg-secondary: #1b2a2f;
+      --bg-card: #182529;
+      --bg-elevated: #213238;
+      --accent-red: #ff543e;
+      --accent-red-soft: rgba(255, 84, 62, 0.16);
+      --accent-red-border: rgba(255, 84, 62, 0.45);
+      --text-white: #ffffff;
+      --text-muted: #9eb0b6;
+      --text-dim: #6f8289;
+      --line-subtle: rgba(255, 255, 255, 0.09);
+      --line-strong: rgba(255, 255, 255, 0.18);
+      --emerald: #4fd1a5;
+      --amber: #f5b942;
+      --sky: #6bc4ff;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background-color: var(--bg-primary);
+      color: var(--text-white);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Helvetica, Arial, sans-serif;
+      line-height: 1.45;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .app-shell {
+      max-width: 1440px;
+      margin: 0 auto;
+      padding: 28px 28px 56px;
+    }
+
+    /* Header */
+    .topbar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 20px;
+      padding-bottom: 22px;
+      border-bottom: 1px solid var(--line-strong);
+      margin-bottom: 26px;
+    }
+
+    .brand-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--accent-red);
+      margin-bottom: 8px;
+    }
+
+    .brand-tag .bar {
+      width: 22px;
+      height: 4px;
+      background: var(--accent-red);
+      display: inline-block;
+    }
+
+    h1 {
+      font-size: clamp(24px, 3.2vw, 38px);
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      line-height: 1.08;
+    }
+
+    h1 .hl {
+      color: var(--accent-red);
+    }
+
+    .subtitle {
+      color: var(--text-muted);
+      font-size: 14px;
+      margin-top: 8px;
+      max-width: 780px;
+    }
+
+    .header-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+    }
+
+    .btn {
+      background: var(--bg-elevated);
+      color: var(--text-white);
+      border: 1px solid var(--line-strong);
+      padding: 9px 14px;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .btn:hover {
+      border-color: var(--accent-red);
+      color: var(--text-white);
+    }
+
+    .btn-primary {
+      background: var(--accent-red);
+      border-color: var(--accent-red);
+      color: var(--text-white);
+    }
+
+    .btn-primary:hover {
+      background: #e3432e;
+      border-color: #e3432e;
+    }
+
+    /* Main Grid: Controls + Analytical Canvas */
+    .main-grid {
+      display: grid;
+      grid-template-columns: 360px 1fr;
+      gap: 22px;
+      align-items: start;
+    }
+
+    @media (max-width: 1060px) {
+      .main-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    /* Panels */
+    .panel {
+      background: var(--bg-card);
+      border: 1px solid var(--line-subtle);
+      padding: 20px;
+    }
+
+    .panel-header {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 16px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--line-subtle);
+    }
+
+    .panel-num {
+      font-size: 20px;
+      font-weight: 900;
+      color: var(--accent-red);
+      letter-spacing: -0.03em;
+      margin-right: 8px;
+    }
+
+    .panel-title {
+      font-size: 13px;
+      font-weight: 800;
+      letter-spacing: 0.09em;
+      text-transform: uppercase;
+      color: var(--text-white);
+    }
+
+    .panel-hint {
+      font-size: 11px;
+      color: var(--text-dim);
+    }
+
+    /* Controls */
+    .control-group {
+      margin-bottom: 16px;
+    }
+
+    .control-label-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      margin-bottom: 6px;
+    }
+
+    .control-label {
+      color: var(--text-muted);
+      font-weight: 600;
+    }
+
+    .control-val {
+      color: var(--text-white);
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      background: var(--bg-elevated);
+      padding: 2px 7px;
+      border: 1px solid var(--line-subtle);
+    }
+
+    select, input[type="number"] {
+      width: 100%;
+      background: var(--bg-elevated);
+      color: var(--text-white);
+      border: 1px solid var(--line-strong);
+      padding: 8px 10px;
+      font-size: 13px;
+      font-weight: 600;
+      outline: none;
+    }
+
+    select:focus, input[type="number"]:focus {
+      border-color: var(--accent-red);
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--accent-red);
+      cursor: pointer;
+    }
+
+    .divider {
+      height: 1px;
+      background: var(--line-subtle);
+      margin: 18px 0;
+    }
+
+    .preset-pills {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+
+    .pill-btn {
+      background: var(--bg-elevated);
+      border: 1px solid var(--line-subtle);
+      color: var(--text-muted);
+      padding: 8px 10px;
+      font-size: 11px;
+      font-weight: 700;
+      text-align: left;
+      cursor: pointer;
+      transition: all 0.14s ease;
+    }
+
+    .pill-btn.active {
+      border-color: var(--accent-red);
+      background: var(--accent-red-soft);
+      color: var(--text-white);
+    }
+
+    /* Right Workspace */
+    .workspace {
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    /* KPI Row */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 14px;
+    }
+
+    @media (max-width: 1220px) {
+      .kpi-grid {
+        grid-template-columns: repeat(2, 1fr);
+      }
+    }
+
+    @media (max-width: 560px) {
+      .kpi-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .kpi-card {
+      background: var(--bg-card);
+      border: 1px solid var(--line-subtle);
+      border-top: 3px solid var(--line-strong);
+      padding: 16px 18px;
+      position: relative;
+    }
+
+    .kpi-card.highlight {
+      border-top-color: var(--accent-red);
+    }
+
+    .kpi-num {
+      font-size: 11px;
+      font-weight: 800;
+      color: var(--accent-red);
+      letter-spacing: 0.1em;
+      margin-bottom: 4px;
+    }
+
+    .kpi-label {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.07em;
+      color: var(--text-muted);
+      margin-bottom: 8px;
+    }
+
+    .kpi-value {
+      font-size: 28px;
+      font-weight: 900;
+      letter-spacing: -0.02em;
+      font-variant-numeric: tabular-nums;
+      line-height: 1.1;
+    }
+
+    .kpi-delta {
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-top: 6px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .pos { color: var(--emerald); font-weight: 700; }
+    .neg { color: var(--accent-red); font-weight: 700; }
+    .warn { color: var(--amber); font-weight: 700; }
+
+    /* Charts Row */
+    .charts-grid {
+      display: grid;
+      grid-template-columns: 1.25fr 1fr;
+      gap: 18px;
+    }
+
+    @media (max-width: 1120px) {
+      .charts-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .chart-box {
+      position: relative;
+      height: 310px;
+      width: 100%;
+    }
+
+    /* Matrices & Tables */
+    .matrices-grid {
+      display: grid;
+      grid-template-columns: 1.15fr 0.85fr;
+      gap: 18px;
+    }
+
+    @media (max-width: 1120px) {
+      .matrices-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .table-wrap {
+      overflow-x: auto;
+      border: 1px solid var(--line-subtle);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    th, td {
+      padding: 9px 10px;
+      border-bottom: 1px solid var(--line-subtle);
+      border-right: 1px solid var(--line-subtle);
+      text-align: right;
+      white-space: nowrap;
+    }
+
+    th:first-child, td:first-child {
+      text-align: left;
+      font-weight: 700;
+      color: var(--text-white);
+      background: rgba(255, 255, 255, 0.02);
+    }
+
+    th {
+      background: var(--bg-elevated);
+      color: var(--text-muted);
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    tr:last-child td {
+      border-bottom: none;
+    }
+
+    .cell-abs {
+      color: var(--accent-red);
+      font-weight: 800;
+    }
+
+    .cell-grad {
+      color: var(--emerald);
+      font-weight: 800;
+    }
+
+    .note-box {
+      background: var(--bg-elevated);
+      border-left: 3px solid var(--accent-red);
+      padding: 12px 14px;
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-top: 12px;
+    }
+
+    .note-box strong {
+      color: var(--text-white);
+    }
+
+    .crm-bar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      background: var(--bg-elevated);
+      border: 1px solid var(--accent-red-border);
+      padding: 12px 16px;
+      font-size: 12px;
+    }
+
+    code.json-preview {
+      display: block;
+      background: #0f181b;
+      border: 1px solid var(--line-subtle);
+      color: #c5d6dc;
+      padding: 12px;
+      font-size: 11px;
+      max-height: 170px;
+      overflow: auto;
+      white-space: pre;
+      margin-top: 10px;
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      background: var(--accent-red);
+      color: #ffffff;
+      font-weight: 700;
+      font-size: 12px;
+      padding: 10px 16px;
+      z-index: 99;
+      opacity: 0;
+      transform: translateY(8px);
+      transition: all 0.2s ease;
+      pointer-events: none;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Header -->
+    <header class="topbar">
+      <div>
+        <div class="brand-tag"><span class="bar"></span>46 &amp; 2 × OUTSIDE CO. · MODELOS ESTOCÁSTICOS</div>
+        <h1>Cadenas de <span class="hl">Markov Absorbibles</span> · IPLACEX</h1>
+        <p class="subtitle">
+          Simulación de transiciones bimestrales y horizonte 2027–2030 para el Programa de Beneficios (Iniciativa I09).
+          Calibrado a retención base 74,3% (Año 1) y 62,0% (6.º bimestre) con matriz fundamental $N=(I-Q)^{-1}$ y probabilidades de absorción $B=NR$.
+        </p>
+      </div>
+      <div class="header-actions">
+        <button class="btn" id="btnReset">Restablecer Base</button>
+        <button class="btn" id="btnCopyJson">Copiar Payload CRM</button>
+        <button class="btn btn-primary" id="btnSendCrm">Enviar a CRM / Control</button>
+      </div>
+    </header>
+
+    <!-- Main Layout -->
+    <div class="main-grid">
+      <!-- Left Parameter Panel -->
+      <aside class="panel">
+        <div class="panel-header">
+          <div><span class="panel-num">01</span><span class="panel-title">Parámetros y Escenario</span></div>
+          <span class="panel-hint">2027–2030</span>
+        </div>
+
+        <div class="control-group">
+          <div class="control-label-row">
+            <span class="control-label">Segmento de Estudiantes</span>
+          </div>
+          <select id="segmentSelect">
+            <option value="general">Cohorte General IPLACEX (Calibrado Base)</option>
+            <option value="trabajador">Trabajador Jornada Variable / Vespertino</option>
+            <option value="financiero">Alta Presión Financiera / Sin Beca Estatal</option>
+            <option value="temprano">Ingreso Temprano / Brecha 1.er Año</option>
+            <option value="continuidad">Avance Intermedio / Foco Empleabilidad</option>
+          </select>
+        </div>
+
+        <div class="control-group">
+          <div class="control-label-row">
+            <span class="control-label">Paquete de Beneficios (I09)</span>
+          </div>
+          <div class="preset-pills" id="benefitPresets">
+            <button class="pill-btn active" data-preset="baseline">Sin Beneficio (Base)</button>
+            <button class="pill-btn" data-preset="retencion">Beca Condicionada + Cuotas</button>
+            <button class="pill-btn" data-preset="pertenencia">Comunidad + Tutorías + Salud</button>
+            <button class="pill-btn" data-preset="integral">Integral (Retención + Pertenencia)</button>
+          </div>
+        </div>
+
+        <div class="divider"></div>
+
+        <div class="control-group">
+          <div class="control-label-row">
+            <span class="control-label">Cohorte Inicial (Alumnos)</span>
+            <span class="control-val" id="valCohort">10,000</span>
+          </div>
+          <input type="range" id="cohortSize" min="1000" max="50000" step="500" value="10000" />
+        </div>
+
+        <div class="control-group">
+          <div class="control-label-row">
+            <span class="control-label">Adopción Efectiva del Beneficio</span>
+            <span class="control-val" id="valAdoption">38%</span>
+          </div>
+          <input type="range" id="adoptionRate" min="5" max="85" step="1" value="38" />
+        </div>
+
+        <div class="control-group">
+          <div class="control-label-row">
+            <span class="control-label">Reducción Riesgo / Churn (Uplift)</span>
+            <span class="control-val" id="valChurnReduction">22%</span>
+          </div>
+          <input type="range" id="churnReduction" min="0" max="60" step="1" value="22" />
+        </div>
+
+        <div class="control-group">
+          <div class="control-label-row">
+            <span class="control-label">Impulso a Titulación / Egreso</span>
+            <span class="control-val" id="valGradBoost">+14%</span>
+          </div>
+          <input type="range" id="gradBoost" min="0" max="45" step="1" value="14" />
+        </div>
+
+        <div class="control-group">
+          <div class="control-label-row">
+            <span class="control-label">Costo Bimestral por Alumno Activo ($)</span>
+            <span class="control-val" id="valCost">$14,500</span>
+          </div>
+          <input type="range" id="costPerStudent" min="2000" max="60000" step="500" value="14500" />
+        </div>
+
+        <div class="control-group">
+          <div class="control-label-row">
+            <span class="control-label">Margen Neto Bimestral / Alumno ($)</span>
+            <span class="control-val" id="valMargin">$95,000</span>
+          </div>
+          <input type="range" id="marginPerStudent" min="30000" max="220000" step="2500" value="95000" />
+        </div>
+
+        <div class="control-group">
+          <div class="control-label-row">
+            <span class="control-label">Horizonte de Simulación (Bimestres)</span>
+            <span class="control-val" id="valSteps">24 bim. (4 años)</span>
+          </div>
+          <input type="range" id="horizonSteps" min="6" max="30" step="1" value="24" />
+        </div>
+
+        <div class="note-box">
+          <strong>Supuesto de trabajo (Pre-encuesta):</strong> Los parámetros de segmentos y sensibilidad son rangos iniciales de trabajo para <em>focus groups</em> y encuestas SES/IPLACEX (2027).
+        </div>
+      </aside>
+
+      <!-- Right Analytical Canvas -->
+      <section class="workspace">
+        <!-- 4 KPI Cards -->
+        <div class="kpi-grid">
+          <div class="kpi-card highlight">
+            <div class="kpi-num">01</div>
+            <div class="kpi-label">Retención al 6.º Bimestre</div>
+            <div class="kpi-value" id="kpiB6Ret">--%</div>
+            <div class="kpi-delta" id="kpiB6Delta">Base 62,0% · --</div>
+          </div>
+
+          <div class="kpi-card highlight">
+            <div class="kpi-num">02</div>
+            <div class="kpi-label">Prob. Absorción Deserción</div>
+            <div class="kpi-value" id="kpiAbsChurn">--%</div>
+            <div class="kpi-delta" id="kpiAbsChurnDelta">vs Base --%</div>
+          </div>
+
+          <div class="kpi-card">
+            <div class="kpi-num">03</div>
+            <div class="kpi-label">Bimestres Esperados Activo</div>
+            <div class="kpi-value" id="kpiExpectedSteps">--</div>
+            <div class="kpi-delta" id="kpiExpectedStepsDelta">Matriz fundamental $N=(I-Q)^{-1}$</div>
+          </div>
+
+          <div class="kpi-card">
+            <div class="kpi-num">04</div>
+            <div class="kpi-label">Margen Neto Incremental</div>
+            <div class="kpi-value" id="kpiNetMargin">$--</div>
+            <div class="kpi-delta" id="kpiNetMarginDelta">ROI Beneficios: --%</div>
+          </div>
+        </div>
+
+        <!-- Charts Grid -->
+        <div class="charts-grid">
+          <div class="panel">
+            <div class="panel-header">
+              <div><span class="panel-num">02</span><span class="panel-title">Trayectoria de Estados por Bimestre</span></div>
+              <span class="panel-hint">Activo, Riesgo, Desertor, Egresado</span>
+            </div>
+            <div class="chart-box">
+              <canvas id="trajectoryChart"></canvas>
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-header">
+              <div><span class="panel-num">03</span><span class="panel-title">Absorción Final: Base vs. Con Beneficios</span></div>
+              <span class="panel-hint">Distribución terminal de la cohorte</span>
+            </div>
+            <div class="chart-box">
+              <canvas id="absorptionChart"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <!-- Matrices Grid -->
+        <div class="matrices-grid">
+          <div class="panel">
+            <div class="panel-header">
+              <div><span class="panel-num">04</span><span class="panel-title">Matriz de Transición Bimestral $P$ (Con Beneficios)</span></div>
+              <span class="panel-hint">3 Transitorios + 2 Absorbentes</span>
+            </div>
+            <div class="table-wrap">
+              <table id="transitionTable"></table>
+            </div>
+            <div class="note-box">
+              <strong>Estados:</strong> <code>S0</code> Activo al día · <code>S1</code> En riesgo (académico/financiero) · <code>S2</code> Congelado/Moroso · <code>A1</code> Desertor (absorbible) · <code>A2</code> Egresado/Titulado (absorbible).
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-header">
+              <div><span class="panel-num">05</span><span class="panel-title">Matriz Fundamental $N=(I-Q)^{-1}$ &amp; Absorción $B=NR$</span></div>
+              <span class="panel-hint">Bimestres esperados y destino final</span>
+            </div>
+            <div class="table-wrap">
+              <table id="fundamentalTable"></table>
+            </div>
+            <div class="note-box">
+              <strong>Lectura ejecutiva:</strong> Cada fila de $B$ indica la probabilidad de terminar en <em>Desertor</em> o <em>Egresado</em> partiendo desde cada estado transitorio.
+            </div>
+          </div>
+        </div>
+
+        <!-- CRM / Control de Gestión Integration Bridge -->
+        <div class="panel">
+          <div class="panel-header">
+            <div><span class="panel-num">06</span><span class="panel-title">Integración CRM / Control de Gestión (Módulo Predictivo)</span></div>
+            <span class="panel-hint">Contrato JSON · 46y2/control_de_proyectos</span>
+          </div>
+          <div class="crm-bar">
+            <span>Estado del enlace: <strong id="crmStatus" class="warn">Listo para exportar / postMessage</strong></span>
+            <span id="crmTimestamp" style="color: var(--text-dim);">Sin envío aún</span>
+          </div>
+          <code class="json-preview" id="crmPayloadBox"></code>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    // Estados:
+    // Transitorios (Q): 0 = Activo al día, 1 = En riesgo, 2 = Congelado/Moroso
+    // Absorbentes:     3 = Desertor (Absorbente), 4 = Egresado/Titulado (Absorbente)
+    const STATE_LABELS = [
+      "S0 · Activo",
+      "S1 · Riesgo",
+      "S2 · Congelado",
+      "A1 · Desertor",
+      "A2 · Egresado"
+    ];
+
+    const SEGMENTS = {
+      general: {
+        name: "Cohorte General IPLACEX",
+        // Calibrado para que la base ronde ~62% activos/retenidos en bimestre 6 y ~74.3% retención anual equivalente
+        baseQ: [
+          [0.845, 0.085, 0.015],
+          [0.240, 0.540, 0.075],
+          [0.140, 0.160, 0.480]
+        ],
+        baseR: [
+          [0.043, 0.012],
+          [0.135, 0.010],
+          [0.215, 0.005]
+        ],
+        adoptionDefault: 38,
+        churnRedDefault: 22,
+        gradBoostDefault: 14,
+        costDefault: 14500
+      },
+      trabajador: {
+        name: "Trabajador Jornada Variable",
+        baseQ: [
+          [0.820, 0.105, 0.020],
+          [0.220, 0.520, 0.090],
+          [0.120, 0.150, 0.470]
+        ],
+        baseR: [
+          [0.045, 0.010],
+          [0.160, 0.010],
+          [0.255, 0.005]
+        ],
+        adoptionDefault: 42,
+        churnRedDefault: 25,
+        gradBoostDefault: 16,
+        costDefault: 15000
+      },
+      financiero: {
+        name: "Alta Presión Financiera",
+        baseQ: [
+          [0.800, 0.115, 0.025],
+          [0.200, 0.500, 0.105],
+          [0.110, 0.140, 0.450]
+        ],
+        baseR: [
+          [0.050, 0.010],
+          [0.185, 0.010],
+          [0.295, 0.005]
+        ],
+        adoptionDefault: 48,
+        churnRedDefault: 28,
+        gradBoostDefault: 12,
+        costDefault: 21000
+      },
+      temprano: {
+        name: "Ingreso Temprano (1.er Año)",
+        baseQ: [
+          [0.810, 0.110, 0.020],
+          [0.230, 0.510, 0.085],
+          [0.130, 0.145, 0.455]
+        ],
+        baseR: [
+          [0.048, 0.012],
+          [0.165, 0.010],
+          [0.265, 0.005]
+        ],
+        adoptionDefault: 40,
+        churnRedDefault: 24,
+        gradBoostDefault: 15,
+        costDefault: 16500
+      },
+      continuidad: {
+        name: "Avance Intermedio / Empleabilidad",
+        baseQ: [
+          [0.870, 0.065, 0.010],
+          [0.260, 0.540, 0.060],
+          [0.160, 0.150, 0.460]
+        ],
+        baseR: [
+          [0.030, 0.025],
+          [0.120, 0.020],
+          [0.220, 0.010]
+        ],
+        adoptionDefault: 34,
+        churnRedDefault: 18,
+        gradBoostDefault: 22,
+        costDefault: 12000
+      }
+    };
+
+    const PRESETS = {
+      baseline: { adoption: 5, churnRed: 0, gradBoost: 0, cost: 0 },
+      retencion: { adoption: 44, churnRed: 28, gradBoost: 12, cost: 18500 },
+      pertenencia: { adoption: 46, churnRed: 18, gradBoost: 20, cost: 11500 },
+      integral: { adoption: 52, churnRed: 32, gradBoost: 24, cost: 24000 }
+    };
+
+    const els = {
+      segmentSelect: document.getElementById("segmentSelect"),
+      benefitPresets: document.getElementById("benefitPresets"),
+      cohortSize: document.getElementById("cohortSize"),
+      adoptionRate: document.getElementById("adoptionRate"),
+      churnReduction: document.getElementById("churnReduction"),
+      gradBoost: document.getElementById("gradBoost"),
+      costPerStudent: document.getElementById("costPerStudent"),
+      marginPerStudent: document.getElementById("marginPerStudent"),
+      horizonSteps: document.getElementById("horizonSteps"),
+      valCohort: document.getElementById("valCohort"),
+      valAdoption: document.getElementById("valAdoption"),
+      valChurnReduction: document.getElementById("valChurnReduction"),
+      valGradBoost: document.getElementById("valGradBoost"),
+      valCost: document.getElementById("valCost"),
+      valMargin: document.getElementById("valMargin"),
+      valSteps: document.getElementById("valSteps"),
+      kpiB6Ret: document.getElementById("kpiB6Ret"),
+      kpiB6Delta: document.getElementById("kpiB6Delta"),
+      kpiAbsChurn: document.getElementById("kpiAbsChurn"),
+      kpiAbsChurnDelta: document.getElementById("kpiAbsChurnDelta"),
+      kpiExpectedSteps: document.getElementById("kpiExpectedSteps"),
+      kpiExpectedStepsDelta: document.getElementById("kpiExpectedStepsDelta"),
+      kpiNetMargin: document.getElementById("kpiNetMargin"),
+      kpiNetMarginDelta: document.getElementById("kpiNetMarginDelta"),
+      transitionTable: document.getElementById("transitionTable"),
+      fundamentalTable: document.getElementById("fundamentalTable"),
+      crmPayloadBox: document.getElementById("crmPayloadBox"),
+      crmStatus: document.getElementById("crmStatus"),
+      crmTimestamp: document.getElementById("crmTimestamp"),
+      btnReset: document.getElementById("btnReset"),
+      btnCopyJson: document.getElementById("btnCopyJson"),
+      btnSendCrm: document.getElementById("btnSendCrm"),
+      toast: document.getElementById("toast")
+    };
+
+    function showToast(msg) {
+      els.toast.textContent = msg;
+      els.toast.classList.add("show");
+      setTimeout(() => els.toast.classList.remove("show"), 2400);
+    }
+
+    function fmtCLP(n) {
+      return "$" + Math.round(n).toLocaleString("es-CL");
+    }
+
+    function fmtPct(v, dec = 1) {
+      return (v * 100).toFixed(dec) + "%";
+    }
+
+    // Inversión de matriz 3x3 (Gauss-Jordan)
+    function invert3x3(M) {
+      const n = 3;
+      const A = M.map((row, i) => [
+        ...row,
+        i === 0 ? 1 : 0,
+        i === 1 ? 1 : 0,
+        i === 2 ? 1 : 0
+      ]);
+
+      for (let col = 0; col < n; col++) {
+        let pivot = col;
+        for (let r = col + 1; r < n; r++) {
+          if (Math.abs(A[r][col]) > Math.abs(A[pivot][col])) pivot = r;
+        }
+        [A[col], A[pivot]] = [A[pivot], A[col]];
+        const div = A[col][col] || 1e-9;
+        for (let c = 0; c < 2 * n; c++) A[col][c] /= div;
+        for (let r = 0; r < n; r++) {
+          if (r !== col) {
+            const factor = A[r][col];
+            for (let c = 0; c < 2 * n; c++) A[r][c] -= factor * A[col][c];
+          }
+        }
+      }
+
+      return A.map(row => row.slice(n));
+    }
+
+    function multiplyMatrices(A, B) {
+      const rA = A.length, cA = A[0].length, cB = B[0].length;
+      const out = Array.from({ length: rA }, () => Array(cB).fill(0));
+      for (let i = 0; i < rA; i++) {
+        for (let k = 0; k < cA; k++) {
+          for (let j = 0; j < cB; j++) {
+            out[i][j] += A[i][k] * B[k][j];
+          }
+        }
+      }
+      return out;
+    }
+
+    // Construye matriz 5x5 a partir de Q (3x3) y R (3x2)
+    function buildFullMatrix(Q, R) {
+      return [
+        [Q[0][0], Q[0][1], Q[0][2], R[0][0], R[0][1]],
+        [Q[1][0], Q[1][1], Q[1][2], R[1][0], R[1][1]],
+        [Q[2][0], Q[2][1], Q[2][2], R[2][0], R[2][1]],
+        [0, 0, 0, 1, 0],
+        [0, 0, 0, 0, 1]
+      ];
+    }
+
+    // Aplica el efecto del programa de beneficios sobre Q y R
+    function applyBenefits(seg, adoptionPct, churnRedPct, gradBoostPct) {
+      const eff = (adoptionPct / 100);
+      const cRed = (churnRedPct / 100) * eff;
+      const gBoost = (gradBoostPct / 100) * eff;
+
+      const Q = seg.baseQ.map(r => [...r]);
+      const R = seg.baseR.map(r => [...r]);
+
+      for (let i = 0; i < 3; i++) {
+        // Reducir probabilidad de absorción en Deserción (R[i][0])
+        const deltaDesertor = R[i][0] * Math.min(0.75, cRed);
+        R[i][0] -= deltaDesertor;
+
+        // Aumentar probabilidad de absorción en Egreso (R[i][1])
+        const deltaEgreso = (0.045 * gBoost) * (i === 0 ? 0.6 : i === 1 ? 1.0 : 0.8);
+        R[i][1] += deltaEgreso;
+
+        // Reasignar ahorro de deserción hacia permanencia en S0 o S1
+        Q[i][0] += deltaDesertor * 0.65;
+        Q[i][1] += deltaDesertor * 0.35 - deltaEgreso * 0.4;
+
+        // Normalizar fila para asegurar suma = 1
+        const rowSum = Q[i][0] + Q[i][1] + Q[i][2] + R[i][0] + R[i][1];
+        Q[i] = Q[i].map(v => Math.max(0, v / rowSum));
+        R[i] = R[i].map(v => Math.max(0, v / rowSum));
+        const finalSum = Q[i][0] + Q[i][1] + Q[i][2] + R[i][0] + R[i][1];
+        Q[i][0] += (1 - finalSum);
+      }
+
+      return { Q, R, P: buildFullMatrix(Q, R) };
+    }
+
+    // Simula trayectorias bimestrales a partir de distribución inicial [1, 0, 0, 0, 0]
+    function simulateTrajectory(P, steps) {
+      let state = [1, 0, 0, 0, 0];
+      const history = [{ step: 0, dist: [...state] }];
+
+      for (let t = 1; t <= steps; t++) {
+        const next = [0, 0, 0, 0, 0];
+        for (let i = 0; i < 5; i++) {
+          for (let j = 0; j < 5; j++) {
+            next[j] += state[i] * P[i][j];
+          }
+        }
+        state = next;
+        history.push({ step: t, dist: [...state] });
+      }
+      return history;
+    }
+
+    // Calcula matriz fundamental N = (I - Q)^-1 y absorción B = N * R
+    function computeMarkovAnalytics(Q, R) {
+      const IminusQ = [
+        [1 - Q[0][0], -Q[0][1], -Q[0][2]],
+        [-Q[1][0], 1 - Q[1][1], -Q[1][2]],
+        [-Q[2][0], -Q[2][1], 1 - Q[2][2]]
+      ];
+      const N = invert3x3(IminusQ);
+      const B = multiplyMatrices(N, R);
+      const expectedStepsFromS0 = N[0][0] + N[0][1] + N[0][2];
+      return { N, B, expectedStepsFromS0 };
+    }
+
+    // Charts
+    const trajCtx = document.getElementById("trajectoryChart").getContext("2d");
+    const absCtx = document.getElementById("absorptionChart").getContext("2d");
+
+    const trajectoryChart = new Chart(trajCtx, {
+      type: "line",
+      data: {
+        labels: [],
+        datasets: [
+          {
+            label: "S0 · Activo (Con Beneficio)",
+            data: [],
+            borderColor: "#ffffff",
+            backgroundColor: "rgba(255,255,255,0.08)",
+            borderWidth: 2.4,
+            tension: 0.25,
+            pointRadius: 2
+          },
+          {
+            label: "S0 · Activo (Base)",
+            data: [],
+            borderColor: "#9eb0b6",
+            borderDash: [5, 5],
+            borderWidth: 1.8,
+            tension: 0.25,
+            pointRadius: 0
+          },
+          {
+            label: "A1 · Desertor (Con Beneficio)",
+            data: [],
+            borderColor: "#ff543e",
+            backgroundColor: "rgba(255,84,62,0.14)",
+            borderWidth: 2.4,
+            tension: 0.25,
+            pointRadius: 2
+          },
+          {
+            label: "A1 · Desertor (Base)",
+            data: [],
+            borderColor: "rgba(255,84,62,0.45)",
+            borderDash: [4, 4],
+            borderWidth: 1.5,
+            tension: 0.25,
+            pointRadius: 0
+          },
+          {
+            label: "A2 · Egresado (Con Beneficio)",
+            data: [],
+            borderColor: "#4fd1a5",
+            borderWidth: 2.2,
+            tension: 0.25,
+            pointRadius: 2
+          }
+        ]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        interaction: { mode: "index", intersect: false },
+        plugins: {
+          legend: {
+            labels: { color: "#d7e3e7", font: { size: 11 } }
+          }
+        },
+        scales: {
+          x: {
+            ticks: { color: "#9eb0b6", font: { size: 11 } },
+            grid: { color: "rgba(255,255,255,0.06)" }
+          },
+          y: {
+            min: 0,
+            max: 100,
+            ticks: {
+              color: "#9eb0b6",
+              font: { size: 11 },
+              callback: v => v + "%"
+            },
+            grid: { color: "rgba(255,255,255,0.06)" }
+          }
+        }
+      }
+    });
+
+    const absorptionChart = new Chart(absCtx, {
+      type: "bar",
+      data: {
+        labels: ["Desertor (A1)", "Egresado (A2)", "En Curso / Transitorio"],
+        datasets: [
+          {
+            label: "Escenario Base",
+            data: [0, 0, 0],
+            backgroundColor: "rgba(158, 176, 182, 0.35)",
+            borderColor: "#9eb0b6",
+            borderWidth: 1
+          },
+          {
+            label: "Con Programa Beneficios",
+            data: [0, 0, 0],
+            backgroundColor: ["#ff543e", "#4fd1a5", "#ffffff"],
+            borderColor: ["#ff543e", "#4fd1a5", "#ffffff"],
+            borderWidth: 1
+          }
+        ]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: {
+            labels: { color: "#d7e3e7", font: { size: 11 } }
+          }
+        },
+        scales: {
+          x: {
+            ticks: { color: "#d7e3e7", font: { size: 11 } },
+            grid: { display: false }
+          },
+          y: {
+            min: 0,
+            max: 100,
+            ticks: {
+              color: "#9eb0b6",
+              font: { size: 11 },
+              callback: v => v + "%"
+            },
+            grid: { color: "rgba(255,255,255,0.06)" }
+          }
+        }
+      }
+    });
+
+    function renderTables(P, N, B) {
+      // Tabla Transición 5x5
+      let tHtml = "<thead><tr><th>Desde \\ Hacia</th>";
+      STATE_LABELS.forEach(lbl => { tHtml += `<th>${lbl}</th>`; });
+      tHtml += "</tr></thead><tbody>";
+
+      for (let i = 0; i < 5; i++) {
+        tHtml += `<tr><td>${STATE_LABELS[i]}</td>`;
+        for (let j = 0; j < 5; j++) {
+          const val = P[i][j];
+          const cls = j === 3 ? "cell-abs" : j === 4 ? "cell-grad" : "";
+          tHtml += `<td class="${cls}">${(val * 100).toFixed(1)}%</td>`;
+        }
+        tHtml += "</tr>";
+      }
+      tHtml += "</tbody>";
+      els.transitionTable.innerHTML = tHtml;
+
+      // Tabla Fundamental N y Absorción B
+      const transNames = ["S0 · Activo", "S1 · Riesgo", "S2 · Congelado"];
+      let fHtml = "<thead><tr><th>Estado Inicial</th><th>N→S0</th><th>N→S1</th><th>N→S2</th><th>B · Desertor</th><th>B · Egresado</th></tr></thead><tbody>";
+      for (let i = 0; i < 3; i++) {
+        fHtml += `<tr>
+          <td>${transNames[i]}</td>
+          <td>${N[i][0].toFixed(2)}</td>
+          <td>${N[i][1].toFixed(2)}</td>
+          <td>${N[i][2].toFixed(2)}</td>
+          <td class="cell-abs">${(B[i][0] * 100).toFixed(1)}%</td>
+          <td class="cell-grad">${(B[i][1] * 100).toFixed(1)}%</td>
+        </tr>`;
+      }
+      fHtml += "</tbody>";
+      els.fundamentalTable.innerHTML = fHtml;
+    }
+
+    let latestCrmPayload = {};
+
+    function updateSimulation() {
+      const segKey = els.segmentSelect.value;
+      const seg = SEGMENTS[segKey];
+      const cohort = Number(els.cohortSize.value);
+      const adoption = Number(els.adoptionRate.value);
+      const churnRed = Number(els.churnReduction.value);
+      const gradBoost = Number(els.gradBoost.value);
+      const costStudent = Number(els.costPerStudent.value);
+      const marginStudent = Number(els.marginPerStudent.value);
+      const steps = Number(els.horizonSteps.value);
+
+      // Etiquetas de controles
+      els.valCohort.textContent = cohort.toLocaleString("es-CL");
+      els.valAdoption.textContent = adoption + "%";
+      els.valChurnReduction.textContent = churnRed + "%";
+      els.valGradBoost.textContent = "+" + gradBoost + "%";
+      els.valCost.textContent = fmtCLP(costStudent);
+      els.valMargin.textContent = fmtCLP(marginStudent);
+      const years = (steps / 6).toFixed(1).replace(".0", "");
+      els.valSteps.textContent = `${steps} bim. (${years} años)`;
+
+      // Escenario Base vs Con Beneficio
+      const baseP = buildFullMatrix(seg.baseQ, seg.baseR);
+      const ben = applyBenefits(seg, adoption, churnRed, gradBoost);
+
+      const baseHist = simulateTrajectory(baseP, steps);
+      const benHist = simulateTrajectory(ben.P, steps);
+
+      const baseAna = computeMarkovAnalytics(seg.baseQ, seg.baseR);
+      const benAna = computeMarkovAnalytics(ben.Q, ben.R);
+
+      // Retención en bimestre 6 (o último disponible si steps < 6)
+      const b6Idx = Math.min(6, steps);
+      // Retención operativa = Activos (S0) + En curso (S1 + S2) + Egresados (A2)
+      const baseB6Ret = 1 - baseHist[b6Idx].dist[3];
+      const benB6Ret = 1 - benHist[b6Idx].dist[3];
+      const b6DiffPp = (benB6Ret - baseB6Ret) * 100;
+
+      const baseAbsChurn = baseAna.B[0][0];
+      const benAbsChurn = benAna.B[0][0];
+      const churnDropPp = (benAbsChurn - baseAbsChurn) * 100;
+
+      // Bimestres activos/transitorios acumulados en horizonte
+      const sumActive = (hist) =>
+        hist.slice(1).reduce((acc, row) => acc + row.dist[0] + row.dist[1] + row.dist[2], 0);
+
+      const baseActiveBim = sumActive(baseHist) * cohort;
+      const benActiveBim = sumActive(benHist) * cohort;
+      const incrementalBim = Math.max(0, benActiveBim - baseActiveBim);
+
+      const benefitUsersBim = benHist.slice(1).reduce(
+        (acc, row) => acc + (row.dist[0] + row.dist[1]) * cohort * (adoption / 100),
+        0
+      );
+
+      const incrementalGrossMargin = incrementalBim * marginStudent;
+      const totalBenefitCost = benefitUsersBim * costStudent;
+      const netIncrementalMargin = incrementalGrossMargin - totalBenefitCost;
+      const roiPct = totalBenefitCost > 0 ? (netIncrementalMargin / totalBenefitCost) * 100 : 0;
+
+      // Actualizar KPIs
+      els.kpiB6Ret.textContent = (benB6Ret * 100).toFixed(1) + "%";
+      els.kpiB6Delta.innerHTML = `Base ${(baseB6Ret * 100).toFixed(1)}% · <span class="${b6DiffPp >= 0 ? "pos" : "neg"}">${b6DiffPp >= 0 ? "+" : ""}${b6DiffPp.toFixed(1)} pp</span> (Bim. ${b6Idx})`;
+
+      els.kpiAbsChurn.textContent = (benAbsChurn * 100).toFixed(1) + "%";
+      els.kpiAbsChurnDelta.innerHTML = `Base ${(baseAbsChurn * 100).toFixed(1)}% · <span class="${churnDropPp <= 0 ? "pos" : "neg"}">${churnDropPp.toFixed(1)} pp</span>`;
+
+      els.kpiExpectedSteps.textContent = benAna.expectedStepsFromS0.toFixed(1) + " bim.";
+      const stepDiff = benAna.expectedStepsFromS0 - baseAna.expectedStepsFromS0;
+      els.kpiExpectedStepsDelta.innerHTML = `Base ${baseAna.expectedStepsFromS0.toFixed(1)} bim. · <span class="${stepDiff >= 0 ? "pos" : "neg"}">${stepDiff >= 0 ? "+" : ""}${stepDiff.toFixed(1)}</span>`;
+
+      els.kpiNetMargin.textContent = fmtCLP(netIncrementalMargin);
+      els.kpiNetMarginDelta.innerHTML = `Costo prog: ${fmtCLP(totalBenefitCost)} · <span class="${roiPct >= 0 ? "pos" : "neg"}">ROI ${roiPct.toFixed(0)}%</span>`;
+
+      // Actualizar gráfico de trayectorias
+      trajectoryChart.data.labels = benHist.map(h => `B${h.step}`);
+      trajectoryChart.data.datasets[0].data = benHist.map(h => +(h.dist[0] * 100).toFixed(1));
+      trajectoryChart.data.datasets[1].data = baseHist.map(h => +(h.dist[0] * 100).toFixed(1));
+      trajectoryChart.data.datasets[2].data = benHist.map(h => +(h.dist[3] * 100).toFixed(1));
+      trajectoryChart.data.datasets[3].data = baseHist.map(h => +(h.dist[3] * 100).toFixed(1));
+      trajectoryChart.data.datasets[4].data = benHist.map(h => +(h.dist[4] * 100).toFixed(1));
+      trajectoryChart.update();
+
+      // Actualizar gráfico de absorción terminal en horizonte elegido
+      const lastBase = baseHist[steps].dist;
+      const lastBen = benHist[steps].dist;
+      const baseTrans = (lastBase[0] + lastBase[1] + lastBase[2]) * 100;
+      const benTrans = (lastBen[0] + lastBen[1] + lastBen[2]) * 100;
+
+      absorptionChart.data.datasets[0].data = [
+        +(lastBase[3] * 100).toFixed(1),
+        +(lastBase[4] * 100).toFixed(1),
+        +baseTrans.toFixed(1)
+      ];
+      absorptionChart.data.datasets[1].data = [
+        +(lastBen[3] * 100).toFixed(1),
+        +(lastBen[4] * 100).toFixed(1),
+        +benTrans.toFixed(1)
+      ];
+      absorptionChart.update();
+
+      // Actualizar tablas matriciales
+      renderTables(ben.P, benAna.N, benAna.B);
+
+      // Payload estructurado para CRM / Control de Gestión
+      latestCrmPayload = {
+        module: "predictive_models",
+        model_type: "absorbing_markov_chain",
+        client: "IPLACEX",
+        initiative: "I09_PDEI_2027_2030",
+        generated_at: new Date().toISOString(),
+        inputs: {
+          segment: segKey,
+          cohort_size: cohort,
+          adoption_rate_pct: adoption,
+          churn_reduction_pct: churnRed,
+          graduation_boost_pct: gradBoost,
+          cost_per_student_clp: costStudent,
+          margin_per_student_clp: marginStudent,
+          horizon_bimesters: steps
+        },
+        outputs: {
+          retention_b6_pct: +(benB6Ret * 100).toFixed(2),
+          retention_b6_delta_pp: +b6DiffPp.toFixed(2),
+          absorption_desertion_pct: +(benAbsChurn * 100).toFixed(2),
+          absorption_graduation_pct: +(benAna.B[0][1] * 100).toFixed(2),
+          expected_bimesters_in_transient: +benAna.expectedStepsFromS0.toFixed(2),
+          incremental_bimesters_students: Math.round(incrementalBim),
+          program_cost_clp: Math.round(totalBenefitCost),
+          net_incremental_margin_clp: Math.round(netIncrementalMargin),
+          roi_pct: +roiPct.toFixed(1)
+        }
+      };
+
+      els.crmPayloadBox.textContent = JSON.stringify(latestCrmPayload, null, 2);
+    }
+
+    // Listeners de controles
+    [
+      els.segmentSelect,
+      els.cohortSize,
+      els.adoptionRate,
+      els.churnReduction,
+      els.gradBoost,
+      els.costPerStudent,
+      els.marginPerStudent,
+      els.horizonSteps
+    ].forEach(input => input.addEventListener("input", updateSimulation));
+
+    els.benefitPresets.addEventListener("click", (e) => {
+      const btn = e.target.closest(".pill-btn");
+      if (!btn) return;
+      document.querySelectorAll(".pill-btn").forEach(p => p.classList.remove("active"));
+      btn.classList.add("active");
+      const preset = PRESETS[btn.dataset.preset];
+      if (!preset) return;
+      els.adoptionRate.value = preset.adoption;
+      els.churnReduction.value = preset.churnRed;
+      els.gradBoost.value = preset.gradBoost;
+      if (preset.cost > 0) els.costPerStudent.value = preset.cost;
+      updateSimulation();
+    });
+
+    els.btnReset.addEventListener("click", () => {
+      els.segmentSelect.value = "general";
+      els.cohortSize.value = 10000;
+      els.adoptionRate.value = 38;
+      els.churnReduction.value = 22;
+      els.gradBoost.value = 14;
+      els.costPerStudent.value = 14500;
+      els.marginPerStudent.value = 95000;
+      els.horizonSteps.value = 24;
+      document.querySelectorAll(".pill-btn").forEach(p => p.classList.remove("active"));
+      document.querySelector('.pill-btn[data-preset="baseline"]').classList.add("active");
+      updateSimulation();
+      showToast("Parámetros restablecidos");
+    });
+
+    els.btnCopyJson.addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(JSON.stringify(latestCrmPayload, null, 2));
+        showToast("JSON del modelo copiado al portapapeles");
+      } catch {
+        showToast("Selecciona el JSON del recuadro para copiar");
+      }
+    });
+
+    els.btnSendCrm.addEventListener("click", () => {
+      // Compatible con integración iframe / ventana padre en CRM / Control de Gestión
+      if (window.parent && window.parent !== window) {
+        window.parent.postMessage({ type: "46Y2_PREDICTIVE_MODEL_RESULT", payload: latestCrmPayload }, "*");
+      }
+      window.dispatchEvent(new CustomEvent("markovModelResult", { detail: latestCrmPayload }));
+      els.crmStatus.textContent = "Payload emitido al bus CRM";
+      els.crmStatus.className = "pos";
+      els.crmTimestamp.textContent = "Emitido: " + new Date().toLocaleTimeString("es-CL");
+      showToast("Resultado enviado al módulo de modelos predictivos");
+    });
+
+    // Inicialización
+    updateSimulation();
+  </script>
+</body>
+</html>

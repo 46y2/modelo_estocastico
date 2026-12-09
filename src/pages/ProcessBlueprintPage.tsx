@@ -1,0 +1,720 @@
+import { useEffect, useMemo, useState } from 'react';
+import {
+  type ClientDatasetProfile,
+  type IndustryKey,
+  type Language,
+  type SyntheticRecord,
+  type ThemeMode,
+} from '../data/advisoryData';
+import {
+  buildExecutiveReportMarkdown,
+  industryIntakeSpecs,
+  type ModelRouteRef,
+  pipelineSteps,
+  reportSections,
+} from '../data/processArchitectureData';
+
+interface ProcessBlueprintPageProps {
+  lang: Language;
+  theme: ThemeMode;
+  activeClient: ClientDatasetProfile;
+  records: SyntheticRecord[];
+  checkedIntakeByClient: Record<string, string[]>;
+  onToggleIntakeItem: (clientId: string, itemId: string) => void;
+  onNavigateModel: (route: ModelRouteRef | 'data') => void;
+}
+
+const INDUSTRY_TABS: { key: IndustryKey; es: string; en: string }[] = [
+  { key: 'education', es: 'Educación', en: 'Education' },
+  { key: 'metro_finance', es: 'Metro / Financiero', en: 'Metro & Finance' },
+  { key: 'airport', es: 'Aeropuerto', en: 'Airport Retail' },
+  { key: 'health', es: 'Salud', en: 'Healthcare' },
+  { key: 'gym', es: 'Gimnasios', en: 'Gyms' },
+  { key: 'sports_club', es: 'Clubes Deportivos', en: 'Sports Clubs' },
+];
+
+export function ProcessBlueprintPage({
+  lang,
+  theme,
+  activeClient,
+  records,
+  checkedIntakeByClient,
+  onToggleIntakeItem,
+  onNavigateModel,
+}: ProcessBlueprintPageProps) {
+  const [selectedStepIdx, setSelectedStepIdx] = useState<number>(0);
+  const [previewIndustry, setPreviewIndustry] = useState<IndustryKey>(activeClient.industry);
+  const [selectedReportIdx, setSelectedReportIdx] = useState<number>(0);
+  const [crmStatusMsg, setCrmStatusMsg] = useState<string>('');
+  const [crmTimestamp, setCrmTimestamp] = useState<string>('');
+  const [toastMsg, setToastMsg] = useState<string>('');
+
+  useEffect(() => {
+    setPreviewIndustry(activeClient.industry);
+    setCrmStatusMsg('');
+    setCrmTimestamp('');
+  }, [activeClient.id, activeClient.industry]);
+
+  const showToast = (msg: string) => {
+    setToastMsg(msg);
+    setTimeout(() => setToastMsg(''), 2400);
+  };
+
+  const activeStep = pipelineSteps[selectedStepIdx] || pipelineSteps[0];
+  const activeSpec = industryIntakeSpecs[previewIndustry];
+  const clientSpec = industryIntakeSpecs[activeClient.industry];
+  const checkedForClient = checkedIntakeByClient[activeClient.id] || [];
+  const checkedCount = clientSpec.requirements.filter((r) =>
+    checkedForClient.includes(r.id)
+  ).length;
+  const readinessPct = Math.round((checkedCount / Math.max(1, clientSpec.requirements.length)) * 100);
+
+  const isLight = theme === 'light';
+  const emeraldColor = isLight ? '#059669' : '#4FD1A5';
+  const amberColor = isLight ? '#B45309' : '#F5B942';
+
+  const latestCrmPayload = useMemo(
+    () => ({
+      module: 'process_architecture_blueprint',
+      firm: '46_&_2_x_Outside_Co',
+      client: activeClient.clientName.split('·')[0].split('—')[0].trim(),
+      client_id: activeClient.id,
+      industry: activeClient.industry,
+      time_unit: clientSpec.timeUnit[lang],
+      sample_records_n: records.length,
+      intake_readiness_pct: readinessPct,
+      verified_inputs: checkedForClient,
+      sequence: pipelineSteps.map((s) => ({
+        step: s.stepNum,
+        name: s.stepName[lang],
+        models: s.models.map((m) => m.route),
+      })),
+      report_structure_sections: reportSections.map((sec) => `${sec.num}. ${sec.title[lang]}`),
+    }),
+    [activeClient, clientSpec.timeUnit, lang, records.length, readinessPct, checkedForClient]
+  );
+
+  const handleDownloadCsvTemplate = () => {
+    const csv = `${activeSpec.sampleCsvHeader}\n${activeSpec.sampleCsvRows.join('\n')}\n`;
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `plantilla_insumos_${activeSpec.industry}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+    showToast(
+      lang === 'es'
+        ? `Plantilla CSV (${activeSpec.industry}) descargada`
+        : `CSV template (${activeSpec.industry}) downloaded`
+    );
+  };
+
+  const handleExportReportMd = () => {
+    const md = buildExecutiveReportMarkdown(activeClient, records.length, checkedForClient, lang);
+    const blob = new Blob([md], { type: 'text/markdown;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `informe_ejecutivo_${activeClient.id}.md`;
+    a.click();
+    URL.revokeObjectURL(url);
+    showToast(
+      lang === 'es'
+        ? 'Informe Ejecutivo (.md) de 7 secciones exportado'
+        : '7-Section Executive Report (.md) exported'
+    );
+  };
+
+  const handleCopyJson = async () => {
+    try {
+      await navigator.clipboard.writeText(JSON.stringify(latestCrmPayload, null, 2));
+      showToast(lang === 'es' ? 'Blueprint JSON copiado' : 'Blueprint JSON copied');
+    } catch {
+      showToast(
+        lang === 'es' ? 'Copia el JSON desde el panel inferior' : 'Copy JSON from bottom panel'
+      );
+    }
+  };
+
+  const handleSendCrm = () => {
+    if (window.parent && window.parent !== window) {
+      window.parent.postMessage({ type: '46Y2_PROCESS_BLUEPRINT_SYNC', payload: latestCrmPayload }, '*');
+    }
+    window.dispatchEvent(new CustomEvent('processBlueprintSync', { detail: latestCrmPayload }));
+    setCrmStatusMsg(lang === 'es' ? 'Blueprint sincronizado con CRM' : 'Blueprint synced to CRM');
+    setCrmTimestamp(
+      `${lang === 'es' ? 'Emitido:' : 'Sent:'} ${new Date().toLocaleTimeString(lang === 'es' ? 'es-CL' : 'en-US')}`
+    );
+    showToast(
+      lang === 'es'
+        ? 'Arquitectura de proceso sincronizada con 46y2/control_de_proyectos'
+        : 'Process architecture synced with 46y2/control_de_proyectos'
+    );
+  };
+
+  return (
+    <div className="site-container">
+      {toastMsg && (
+        <div
+          className="font-mono-tech"
+          style={{
+            position: 'fixed',
+            bottom: '22px',
+            right: '22px',
+            background: 'var(--coral)',
+            color: '#FFFFFF',
+            fontWeight: 700,
+            fontSize: '0.75rem',
+            padding: '0.65rem 1rem',
+            borderRadius: '8px',
+            boxShadow: '0 12px 28px rgba(0,0,0,0.45)',
+            zIndex: 300,
+          }}
+        >
+          {toastMsg}
+        </div>
+      )}
+
+      {/* TOP INSTITUTIONAL HEADER */}
+      <div
+        className="hud-panel"
+        style={{
+          marginBottom: '1.25rem',
+          display: 'flex',
+          flexWrap: 'wrap',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: '1rem',
+        }}
+      >
+        <div>
+          <div className="font-mono-tech" style={{ fontSize: '0.68rem', color: 'var(--coral)' }}>
+            46 &amp; 2 × OUTSIDE CO. · ARQUITECTURA DE PROCESO E INSUMOS
+          </div>
+          <h1
+            className="font-display"
+            style={{
+              fontSize: 'clamp(1.65rem, 2.7vw, 2.25rem)',
+              lineHeight: 1.02,
+              color: 'var(--text-white)',
+              marginTop: '0.2rem',
+            }}
+          >
+            {lang === 'es'
+              ? 'PIPELINE ESTOCÁSTICO Y REQUERIMIENTOS POR CLIENTE · '
+              : 'STOCHASTIC PIPELINE & CLIENT DATA INTAKE · '}
+            {activeClient.clientName.split('·')[0].split('—')[0].trim()}
+          </h1>
+          <p style={{ fontSize: '0.82rem', color: 'var(--text-silver)', marginTop: '0.3rem', maxWidth: '860px' }}>
+            {lang === 'es'
+              ? 'Define cómo trabajamos en esta suite (pipeline encadenado de 6 pasos), qué información exacta levantamos por industria (datos duros, proxies y supuestos pre-campo) y cómo se estructura el informe ejecutivo final de 7 secciones.'
+              : 'Defines our 6-step chained modeling workflow, exact information required per industry (hard data, behavioral proxies & pre-field priors), and the 7-section executive report contract.'}
+          </p>
+        </div>
+
+        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.55rem' }}>
+          <button
+            type="button"
+            className="btn-outline"
+            style={{ padding: '0.48rem 0.85rem', fontSize: '0.68rem' }}
+            onClick={handleDownloadCsvTemplate}
+          >
+            {lang === 'es' ? 'Plantilla CSV Industria' : 'Industry CSV Template'}
+          </button>
+          <button
+            type="button"
+            className="btn-outline"
+            style={{ padding: '0.48rem 0.85rem', fontSize: '0.68rem' }}
+            onClick={handleExportReportMd}
+          >
+            {lang === 'es' ? 'Exportar Informe (.md)' : 'Export Report (.md)'}
+          </button>
+          <button
+            type="button"
+            className="btn-outline"
+            style={{ padding: '0.48rem 0.85rem', fontSize: '0.68rem' }}
+            onClick={handleCopyJson}
+          >
+            {lang === 'es' ? 'Copiar JSON' : 'Copy JSON'}
+          </button>
+          <button
+            type="button"
+            className="btn-primary"
+            style={{ padding: '0.48rem 0.9rem', fontSize: '0.68rem' }}
+            onClick={handleSendCrm}
+          >
+            {lang === 'es' ? 'Sincronizar CRM' : 'Sync to CRM'}
+          </button>
+        </div>
+      </div>
+
+      {/* 4 KPI SUMMARY TILES */}
+      <div className="model-kpis-row" style={{ marginBottom: '1.25rem' }}>
+        <div className="kpi-tile coral-tile">
+          <div className="kpi-tile-lbl">
+            01 · {lang === 'es' ? 'PIPELINE METODOLÓGICO' : 'METHODOLOGICAL PIPELINE'}
+          </div>
+          <div className="kpi-tile-val">{lang === 'es' ? '6 Pasos' : '6 Steps'}</div>
+          <div className="kpi-tile-sub">
+            {lang === 'es'
+              ? '8 motores estocásticos encadenados'
+              : '8 chained stochastic engines'}
+          </div>
+        </div>
+
+        <div className="kpi-tile">
+          <div className="kpi-tile-lbl">
+            02 · {lang === 'es' ? 'UNIDAD DE TIEMPO ACTIVA' : 'ACTIVE TIME UNIT'}
+          </div>
+          <div className="kpi-tile-val" style={{ fontSize: '1.15rem', lineHeight: 1.25 }}>
+            {clientSpec.timeUnit[lang]}
+          </div>
+          <div className="kpi-tile-sub">{activeClient.industryLabel[lang]}</div>
+        </div>
+
+        <div className="kpi-tile ice-tile">
+          <div className="kpi-tile-lbl">
+            03 · {lang === 'es' ? 'MADUREZ DE INSUMOS' : 'INPUT READINESS'}
+          </div>
+          <div className="kpi-tile-val">{readinessPct}%</div>
+          <div className="kpi-tile-sub" style={{ color: readinessPct === 100 ? emeraldColor : amberColor }}>
+            {checkedCount}/{clientSpec.requirements.length}{' '}
+            {lang === 'es' ? 'bloques confirmados · N=' : 'blocks verified · N='}
+            {records.length}
+          </div>
+        </div>
+
+        <div className="kpi-tile">
+          <div className="kpi-tile-lbl">
+            04 · {lang === 'es' ? 'CONTRATO DE INFORME' : 'REPORT CONTRACT'}
+          </div>
+          <div className="kpi-tile-val">{lang === 'es' ? '7 Secciones' : '7 Sections'}</div>
+          <div className="kpi-tile-sub">
+            {lang === 'es'
+              ? 'P10/P50/P90 + Riesgos + Campo'
+              : 'P10/P50/P90 + Risks + Field Plan'}
+          </div>
+        </div>
+      </div>
+
+      {/* SECTION 01: 6-STEP CHAINED PROCESS PIPELINE */}
+      <div className="hud-panel" style={{ marginBottom: '1.25rem' }}>
+        <div className="hud-title">
+          <span>
+            <strong style={{ color: 'var(--coral)', marginRight: '0.45rem' }}>01</strong>
+            {lang === 'es'
+              ? 'SECUENCIA LÓGICA DE MODELACIÓN EN LA APP (PASOS 1 A 6)'
+              : 'SEQUENTIAL MODELING WORKFLOW IN THE APP (STEPS 1 TO 6)'}
+          </span>
+          <span>{lang === 'es' ? 'SALIDA DE CADA ETAPA PARAMETRIZA LA SIGUIENTE' : 'CHAINED STAGE OUTPUTS'}</span>
+        </div>
+
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(175px, 1fr))',
+            gap: '0.6rem',
+            marginBottom: '1.1rem',
+          }}
+        >
+          {pipelineSteps.map((step, idx) => {
+            const isSelected = idx === selectedStepIdx;
+            return (
+              <button
+                key={step.stepNum}
+                type="button"
+                className={`benefit-card ${isSelected ? 'selected' : ''}`}
+                style={{
+                  padding: '0.75rem 0.8rem',
+                  textAlign: 'left',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '0.25rem',
+                }}
+                onClick={() => setSelectedStepIdx(idx)}
+              >
+                <span className="font-mono-tech" style={{ fontSize: '0.64rem', color: 'var(--coral)' }}>
+                  {step.orderLabel[lang]}
+                </span>
+                <span style={{ fontSize: '0.82rem', fontWeight: 700, color: 'var(--text-white)', lineHeight: 1.25 }}>
+                  {step.stepName[lang]}
+                </span>
+                <span style={{ fontSize: '0.68rem', color: 'var(--text-muted)' }}>
+                  {step.models.map((m) => m.label[lang]).join(' · ')}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Active Step Detail Card */}
+        <div
+          style={{
+            background: 'var(--bg-inset)',
+            border: '1px solid var(--border-hairline)',
+            borderRadius: '10px',
+            padding: '1.15rem',
+            display: 'grid',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))',
+            gap: '1.15rem',
+          }}
+        >
+          <div>
+            <div className="font-mono-tech" style={{ fontSize: '0.68rem', color: 'var(--coral)', marginBottom: '0.25rem' }}>
+              {activeStep.orderLabel[lang]} · {activeStep.phaseTitle[lang].toUpperCase()}
+            </div>
+            <h3
+              className="font-display"
+              style={{ fontSize: '1.35rem', color: 'var(--text-white)', marginBottom: '0.6rem' }}
+            >
+              {activeStep.stepName[lang]}
+            </h3>
+            <p style={{ fontSize: '0.82rem', color: 'var(--text-silver)', lineHeight: 1.5, marginBottom: '0.65rem' }}>
+              <strong style={{ color: 'var(--text-white)' }}>
+                {lang === 'es' ? 'Qué se hace: ' : 'Action: '}
+              </strong>
+              {activeStep.whatWeDo[lang]}
+            </p>
+            <p style={{ fontSize: '0.82rem', color: 'var(--text-silver)', lineHeight: 1.5, marginBottom: '0.65rem' }}>
+              <strong style={{ color: emeraldColor }}>
+                {lang === 'es' ? 'Qué se obtiene: ' : 'Output: '}
+              </strong>
+              {activeStep.whatWeGet[lang]}
+            </p>
+            <p style={{ fontSize: '0.76rem', color: 'var(--text-muted)', lineHeight: 1.45 }}>
+              <strong style={{ color: 'var(--coral)' }}>
+                {lang === 'es' ? 'Regla operativa: ' : 'Operational rule: '}
+              </strong>
+              {activeStep.hygieneRule[lang]}
+            </p>
+          </div>
+
+          <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: '0.9rem' }}>
+            <div>
+              <div
+                className="font-mono-tech"
+                style={{ fontSize: '0.68rem', color: 'var(--text-muted)', marginBottom: '0.45rem' }}
+              >
+                {lang === 'es' ? 'INSUMOS CLAVE DE ESTA ETAPA' : 'KEY STAGE INPUTS'}
+              </div>
+              <ul style={{ margin: 0, paddingLeft: '1.1rem', fontSize: '0.8rem', color: 'var(--text-silver)', lineHeight: 1.55 }}>
+                {activeStep.requiredInputs.map((inp, i) => (
+                  <li key={i}>{inp[lang]}</li>
+                ))}
+              </ul>
+              <div
+                style={{
+                  marginTop: '0.75rem',
+                  padding: '0.55rem 0.75rem',
+                  background: 'var(--bg-card)',
+                  border: '1px solid var(--border-hairline)',
+                  borderRadius: '6px',
+                  fontSize: '0.76rem',
+                  color: 'var(--text-silver)',
+                }}
+              >
+                <strong style={{ color: 'var(--text-white)' }}>
+                  {lang === 'es' ? 'Decisión que habilita: ' : 'Decision enabled: '}
+                </strong>
+                {activeStep.enablesDecision[lang]}
+              </div>
+            </div>
+
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem' }}>
+              {activeStep.models.map((mod) => (
+                <button
+                  key={mod.route + mod.label.es}
+                  type="button"
+                  className="btn-primary"
+                  style={{ padding: '0.48rem 0.85rem', fontSize: '0.68rem' }}
+                  onClick={() => onNavigateModel(mod.route)}
+                >
+                  {lang === 'es' ? `Abrir ${mod.label.es}` : `Open ${mod.label.en}`} →
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* SECTION 02: INDUSTRY DATA INTAKE MATRIX & READINESS CHECKLIST */}
+      <div className="hud-panel" style={{ marginBottom: '1.25rem' }}>
+        <div
+          className="hud-title"
+          style={{ flexWrap: 'wrap', gap: '0.75rem' }}
+        >
+          <span>
+            <strong style={{ color: 'var(--coral)', marginRight: '0.45rem' }}>02</strong>
+            {lang === 'es'
+              ? 'QUÉ INFORMACIÓN NECESITAMOS POR CLIENTE E INDUSTRIA'
+              : 'REQUIRED INFORMATION BY CLIENT & INDUSTRY'}
+          </span>
+          <span>{lang === 'es' ? 'DATOS DUROS · PROXIES · SUPUESTOS [MÍN, MODA, MÁX]' : 'HARD DATA · PROXIES · PRIORS'}</span>
+        </div>
+
+        {/* Industry Selector Tabs */}
+        <div className="profile-switcher" style={{ marginBottom: '1rem' }} role="tablist">
+          {INDUSTRY_TABS.map((tab) => (
+            <button
+              key={tab.key}
+              type="button"
+              role="tab"
+              aria-selected={previewIndustry === tab.key}
+              className={`profile-btn ${previewIndustry === tab.key ? 'active' : ''}`}
+              onClick={() => setPreviewIndustry(tab.key)}
+            >
+              {lang === 'es' ? tab.es : tab.en}
+              {tab.key === activeClient.industry ? (lang === 'es' ? ' (Activo)' : ' (Active)') : ''}
+            </button>
+          ))}
+        </div>
+
+        <div
+          style={{
+            display: 'flex',
+            flexWrap: 'wrap',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            gap: '0.75rem',
+            padding: '0.7rem 0.95rem',
+            background: 'var(--bg-inset)',
+            border: '1px solid var(--border-hairline)',
+            borderRadius: '8px',
+            marginBottom: '1rem',
+            fontSize: '0.78rem',
+          }}
+        >
+          <div>
+            <strong style={{ color: 'var(--text-white)' }}>{activeSpec.title[lang]}</strong>
+            <span style={{ color: 'var(--text-muted)', marginLeft: '0.65rem' }}>
+              {lang === 'es' ? 'Unidad:' : 'Time unit:'} {activeSpec.timeUnit[lang]} ·{' '}
+              {lang === 'es' ? 'Foco:' : 'Focus:'} {activeSpec.criticalMetrics[lang]}
+            </span>
+          </div>
+          <div style={{ display: 'flex', gap: '0.5rem' }}>
+            <button
+              type="button"
+              className="btn-outline"
+              style={{ padding: '0.38rem 0.72rem', fontSize: '0.66rem' }}
+              onClick={handleDownloadCsvTemplate}
+            >
+              {lang === 'es' ? 'Descargar CSV Ejemplo' : 'Download Sample CSV'}
+            </button>
+            <button
+              type="button"
+              className="btn-outline"
+              style={{ padding: '0.38rem 0.72rem', fontSize: '0.66rem' }}
+              onClick={() => onNavigateModel('data')}
+            >
+              {lang === 'es' ? 'Ir a Carga de Datos' : 'Go to Data Studio'} →
+            </button>
+          </div>
+        </div>
+
+        <div className="tech-table-wrap">
+          <table className="tech-table">
+            <thead>
+              <tr>
+                <th style={{ width: '44px', textAlign: 'center' }}>
+                  {lang === 'es' ? 'OK' : 'OK'}
+                </th>
+                <th>{lang === 'es' ? 'Tipo de Insumo' : 'Input Tier'}</th>
+                <th>{lang === 'es' ? 'Información Requerida' : 'Required Data'}</th>
+                <th>{lang === 'es' ? 'Sistema / Fuente' : 'Source System'}</th>
+                <th>{lang === 'es' ? 'Modelos que Alimenta' : 'Feeds Models'}</th>
+                <th>{lang === 'es' ? 'Respaldo Pre-Campo [Mín, Moda, Máx]' : 'Pre-Field Fallback'}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {activeSpec.requirements.map((req) => {
+                const isSameIndustry = previewIndustry === activeClient.industry;
+                const isChecked = isSameIndustry && checkedForClient.includes(req.id);
+                const tierColor =
+                  req.category === 'hard_data'
+                    ? emeraldColor
+                    : req.category === 'behavioral_proxy'
+                    ? amberColor
+                    : 'var(--coral)';
+                return (
+                  <tr key={req.id}>
+                    <td style={{ textAlign: 'center' }}>
+                      <input
+                        type="checkbox"
+                        checked={isChecked}
+                        disabled={!isSameIndustry}
+                        title={
+                          isSameIndustry
+                            ? lang === 'es'
+                              ? 'Marcar insumo disponible para este cliente'
+                              : 'Mark input available for active client'
+                            : lang === 'es'
+                            ? 'Solo editable en la industria del cliente activo'
+                            : 'Editable for active client industry only'
+                        }
+                        onChange={() => onToggleIntakeItem(activeClient.id, req.id)}
+                        style={{ accentColor: 'var(--coral)', cursor: isSameIndustry ? 'pointer' : 'not-allowed' }}
+                      />
+                    </td>
+                    <td className="font-mono-tech" style={{ fontSize: '0.7rem', color: tierColor, fontWeight: 700 }}>
+                      {req.categoryLabel[lang]}
+                    </td>
+                    <td style={{ fontWeight: 600, minWidth: '210px' }}>{req.fieldName[lang]}</td>
+                    <td style={{ color: 'var(--text-silver)' }}>{req.sourceSystem[lang]}</td>
+                    <td className="font-mono-tech" style={{ fontSize: '0.7rem', color: 'var(--text-silver)' }}>
+                      {req.feedsModels[lang]}
+                    </td>
+                    <td style={{ fontSize: '0.74rem', color: 'var(--text-muted)', minWidth: '210px' }}>
+                      {req.assumptionFallback[lang]}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {/* SECTION 03: 7-SECTION EXECUTIVE REPORT STRUCTURE + CRM BRIDGE */}
+      <div
+        style={{
+          display: 'grid',
+          gridTemplateColumns: 'repeat(12, minmax(0, 1fr))',
+          gap: '1.25rem',
+        }}
+      >
+        <div className="hud-panel col-span-12 lg:col-span-7">
+          <div className="hud-title">
+            <span>
+              <strong style={{ color: 'var(--coral)', marginRight: '0.45rem' }}>03</strong>
+              {lang === 'es'
+                ? 'ESTRUCTURA DEL INFORME DETALLADO DE RESULTADOS (7 SECCIONES)'
+                : 'EXECUTIVE RESULTS REPORT STRUCTURE (7 SECTIONS)'}
+            </span>
+            <button
+              type="button"
+              className="btn-outline"
+              style={{ padding: '0.28rem 0.65rem', fontSize: '0.64rem' }}
+              onClick={handleExportReportMd}
+            >
+              {lang === 'es' ? 'Descargar .MD' : 'Download .MD'}
+            </button>
+          </div>
+
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))',
+              gap: '0.45rem',
+              marginBottom: '0.9rem',
+            }}
+          >
+            {reportSections.map((sec, idx) => (
+              <button
+                key={sec.num}
+                type="button"
+                className={`benefit-card ${selectedReportIdx === idx ? 'selected' : ''}`}
+                style={{ padding: '0.55rem 0.65rem', textAlign: 'left' }}
+                onClick={() => setSelectedReportIdx(idx)}
+              >
+                <div className="font-mono-tech" style={{ fontSize: '0.62rem', color: 'var(--coral)' }}>
+                  {lang === 'es' ? `SECCIÓN ${sec.num}` : `SECTION ${sec.num}`}
+                </div>
+                <div style={{ fontSize: '0.74rem', fontWeight: 700, color: 'var(--text-white)', lineHeight: 1.25 }}>
+                  {sec.title[lang]}
+                </div>
+              </button>
+            ))}
+          </div>
+
+          {reportSections[selectedReportIdx] && (
+            <div
+              style={{
+                background: 'var(--bg-inset)',
+                border: '1px solid var(--border-hairline)',
+                borderRadius: '8px',
+                padding: '0.95rem 1.05rem',
+              }}
+            >
+              <div className="font-mono-tech" style={{ fontSize: '0.66rem', color: 'var(--coral)' }}>
+                {lang === 'es'
+                  ? `SECCIÓN ${reportSections[selectedReportIdx].num} DEL ENTREGABLE`
+                  : `DELIVERABLE SECTION ${reportSections[selectedReportIdx].num}`}
+              </div>
+              <h4
+                className="font-display"
+                style={{ fontSize: '1.25rem', color: 'var(--text-white)', margin: '0.25rem 0 0.45rem' }}
+              >
+                {reportSections[selectedReportIdx].title[lang]}
+              </h4>
+              <p style={{ fontSize: '0.8rem', color: 'var(--text-silver)', lineHeight: 1.5, marginBottom: '0.6rem' }}>
+                {reportSections[selectedReportIdx].purpose[lang]}
+              </p>
+              <ul style={{ margin: 0, paddingLeft: '1.1rem', fontSize: '0.78rem', color: 'var(--text-muted)', lineHeight: 1.5 }}>
+                {reportSections[selectedReportIdx].bullets.map((b, i) => (
+                  <li key={i}>{b[lang]}</li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </div>
+
+        {/* 04 CRM / CONTROL DE GESTIÓN CONTRACT */}
+        <div className="hud-panel col-span-12 lg:col-span-5">
+          <div className="hud-title">
+            <span>
+              <strong style={{ color: 'var(--coral)', marginRight: '0.45rem' }}>04</strong>
+              {lang === 'es' ? 'CONTRATO CRM Y GOBERNANZA' : 'CRM & GOVERNANCE CONTRACT'}
+            </span>
+            <span>46y2/control_de_proyectos</span>
+          </div>
+
+          <div
+            className="font-mono-tech"
+            style={{
+              display: 'flex',
+              flexWrap: 'wrap',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              gap: '0.5rem',
+              padding: '0.6rem 0.85rem',
+              background: 'var(--bg-inset)',
+              border: '1px solid rgba(255,75,62,0.4)',
+              borderRadius: '8px',
+              fontSize: '0.7rem',
+              marginBottom: '0.75rem',
+            }}
+          >
+            <span>
+              {lang === 'es' ? 'Estado:' : 'Status:'}{' '}
+              <strong style={{ color: crmStatusMsg ? emeraldColor : 'var(--coral)' }}>
+                {crmStatusMsg ||
+                  (lang === 'es' ? 'Listo para sincronizar' : 'Ready to sync')}
+              </strong>
+            </span>
+            <span style={{ color: 'var(--text-muted)' }}>
+              {crmTimestamp || (lang === 'es' ? 'Sin emisión aún' : 'Not emitted yet')}
+            </span>
+          </div>
+
+          <pre
+            className="font-mono-tech"
+            style={{
+              background: 'var(--bg-inset)',
+              border: '1px solid var(--border-hairline)',
+              borderRadius: '8px',
+              padding: '0.85rem 1rem',
+              fontSize: '0.68rem',
+              color: 'var(--text-silver)',
+              maxHeight: '220px',
+              overflow: 'auto',
+              margin: 0,
+            }}
+          >
+            {JSON.stringify(latestCrmPayload, null, 2)}
+          </pre>
+        </div>
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,1501 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Simulador Montecarlo · IPLACEX I09 (PDEI 2027–2030)</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: JetBrains Mono & Space Grotesk / Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet">
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        bgMain: '#091015',
+                        cardDark: '#0D161C',
+                        inputDark: '#0A1217',
+                        borderSubtle: '#1C2D38',
+                        borderSteel: '#233B48',
+                        coral: '#FF4B3A',
+                        coralDeep: '#C93B2B',
+                        iceBlue: '#89C2D9',
+                        steelMid: '#4A7C9B',
+                        slateDeep: '#264254',
+                        textMuted: '#6E8594',
+                        textSoft: '#A3B8C4'
+                    },
+                    fontFamily: {
+                        mono: ['"JetBrains Mono"', 'monospace'],
+                        display: ['"Space Grotesk"', 'sans-serif'],
+                        sans: ['Inter', 'sans-serif']
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        body {
+            background-color: #091015;
+            color: #FFFFFF;
+            font-family: 'Inter', sans-serif;
+            overflow-x: hidden;
+        }
+
+        /* Ocultar flechas nativas de inputs numéricos para estética terminal limpia */
+        input[type="number"]::-webkit-inner-spin-button,
+        input[type="number"]::-webkit-outer-spin-button {
+            -webkit-appearance: none;
+            margin: 0;
+        }
+        input[type="number"] {
+            -moz-appearance: textfield;
+        }
+
+        /* Estilo de inputs y selects oscuros */
+        .quant-input {
+            background-color: #0A1217;
+            border: 1px solid #1A2B36;
+            color: #FFFFFF;
+            font-family: 'JetBrains Mono', monospace;
+            font-weight: 600;
+            border-radius: 0.5rem;
+            transition: border-color 0.15s ease, box-shadow 0.15s ease;
+        }
+
+        .quant-input:focus {
+            outline: none;
+            border-color: #89C2D9;
+            box-shadow: 0 0 0 2px rgba(137, 194, 217, 0.15);
+        }
+
+        /* Tooltips cuantitativos */
+        .tooltip-wrap {
+            position: relative;
+            display: inline-flex;
+            align-items: center;
+        }
+
+        .tooltip-popup {
+            visibility: hidden;
+            opacity: 0;
+            position: absolute;
+            bottom: calc(100% + 8px);
+            left: 50%;
+            transform: translateX(-50%) translateY(4px);
+            width: 265px;
+            background-color: #0B141A;
+            border: 1px solid #2A4352;
+            color: #D4E2EA;
+            padding: 10px 12px;
+            border-radius: 6px;
+            font-family: 'Inter', sans-serif;
+            font-size: 0.74rem;
+            line-height: 1.45;
+            z-index: 60;
+            box-shadow: 0 12px 28px rgba(0, 0, 0, 0.85);
+            transition: opacity 0.18s ease, transform 0.18s ease, visibility 0.18s;
+            pointer-events: none;
+            text-transform: none;
+            letter-spacing: normal;
+            font-weight: 400;
+        }
+
+        .tooltip-popup::after {
+            content: "";
+            position: absolute;
+            top: 100%;
+            left: 50%;
+            margin-left: -5px;
+            border-width: 5px;
+            border-style: solid;
+            border-color: #2A4352 transparent transparent transparent;
+        }
+
+        .tooltip-wrap:hover .tooltip-popup,
+        .tooltip-wrap:focus-within .tooltip-popup,
+        .tooltip-wrap.active .tooltip-popup {
+            visibility: visible;
+            opacity: 1;
+            transform: translateX(-50%) translateY(0);
+        }
+
+        /* Ajuste de bordes para tooltips en columnas extremas */
+        .tooltip-left .tooltip-popup {
+            left: 0;
+            transform: translateX(0) translateY(4px);
+        }
+        .tooltip-left:hover .tooltip-popup,
+        .tooltip-left.active .tooltip-popup {
+            transform: translateX(0) translateY(0);
+        }
+        .tooltip-left .tooltip-popup::after {
+            left: 12px;
+        }
+
+        .tooltip-right .tooltip-popup {
+            left: auto;
+            right: 0;
+            transform: translateX(0) translateY(4px);
+        }
+        .tooltip-right:hover .tooltip-popup,
+        .tooltip-right.active .tooltip-popup {
+            transform: translateX(0) translateY(0);
+        }
+        .tooltip-right .tooltip-popup::after {
+            left: auto;
+            right: 12px;
+        }
+
+        /* Tooltip flotante de los gráficos Canvas */
+        .canvas-tooltip {
+            position: absolute;
+            pointer-events: none;
+            background: rgba(9, 16, 21, 0.96);
+            border: 1px solid #233B48;
+            border-radius: 6px;
+            padding: 8px 11px;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 11px;
+            color: #FFFFFF;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.8);
+            z-index: 40;
+            opacity: 0;
+            transition: opacity 0.12s ease;
+            white-space: nowrap;
+        }
+    </style>
+</head>
+<body class="min-h-screen antialiased selection:bg-iceBlue selection:text-bgMain">
+
+    <!-- Contenedor Principal de la Terminal -->
+    <div class="max-w-[1460px] mx-auto px-4 sm:px-6 lg:px-8 py-5">
+
+        <!-- Barra de Contexto Institucional Superior -->
+        <header class="mb-5 bg-cardDark border border-borderSubtle rounded-xl px-5 py-3.5 flex flex-col md:flex-row md:items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+                <span class="w-2.5 h-2.5 rounded-full bg-coral animate-pulse shrink-0"></span>
+                <div>
+                    <div class="font-mono text-xs sm:text-[13px] font-bold tracking-[0.12em] text-white uppercase">
+                        IPLACEX · SISTEMA DE BENEFICIOS ESTUDIANTILES (INICIATIVA I09)
+                    </div>
+                    <p class="font-mono text-[10px] sm:text-[11px] text-textMuted">
+                        MODELO ESTOCÁSTICO PDEI 2027–2030 · ESCENARIO B (B2B2C COSTO MARGINAL $0) · CALIBRACIÓN PRE-FOCUS GROUP (20-DIC-2026)
+                    </p>
+                </div>
+            </div>
+            <div class="flex flex-wrap items-center gap-2 font-mono text-[10px]">
+                <span class="px-2.5 py-1 rounded bg-[#0A1217] border border-borderSteel text-iceBlue">
+                    META PDEI 2030: RETENCIÓN ≥ 76.0%
+                </span>
+                <span class="px-2.5 py-1 rounded bg-[#0A1217] border border-borderSubtle text-textSoft">
+                    T0: 2026 → Y4: 2030
+                </span>
+            </div>
+        </header>
+        
+        <!-- Layout Asimétrico de 2 Columnas -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+            <!-- ===================================================================== -->
+            <!-- COLUMNA IZQUIERDA: PARÁMETROS ESTOCÁSTICOS · IPLACEX I09              -->
+            <!-- ===================================================================== -->
+            <aside class="lg:col-span-4 xl:col-span-4 bg-cardDark border border-borderSubtle rounded-xl p-5 sm:p-6 shadow-2xl">
+                
+                <!-- Título del Panel Izquierdo -->
+                <div class="pb-3.5 mb-5 border-b border-borderSubtle flex items-center justify-between gap-2">
+                    <h1 class="font-mono text-xs sm:text-[12.5px] font-semibold tracking-[0.1em] text-white uppercase">
+                        PARÁMETROS ESTOCÁSTICOS · IPLACEX I09
+                    </h1>
+                    <span class="w-2 h-2 rounded-full bg-iceBlue shrink-0" title="Motor Activo"></span>
+                </div>
+
+                <!-- Grilla de 2 Columnas de Variables -->
+                <div class="grid grid-cols-2 gap-x-3.5 gap-y-4">
+
+                    <!-- 1. MATRÍCULA BASE ACTIVA -->
+                    <div>
+                        <div class="flex items-center justify-between mb-1.5">
+                            <label for="inpMatricula" class="font-mono text-[10px] tracking-wider text-textMuted uppercase leading-tight">
+                                MATRÍCULA BASE
+                            </label>
+                            <div class="tooltip-wrap tooltip-left" tabindex="0">
+                                <span class="w-3.5 h-3.5 rounded-full border border-borderSteel text-textSoft hover:text-iceBlue hover:border-iceBlue text-[9px] font-mono flex items-center justify-center cursor-help">?</span>
+                                <div class="tooltip-popup">
+                                    <strong class="text-iceBlue block mb-1">Matrícula Base Activa (SIES 2025)</strong>
+                                    Dotación inicial de <strong>52,137 estudiantes</strong> (fuente SIES 2025), proyectada hacia ~58,000 alumnos al cierre del ciclo PDEI 2030.
+                                </div>
+                            </div>
+                        </div>
+                        <input type="number" id="inpMatricula" value="52137" min="5000" max="150000" step="100" class="quant-input w-full px-3 py-2 text-sm">
+                    </div>
+
+                    <!-- 2. CRECIMIENTO MATRÍCULA ANUAL (%) -->
+                    <div>
+                        <div class="flex items-center justify-between mb-1.5">
+                            <label for="inpCrecMat" class="font-mono text-[10px] tracking-wider text-textMuted uppercase leading-tight">
+                                CREC. MATRÍCULA (%)
+                            </label>
+                            <div class="tooltip-wrap tooltip-right" tabindex="0">
+                                <span class="w-3.5 h-3.5 rounded-full border border-borderSteel text-textSoft hover:text-iceBlue hover:border-iceBlue text-[9px] font-mono flex items-center justify-center cursor-help">?</span>
+                                <div class="tooltip-popup">
+                                    <strong class="text-iceBlue block mb-1">Crecimiento Anual de Matrícula (%)</strong>
+                                    Expansión vegetativa esperada (<strong>2.7%</strong> anual) para converger desde 52,137 hacia la meta institucional de ~58,000 estudiantes en 2030.
+                                </div>
+                            </div>
+                        </div>
+                        <input type="number" id="inpCrecMat" value="2.7" min="-10" max="25" step="0.1" class="quant-input w-full px-3 py-2 text-sm">
+                    </div>
+
+                    <!-- 3. RETENCIÓN BASE AÑO 1 (%) -->
+                    <div>
+                        <div class="flex items-center justify-between mb-1.5">
+                            <label for="inpRetBase" class="font-mono text-[10px] tracking-wider text-textMuted uppercase leading-tight">
+                                RETENCIÓN BASE (%)
+                            </label>
+                            <div class="tooltip-wrap tooltip-left" tabindex="0">
+                                <span class="w-3.5 h-3.5 rounded-full border border-borderSteel text-textSoft hover:text-iceBlue hover:border-iceBlue text-[9px] font-mono flex items-center justify-center cursor-help">?</span>
+                                <div class="tooltip-popup">
+                                    <strong class="text-iceBlue block mb-1">Retención Base Cohorte 2025 (%)</strong>
+                                    Línea base institucional de permanencia (<strong>74.3%</strong> según SIES 2025) sin intervención del nuevo sistema de beneficios. La <strong>meta PDEI 2030 es 76.0%</strong> (+1.7 pp).
+                                </div>
+                            </div>
+                        </div>
+                        <input type="number" id="inpRetBase" value="74.3" min="40" max="95" step="0.1" class="quant-input w-full px-3 py-2 text-sm">
+                    </div>
+
+                    <!-- 4. VOLATILIDAD RETENCIÓN BASE σ (%) -->
+                    <div>
+                        <div class="flex items-center justify-between mb-1.5">
+                            <label for="inpRetVol" class="font-mono text-[10px] tracking-wider text-textMuted uppercase leading-tight">
+                                VOLATIL. RET. σ (%)
+                            </label>
+                            <div class="tooltip-wrap tooltip-right" tabindex="0">
+                                <span class="w-3.5 h-3.5 rounded-full border border-borderSteel text-textSoft hover:text-iceBlue hover:border-iceBlue text-[9px] font-mono flex items-center justify-center cursor-help">?</span>
+                                <div class="tooltip-popup">
+                                    <strong class="text-iceBlue block mb-1">Volatilidad Retención Base (σ %)</strong>
+                                    Dispersión histórica (±<strong>1.8 pp</strong>) provocada por choques macroeconómicos, carga laboral y factores socioeconómicos en modalidad online.
+                                </div>
+                            </div>
+                        </div>
+                        <input type="number" id="inpRetVol" value="1.8" min="0.1" max="15" step="0.1" class="quant-input w-full px-3 py-2 text-sm">
+                    </div>
+
+                    <!-- 5. TASA ACTIVACIÓN BENEFICIOS (%) -->
+                    <div>
+                        <div class="flex items-center justify-between mb-1.5">
+                            <label for="inpActMedia" class="font-mono text-[10px] tracking-wider text-textMuted uppercase leading-tight">
+                                ACTIVACIÓN SSO (%)
+                            </label>
+                            <div class="tooltip-wrap tooltip-left" tabindex="0">
+                                <span class="w-3.5 h-3.5 rounded-full border border-borderSteel text-textSoft hover:text-iceBlue hover:border-iceBlue text-[9px] font-mono flex items-center justify-center cursor-help">?</span>
+                                <div class="tooltip-popup">
+                                    <strong class="text-iceBlue block mb-1">Hipótesis H1 · Tasa Activación SSO (%)</strong>
+                                    Porcentaje de estudiantes activos que ingresan vía SSO y activan al menos un beneficio (línea base Piloto S1 2027: <strong>40.0%</strong>). Escala progresivamente desde 2027 a 2030.
+                                </div>
+                            </div>
+                        </div>
+                        <input type="number" id="inpActMedia" value="40.0" min="5" max="100" step="1" class="quant-input w-full px-3 py-2 text-sm">
+                    </div>
+
+                    <!-- 6. VOLATILIDAD ACTIVACIÓN σ (%) -->
+                    <div>
+                        <div class="flex items-center justify-between mb-1.5">
+                            <label for="inpActVol" class="font-mono text-[10px] tracking-wider text-textMuted uppercase leading-tight">
+                                VOLATIL. ACT. σ (%)
+                            </label>
+                            <div class="tooltip-wrap tooltip-right" tabindex="0">
+                                <span class="w-3.5 h-3.5 rounded-full border border-borderSteel text-textSoft hover:text-iceBlue hover:border-iceBlue text-[9px] font-mono flex items-center justify-center cursor-help">?</span>
+                                <div class="tooltip-popup">
+                                    <strong class="text-coral block mb-1">Incertidumbre Conductual (Pre-Focus Group)</strong>
+                                    Desviación estándar de <strong>±8.5%</strong> que refleja la incertidumbre de adopción real antes de validar preferencias en los <strong>Focus Groups del 20-dic-2026</strong>.
+                                </div>
+                            </div>
+                        </div>
+                        <input type="number" id="inpActVol" value="8.5" min="0.5" max="35" step="0.5" class="quant-input w-full px-3 py-2 text-sm">
+                    </div>
+
+                    <!-- 7. LIFT RETENCIÓN POR BENEFICIOS (+pp) -->
+                    <div>
+                        <div class="flex items-center justify-between mb-1.5">
+                            <label for="inpLiftMedia" class="font-mono text-[10px] tracking-wider text-textMuted uppercase leading-tight">
+                                LIFT RETENCIÓN (+PP)
+                            </label>
+                            <div class="tooltip-wrap tooltip-left" tabindex="0">
+                                <span class="w-3.5 h-3.5 rounded-full border border-borderSteel text-textSoft hover:text-iceBlue hover:border-iceBlue text-[9px] font-mono flex items-center justify-center cursor-help">?</span>
+                                <div class="tooltip-popup">
+                                    <strong class="text-iceBlue block mb-1">Hipótesis H3 · Lift de Rematrícula (+pp)</strong>
+                                    Incremento esperado en la tasa de rematrícula (<strong>+3.0 pp</strong>, rango 0 a +6 pp) entre usuarios activos del ecosistema respecto a no usuarios.
+                                </div>
+                            </div>
+                        </div>
+                        <input type="number" id="inpLiftMedia" value="3.0" min="0" max="12" step="0.2" class="quant-input w-full px-3 py-2 text-sm">
+                    </div>
+
+                    <!-- 8. VOLATILIDAD LIFT σ (+pp) -->
+                    <div>
+                        <div class="flex items-center justify-between mb-1.5">
+                            <label for="inpLiftVol" class="font-mono text-[10px] tracking-wider text-textMuted uppercase leading-tight">
+                                VOLATIL. LIFT σ (+PP)
+                            </label>
+                            <div class="tooltip-wrap tooltip-right" tabindex="0">
+                                <span class="w-3.5 h-3.5 rounded-full border border-borderSteel text-textSoft hover:text-iceBlue hover:border-iceBlue text-[9px] font-mono flex items-center justify-center cursor-help">?</span>
+                                <div class="tooltip-popup">
+                                    <strong class="text-iceBlue block mb-1">Sensibilidad del Impacto en Retención (σ)</strong>
+                                    Variabilidad de <strong>±1.2 pp</strong> sobre el efecto neto del beneficio. Se ajustará tras medir elasticidad y motivos de deserción en Focus Groups.
+                                </div>
+                            </div>
+                        </div>
+                        <input type="number" id="inpLiftVol" value="1.2" min="0.1" max="6" step="0.1" class="quant-input w-full px-3 py-2 text-sm">
+                    </div>
+
+                    <!-- 9. ARANCEL NETO ANUAL POR ALUMNO ($M CLP) -->
+                    <div>
+                        <div class="flex items-center justify-between mb-1.5">
+                            <label for="inpArancel" class="font-mono text-[10px] tracking-wider text-textMuted uppercase leading-tight">
+                                ARANCEL NETO ($M)
+                            </label>
+                            <div class="tooltip-wrap tooltip-left" tabindex="0">
+                                <span class="w-3.5 h-3.5 rounded-full border border-borderSteel text-textSoft hover:text-iceBlue hover:border-iceBlue text-[9px] font-mono flex items-center justify-center cursor-help">?</span>
+                                <div class="tooltip-popup">
+                                    <strong class="text-iceBlue block mb-1">Arancel Neto Anual por Alumno ($M CLP)</strong>
+                                    Ingreso neto anual retenido por cada estudiante que evita la deserción (<strong>$1.65M CLP</strong> promedio IP online, descontando incobrabilidad).
+                                </div>
+                            </div>
+                        </div>
+                        <input type="number" id="inpArancel" value="1.65" min="0.3" max="10" step="0.05" class="quant-input w-full px-3 py-2 text-sm">
+                    </div>
+
+                    <!-- 10. INVERSIÓN INICIAL CAPEX ($M CLP) -->
+                    <div>
+                        <div class="flex items-center justify-between mb-1.5">
+                            <label for="inpCapex" class="font-mono text-[10px] tracking-wider text-textMuted uppercase leading-tight">
+                                INV. INICIAL ($M)
+                            </label>
+                            <div class="tooltip-wrap tooltip-right" tabindex="0">
+                                <span class="w-3.5 h-3.5 rounded-full border border-borderSteel text-textSoft hover:text-iceBlue hover:border-iceBlue text-[9px] font-mono flex items-center justify-center cursor-help">?</span>
+                                <div class="tooltip-popup">
+                                    <strong class="text-iceBlue block mb-1">CAPEX Implementación T0–S1 2027 ($M CLP)</strong>
+                                    Inversión inicial de <strong>$45M CLP</strong> (Landing MVP SSO, integración App Mi Iplacex Ola 2 y arquitectura de gobernanza).
+                                </div>
+                            </div>
+                        </div>
+                        <input type="number" id="inpCapex" value="45" min="5" max="1000" step="5" class="quant-input w-full px-3 py-2 text-sm">
+                    </div>
+
+                    <!-- 11. OPEX ANUAL ECOSISTEMA ($M CLP) -->
+                    <div>
+                        <div class="flex items-center justify-between mb-1.5">
+                            <label for="inpOpex" class="font-mono text-[10px] tracking-wider text-textMuted uppercase leading-tight">
+                                OPEX ANUAL ($M)
+                            </label>
+                            <div class="tooltip-wrap tooltip-left" tabindex="0">
+                                <span class="w-3.5 h-3.5 rounded-full border border-borderSteel text-textSoft hover:text-iceBlue hover:border-iceBlue text-[9px] font-mono flex items-center justify-center cursor-help">?</span>
+                                <div class="tooltip-popup">
+                                    <strong class="text-iceBlue block mb-1">Hipótesis H4 · OPEX Escenario B ($M CLP)</strong>
+                                    Costo operativo anual de <strong>$25M CLP</strong> en gestión y curaduría. Bajo el <strong>Escenario B (B2B2C)</strong>, los convenios operan a costo marginal directo <strong>$0</strong> por estudiante.
+                                </div>
+                            </div>
+                        </div>
+                        <input type="number" id="inpOpex" value="25" min="0" max="500" step="2" class="quant-input w-full px-3 py-2 text-sm">
+                    </div>
+
+                    <!-- 12. TASA DE DESCUENTO WACC (%) -->
+                    <div>
+                        <div class="flex items-center justify-between mb-1.5">
+                            <label for="inpWacc" class="font-mono text-[10px] tracking-wider text-textMuted uppercase leading-tight">
+                                TASA WACC (%)
+                            </label>
+                            <div class="tooltip-wrap tooltip-right" tabindex="0">
+                                <span class="w-3.5 h-3.5 rounded-full border border-borderSteel text-textSoft hover:text-iceBlue hover:border-iceBlue text-[9px] font-mono flex items-center justify-center cursor-help">?</span>
+                                <div class="tooltip-popup">
+                                    <strong class="text-iceBlue block mb-1">Tasa de Descuento Institucional (%)</strong>
+                                    Costo de oportunidad del capital (<strong>9.5%</strong> real/nominal) aplicado por Vicerrectoría Económica para descontar flujos 2027–2030.
+                                </div>
+                            </div>
+                        </div>
+                        <input type="number" id="inpWacc" value="9.5" min="1" max="30" step="0.5" class="quant-input w-full px-3 py-2 text-sm">
+                    </div>
+
+                    <!-- 13. HORIZONTE (FIJO PDEI 2027–2030) -->
+                    <div>
+                        <div class="flex items-center justify-between mb-1.5">
+                            <label for="inpHorizonte" class="font-mono text-[10px] tracking-wider text-textMuted uppercase leading-tight">
+                                HORIZONTE PDEI
+                            </label>
+                            <div class="tooltip-wrap tooltip-left" tabindex="0">
+                                <span class="w-3.5 h-3.5 rounded-full border border-borderSteel text-textSoft hover:text-iceBlue hover:border-iceBlue text-[9px] font-mono flex items-center justify-center cursor-help">?</span>
+                                <div class="tooltip-popup">
+                                    <strong class="text-iceBlue block mb-1">Ciclo Estratégico PDEI 2027–2030</strong>
+                                    <strong>T0 (2026):</strong> Diseño/Piloto S1 · <strong>Y1 (2027):</strong> Escalamiento S2 · <strong>Y2 (2028):</strong> Ola 2 App · <strong>Y3 (2029):</strong> Ola 3 · <strong>Y4 (2030):</strong> Meta PDEI.
+                                </div>
+                            </div>
+                        </div>
+                        <input type="text" id="inpHorizonte" value="2027–2030 (4A)" readonly class="quant-input w-full px-2.5 py-2 text-xs text-iceBlue cursor-default opacity-90">
+                    </div>
+
+                    <!-- 14. ITERACIONES (N) -->
+                    <div>
+                        <div class="flex items-center justify-between mb-1.5">
+                            <label for="selIteraciones" class="font-mono text-[10px] tracking-wider text-textMuted uppercase leading-tight">
+                                ITERACIONES (N)
+                            </label>
+                            <div class="tooltip-wrap tooltip-right" tabindex="0">
+                                <span class="w-3.5 h-3.5 rounded-full border border-borderSteel text-textSoft hover:text-iceBlue hover:border-iceBlue text-[9px] font-mono flex items-center justify-center cursor-help">?</span>
+                                <div class="tooltip-popup">
+                                    <strong class="text-iceBlue block mb-1">Muestra de Simulación (N Runs)</strong>
+                                    Número de trayectorias independientes simuladas vía Box-Muller entre 2026 y 2030.
+                                </div>
+                            </div>
+                        </div>
+                        <select id="selIteraciones" class="quant-input w-full px-2.5 py-2 text-xs cursor-pointer">
+                            <option value="1000">1,000 Runs</option>
+                            <option value="5000" selected>5,000 Runs</option>
+                            <option value="10000">10,000 Runs</option>
+                            <option value="25000">25,000 Runs</option>
+                        </select>
+                    </div>
+
+                </div>
+
+                <!-- Botones de Acción del Sidebar -->
+                <div class="mt-5 pt-4 border-t border-borderSubtle space-y-2">
+                    <button id="btnResimular" type="button" class="w-full py-2.5 px-4 rounded-lg bg-[#112029] hover:bg-[#162935] border border-borderSteel hover:border-iceBlue/70 text-iceBlue font-mono text-xs font-semibold tracking-wider uppercase transition flex items-center justify-center gap-2 active:scale-[0.99]">
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path>
+                        </svg>
+                        RE-SIMULAR ESCENARIOS
+                    </button>
+
+                    <button id="btnRestaurar" type="button" class="w-full py-2 px-4 rounded-lg bg-transparent hover:bg-[#141D24] border border-borderSubtle text-textSoft hover:text-white font-mono text-[11px] font-medium tracking-wider uppercase transition">
+                        RESTAURAR BASELINE IPLACEX
+                    </button>
+
+                    <div class="flex justify-between items-center text-[10px] font-mono text-textMuted pt-1 px-1">
+                        <span>BOX-MULLER · SIES 2025</span>
+                        <span id="lblLatency">0.0 ms</span>
+                    </div>
+                </div>
+
+            </aside>
+
+            <!-- ===================================================================== -->
+            <!-- COLUMNA DERECHA: KPIs + CONO ESTOCÁSTICO + HISTOGRAMA + DIAGNÓSTICO   -->
+            <!-- ===================================================================== -->
+            <main class="lg:col-span-8 xl:col-span-8 space-y-5">
+
+                <!-- FILA SUPERIOR DE 5 TARJETAS KPI -->
+                <section aria-label="Métricas Percentiles IPLACEX I09" class="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-5 gap-3">
+                    
+                    <!-- KPI 1: P10 DOWNSIDE VAN (Borde rojo coral) -->
+                    <div class="bg-cardDark border border-coral/80 rounded-xl p-4 shadow-lg">
+                        <div class="flex items-center justify-between mb-1.5">
+                            <span class="font-mono text-[10px] font-semibold tracking-wider text-coral uppercase">
+                                P10 DOWNSIDE VAN
+                            </span>
+                            <div class="tooltip-wrap tooltip-left" tabindex="0">
+                                <span class="text-coral/70 hover:text-coral text-[10px] font-mono cursor-help">?</span>
+                                <div class="tooltip-popup">
+                                    <strong class="text-coral block mb-1">Percentil 10 (Escenario Adverso)</strong>
+                                    Valor Actual Neto acumulado al 2030 en $M CLP bajo condiciones de baja adopción SSO y bajo lift de retención (solo 10% de runs es inferior).
+                                </div>
+                            </div>
+                        </div>
+                        <div id="kpiP10" class="font-display text-xl sm:text-2xl font-bold text-coral tracking-tight">
+                            $0M
+                        </div>
+                        <div class="font-mono text-[10px] text-textMuted mt-1">
+                            CLP · Cola Baja 10%
+                        </div>
+                    </div>
+
+                    <!-- KPI 2: P50 MEDIAN VAN (Blanco puro) -->
+                    <div class="bg-cardDark border border-borderSteel rounded-xl p-4 shadow-lg">
+                        <div class="flex items-center justify-between mb-1.5">
+                            <span class="font-mono text-[10px] font-semibold tracking-wider text-textSoft uppercase">
+                                P50 MEDIAN VAN
+                            </span>
+                            <div class="tooltip-wrap" tabindex="0">
+                                <span class="text-textMuted hover:text-white text-[10px] font-mono cursor-help">?</span>
+                                <div class="tooltip-popup">
+                                    <strong class="text-white block mb-1">Mediana Esperada 2030 (P50)</strong>
+                                    VAN acumulado al 2030 en millones de pesos chilenos ($M CLP) por aranceles retenidos netos de CAPEX y OPEX.
+                                </div>
+                            </div>
+                        </div>
+                        <div id="kpiP50" class="font-display text-xl sm:text-2xl font-bold text-white tracking-tight">
+                            $0M
+                        </div>
+                        <div class="font-mono text-[10px] text-textMuted mt-1">
+                            CLP · Caso Central
+                        </div>
+                    </div>
+
+                    <!-- KPI 3: P90 UPSIDE VAN (Azul hielo) -->
+                    <div class="bg-cardDark border border-borderSteel rounded-xl p-4 shadow-lg">
+                        <div class="flex items-center justify-between mb-1.5">
+                            <span class="font-mono text-[10px] font-semibold tracking-wider text-textSoft uppercase">
+                                P90 UPSIDE VAN
+                            </span>
+                            <div class="tooltip-wrap" tabindex="0">
+                                <span class="text-textMuted hover:text-iceBlue text-[10px] font-mono cursor-help">?</span>
+                                <div class="tooltip-popup">
+                                    <strong class="text-iceBlue block mb-1">Percentil 90 (Escenario Favorable)</strong>
+                                    VAN acumulado al 2030 alcanzado cuando convergen alta activación en App Mi Iplacex y alto impacto en permanencia.
+                                </div>
+                            </div>
+                        </div>
+                        <div id="kpiP90" class="font-display text-xl sm:text-2xl font-bold text-iceBlue tracking-tight">
+                            $0M
+                        </div>
+                        <div class="font-mono text-[10px] text-textMuted mt-1">
+                            CLP · Percentil 90
+                        </div>
+                    </div>
+
+                    <!-- KPI 4: RETENCIÓN 2030 P50 -->
+                    <div class="bg-cardDark border border-borderSubtle rounded-xl p-4 shadow-lg">
+                        <div class="flex items-center justify-between mb-1.5">
+                            <span class="font-mono text-[10px] font-semibold tracking-wider text-textMuted uppercase">
+                                RETENCIÓN 2030 P50
+                            </span>
+                            <div class="tooltip-wrap" tabindex="0">
+                                <span class="text-textMuted hover:text-white text-[10px] font-mono cursor-help">?</span>
+                                <div class="tooltip-popup">
+                                    <strong class="text-iceBlue block mb-1">Retención Mediana 2030 vs Meta 76.0%</strong>
+                                    Tasa de retención institucional proyectada al cierre de 2030 y suma acumulada de alumnos retenidos entre 2027 y 2030 gracias a I09.
+                                </div>
+                            </div>
+                        </div>
+                        <div id="kpiRet2030" class="font-display text-xl sm:text-2xl font-bold text-white tracking-tight">
+                            0.0%
+                        </div>
+                        <div id="kpiAlumnosRet" class="font-mono text-[10px] text-iceBlue mt-1">
+                            +0 alumnos (27–30)
+                        </div>
+                    </div>
+
+                    <!-- KPI 5: PROB. META PDEI >= 76% -->
+                    <div class="col-span-2 sm:col-span-1 bg-cardDark border border-borderSubtle rounded-xl p-4 shadow-lg">
+                        <div class="flex items-center justify-between mb-1.5">
+                            <span class="font-mono text-[10px] font-semibold tracking-wider text-textMuted uppercase">
+                                PROB. META PDEI ≥76%
+                            </span>
+                            <div class="tooltip-wrap tooltip-right" tabindex="0">
+                                <span class="text-textMuted hover:text-white text-[10px] font-mono cursor-help">?</span>
+                                <div class="tooltip-popup">
+                                    <strong class="text-white block mb-1">Cumplimiento Meta PDEI 2030 (≥76.0%)</strong>
+                                    Porcentaje de simulaciones que igualan o superan el 76.0% de retención en 2030, más probabilidad de VAN positivo (&gt;$0).
+                                </div>
+                            </div>
+                        </div>
+                        <div id="kpiProbMeta" class="font-display text-xl sm:text-2xl font-bold text-white tracking-tight">
+                            0.0%
+                        </div>
+                        <div id="kpiProbVan" class="font-mono text-[10px] text-textSoft mt-1">
+                            Prob. VAN &gt;$0: 0.0%
+                        </div>
+                    </div>
+
+                </section>
+
+                <!-- TARJETA 1 PRINCIPAL: CONO ESTOCÁSTICO DE VALORACIÓN ACUMULADA (2027–2030) -->
+                <section class="bg-cardDark border border-borderSubtle rounded-xl p-5 sm:p-6 shadow-xl">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+                        <h2 class="font-mono text-xs sm:text-[13px] font-semibold tracking-[0.07em] text-textSoft uppercase">
+                            CONO ESTOCÁSTICO DE VALORACIÓN ACUMULADA (2027–2030)
+                        </h2>
+
+                        <!-- Leyenda en esquina superior derecha -->
+                        <div class="flex flex-wrap items-center gap-4 font-mono text-[11px]">
+                            <div class="flex items-center gap-1.5 text-iceBlue">
+                                <span class="w-2.5 h-2.5 rounded-[2px] bg-iceBlue/35 border border-iceBlue inline-block"></span>
+                                <span>P10-P90</span>
+                            </div>
+                            <div class="flex items-center gap-1.5 text-white font-semibold">
+                                <span class="w-3.5 h-[2.5px] bg-white inline-block"></span>
+                                <span>P50 MEDIAN</span>
+                            </div>
+                            <div class="flex items-center gap-1.5 text-coral font-semibold">
+                                <span class="w-3.5 h-[2.5px] bg-coral inline-block"></span>
+                                <span>P10 DOWNSIDE</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Canvas HiDPI para Trayectorias -->
+                    <div class="relative w-full h-64 sm:h-72">
+                        <canvas id="coneCanvas" class="w-full h-full block cursor-crosshair"></canvas>
+                        <div id="coneTooltip" class="canvas-tooltip"></div>
+                    </div>
+                </section>
+
+                <!-- TARJETA 2 PRINCIPAL: DISTRIBUCIÓN DE PROBABILIDAD VAN TERMINAL 2030 (24 BINS) -->
+                <section class="bg-cardDark border border-borderSubtle rounded-xl p-5 sm:p-6 shadow-xl">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+                        <h2 class="font-mono text-xs sm:text-[13px] font-semibold tracking-[0.07em] text-textSoft uppercase">
+                            DISTRIBUCIÓN DE PROBABILIDAD VAN TERMINAL 2030 (24 BINS)
+                        </h2>
+                        <span id="lblIteracionesHeader" class="font-mono text-xs font-semibold tracking-wider text-iceBlue uppercase">
+                            N = 5,000 ITERACIONES
+                        </span>
+                    </div>
+
+                    <!-- Canvas HiDPI para Histograma -->
+                    <div class="relative w-full h-60 sm:h-64">
+                        <canvas id="histCanvas" class="w-full h-full block cursor-crosshair"></canvas>
+                        <div id="histTooltip" class="canvas-tooltip"></div>
+                    </div>
+                </section>
+
+                <!-- TARJETA 3 INFERIOR: DIAGNÓSTICO EJECUTIVO · INICIATIVA I09 (PDEI 2027–2030) -->
+                <section class="bg-cardDark border border-borderSubtle rounded-xl p-5 sm:p-6 shadow-xl">
+                    <div class="flex flex-wrap items-center justify-between gap-2 pb-3 mb-4 border-b border-borderSubtle">
+                        <h2 class="font-mono text-xs sm:text-[13px] font-semibold tracking-[0.08em] text-white uppercase flex items-center gap-2">
+                            <span class="w-2 h-2 rounded-full bg-coral"></span>
+                            DIAGNÓSTICO EJECUTIVO · INICIATIVA I09 (PDEI 2027–2030)
+                        </h2>
+                        <span id="badgeVeredicto" class="font-mono text-[10px] font-bold tracking-wider uppercase px-2.5 py-1 rounded border">
+                            EVALUANDO...
+                        </span>
+                    </div>
+
+                    <div id="resumenContenido" class="space-y-3 text-xs sm:text-sm text-textSoft leading-relaxed">
+                        <!-- Texto generado dinámicamente -->
+                    </div>
+                </section>
+
+            </main>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * TERMINAL CUANTITATIVA MONTECARLO · IPLACEX INICIATIVA I09 (PDEI 2027–2030)
+         * Baseline Pre-Focus Group (Diciembre 2026)
+         * - Eje Temporal: T0 (2026), Y1 (2027 Piloto/O1), Y2 (2028 Ola 2), Y3 (2029 Ola 3), Y4 (2030 Meta PDEI)
+         * - Escenario B: Convenios B2B2C operan a costo marginal directo $0 (Hipótesis H4),
+         *   con CAPEX inicial $45M CLP y OPEX anual de gestión $25M CLP.
+         */
+
+        const BASELINE_IPLACEX = {
+            matricula: 52137,
+            crecMat: 2.7,
+            retBase: 74.3,
+            retVol: 1.8,
+            actMedia: 40.0,
+            actVol: 8.5,
+            liftMedia: 3.0,
+            liftVol: 1.2,
+            arancel: 1.65,
+            capex: 45,
+            opex: 25,
+            wacc: 9.5,
+            iteraciones: 5000
+        };
+
+        const X_LABELS_PDEI = [
+            'T0 (2026)',
+            '2027 (PILOTO/O1)',
+            '2028 (OLA 2)',
+            '2029 (OLA 3)',
+            '2030 (META PDEI)'
+        ];
+
+        const X_LABELS_SHORT = [
+            'T0 (2026)',
+            '2027 (O1)',
+            '2028 (O2)',
+            '2029 (O3)',
+            '2030 (PDEI)'
+        ];
+
+        const dom = {
+            inpMatricula: document.getElementById('inpMatricula'),
+            inpCrecMat: document.getElementById('inpCrecMat'),
+            inpRetBase: document.getElementById('inpRetBase'),
+            inpRetVol: document.getElementById('inpRetVol'),
+            inpActMedia: document.getElementById('inpActMedia'),
+            inpActVol: document.getElementById('inpActVol'),
+            inpLiftMedia: document.getElementById('inpLiftMedia'),
+            inpLiftVol: document.getElementById('inpLiftVol'),
+            inpArancel: document.getElementById('inpArancel'),
+            inpCapex: document.getElementById('inpCapex'),
+            inpOpex: document.getElementById('inpOpex'),
+            inpWacc: document.getElementById('inpWacc'),
+            selIteraciones: document.getElementById('selIteraciones'),
+            btnResimular: document.getElementById('btnResimular'),
+            btnRestaurar: document.getElementById('btnRestaurar'),
+            lblLatency: document.getElementById('lblLatency'),
+            lblIteracionesHeader: document.getElementById('lblIteracionesHeader'),
+            // KPIs
+            kpiP10: document.getElementById('kpiP10'),
+            kpiP50: document.getElementById('kpiP50'),
+            kpiP90: document.getElementById('kpiP90'),
+            kpiRet2030: document.getElementById('kpiRet2030'),
+            kpiAlumnosRet: document.getElementById('kpiAlumnosRet'),
+            kpiProbMeta: document.getElementById('kpiProbMeta'),
+            kpiProbVan: document.getElementById('kpiProbVan'),
+            // Canvas & Tooltips
+            coneCanvas: document.getElementById('coneCanvas'),
+            coneTooltip: document.getElementById('coneTooltip'),
+            histCanvas: document.getElementById('histCanvas'),
+            histTooltip: document.getElementById('histTooltip'),
+            // Resumen
+            resumenContenido: document.getElementById('resumenContenido'),
+            badgeVeredicto: document.getElementById('badgeVeredicto')
+        };
+
+        let simState = null;
+
+        // Formateador de moneda en Millones de Pesos Chilenos ($M CLP)
+        function formatClpMillions(valM) {
+            const absM = Math.abs(valM);
+            const sign = valM < 0 ? '-' : '';
+            if (absM >= 1000) {
+                return `${sign}$${(absM / 1000).toFixed(2)}B`; // Miles de millones ($B CLP)
+            }
+            return `${sign}$${Math.round(absM).toLocaleString('es-CL')}M`;
+        }
+
+        // Formateador compacto para ejes Y
+        function formatAxisClp(valM) {
+            const absM = Math.abs(valM);
+            const sign = valM < 0 ? '-' : '';
+            if (absM === 0) return '$0M';
+            if (absM >= 1000) return `${sign}$${(absM / 1000).toFixed(1)}B`;
+            return `${sign}$${Math.round(absM)}M`;
+        }
+
+        // Generador Normal Estándar Box-Muller
+        function randomNormal(mean, stdDev) {
+            let u1 = 0, u2 = 0;
+            while (u1 === 0) u1 = Math.random();
+            while (u2 === 0) u2 = Math.random();
+            const z0 = Math.sqrt(-2.0 * Math.log(u1)) * Math.cos(2.0 * Math.PI * u2);
+            return mean + z0 * stdDev;
+        }
+
+        // Ejecución principal del modelo estocástico IPLACEX I09
+        function runMonteCarlo() {
+            const t0 = performance.now();
+
+            const matBase = Math.max(1000, parseFloat(dom.inpMatricula.value) || 52137);
+            const crecMat = (parseFloat(dom.inpCrecMat.value) || 0) / 100;
+            const retBase = (parseFloat(dom.inpRetBase.value) || 74.3) / 100;
+            const retVol = Math.max(0, parseFloat(dom.inpRetVol.value) || 0) / 100;
+            const actMedia = (parseFloat(dom.inpActMedia.value) || 40.0) / 100;
+            const actVol = Math.max(0, parseFloat(dom.inpActVol.value) || 0) / 100;
+            const liftMedia = (parseFloat(dom.inpLiftMedia.value) || 3.0) / 100;
+            const liftVol = Math.max(0, parseFloat(dom.inpLiftVol.value) || 0) / 100;
+            const arancelM = Math.max(0.1, parseFloat(dom.inpArancel.value) || 1.65);
+            const capexM = Math.max(0, parseFloat(dom.inpCapex.value) || 45);
+            const opexM = Math.max(0, parseFloat(dom.inpOpex.value) || 25);
+            const wacc = Math.max(0.005, (parseFloat(dom.inpWacc.value) || 9.5) / 100);
+            const runs = parseInt(dom.selIteraciones.value, 10) || 5000;
+
+            const horizon = 4; // T0=2026, Y1=2027, Y2=2028, Y3=2029, Y4=2030
+
+            // Factor de madurez progresiva del despliegue por ola (2027 S1/S2 -> 2030 Consolidado)
+            // Y1 (2027): Piloto S1 + Escalamiento S2 (0.75x de cobertura plena)
+            // Y2 (2028): Integración App Mi Iplacex Ola 2 (0.95x)
+            // Y3 (2029): Consolidación Ola 3 (1.05x)
+            // Y4 (2030): Madurez plena PDEI (1.12x)
+            const waveRamp = [0, 0.75, 0.95, 1.05, 1.12];
+
+            const vanMatrix = Array.from({ length: horizon + 1 }, () => new Float64Array(runs));
+            const retMatrix = Array.from({ length: horizon + 1 }, () => new Float64Array(runs));
+            const cumStudentsRetained = new Float64Array(runs);
+
+            const numRays = Math.min(220, runs);
+            const rays = [];
+
+            let positiveVanCount = 0;
+            let metaPdeiCount = 0; // Retención 2030 >= 76.0%
+
+            for (let i = 0; i < runs; i++) {
+                // T0 (2026): Inversión inicial CAPEX ($45M CLP con ligera dispersión ±5%)
+                const capex_i = Math.max(capexM * 0.6, randomNormal(capexM, capexM * 0.05));
+                let cumVan = -capex_i;
+                vanMatrix[0][i] = cumVan;
+                retMatrix[0][i] = retBase * 100;
+
+                let ray = null;
+                if (i < numRays) {
+                    ray = new Float64Array(horizon + 1);
+                    ray[0] = cumVan;
+                }
+
+                let discountFactor = 1.0;
+                let totalRetainedStudents_i = 0;
+                let ret2030_i = retBase * 100;
+
+                for (let t = 1; t <= horizon; t++) {
+                    // Matrícula activa del año t con leve variación estocástica de admisión (±1%)
+                    const g_mat_t = randomNormal(crecMat, 0.01);
+                    const mat_t = matBase * Math.pow(1 + g_mat_t, t);
+
+                    // Retención base sin programa en año t
+                    const ret_base_t = Math.min(0.95, Math.max(0.45, randomNormal(retBase, retVol)));
+
+                    // Tasa de activación SSO ajustada por madurez de ola
+                    const act_target_t = Math.min(0.95, actMedia * waveRamp[t]);
+                    const act_t = Math.min(0.98, Math.max(0.02, randomNormal(act_target_t, actVol)));
+
+                    // Lift de retención en usuarios activos (Hipótesis H3)
+                    const lift_t = Math.max(-0.01, randomNormal(liftMedia, liftVol));
+
+                    // Incremento neto de retención institucional = Activación * Lift
+                    const delta_ret_t = act_t * lift_t;
+                    const ret_total_t = Math.min(0.98, ret_base_t + delta_ret_t);
+
+                    retMatrix[t][i] = ret_total_t * 100;
+                    if (t === horizon) {
+                        ret2030_i = ret_total_t * 100;
+                    }
+
+                    // Alumnos adicionales retenidos en el año t gracias a I09
+                    const retained_students_t = mat_t * delta_ret_t;
+                    totalRetainedStudents_i += retained_students_t;
+
+                    // Flujo neto anual ($M CLP): Aranceles retenidos - OPEX anual (Escenario B B2B2C costo marginal $0)
+                    const opex_t = Math.max(0, randomNormal(opexM, opexM * 0.06));
+                    const net_cashflow_t = (retained_students_t * arancelM) - opex_t;
+
+                    discountFactor *= (1 + wacc);
+                    cumVan += net_cashflow_t / discountFactor;
+
+                    vanMatrix[t][i] = cumVan;
+                    if (ray) ray[t] = cumVan;
+                }
+
+                cumStudentsRetained[i] = totalRetainedStudents_i;
+                if (ray) rays.push(ray);
+                if (cumVan > 0) positiveVanCount++;
+                if (ret2030_i >= 76.0) metaPdeiCount++;
+            }
+
+            // Percentiles por periodo t = 0..4
+            const p10Series = new Float64Array(horizon + 1);
+            const p50Series = new Float64Array(horizon + 1);
+            const p90Series = new Float64Array(horizon + 1);
+
+            const retP10Series = new Float64Array(horizon + 1);
+            const retP50Series = new Float64Array(horizon + 1);
+            const retP90Series = new Float64Array(horizon + 1);
+
+            for (let t = 0; t <= horizon; t++) {
+                const sortedVanT = Float64Array.from(vanMatrix[t]).sort();
+                p10Series[t] = sortedVanT[Math.floor(runs * 0.10)];
+                p50Series[t] = sortedVanT[Math.floor(runs * 0.50)];
+                p90Series[t] = sortedVanT[Math.floor(runs * 0.90)];
+
+                const sortedRetT = Float64Array.from(retMatrix[t]).sort();
+                retP10Series[t] = sortedRetT[Math.floor(runs * 0.10)];
+                retP50Series[t] = sortedRetT[Math.floor(runs * 0.50)];
+                retP90Series[t] = sortedRetT[Math.floor(runs * 0.90)];
+            }
+
+            // Resultados terminales 2030
+            const terminalSorted = Float64Array.from(vanMatrix[horizon]).sort();
+            const p10Term = terminalSorted[Math.floor(runs * 0.10)];
+            const p50Term = terminalSorted[Math.floor(runs * 0.50)];
+            const p90Term = terminalSorted[Math.floor(runs * 0.90)];
+
+            const sortedStudents = Float64Array.from(cumStudentsRetained).sort();
+            const p50Students = Math.round(sortedStudents[Math.floor(runs * 0.50)]);
+
+            const ret2030P50 = retP50Series[horizon];
+            const probMetaPdei = (metaPdeiCount / runs) * 100;
+            const probPositiveVan = (positiveVanCount / runs) * 100;
+
+            // Actualizar KPIs superiores
+            dom.kpiP10.textContent = formatClpMillions(p10Term);
+            dom.kpiP50.textContent = formatClpMillions(p50Term);
+            dom.kpiP90.textContent = formatClpMillions(p90Term);
+
+            dom.kpiRet2030.textContent = `${ret2030P50.toFixed(2)}%`;
+            dom.kpiRet2030.className = `font-display text-xl sm:text-2xl font-bold tracking-tight ${ret2030P50 >= 76.0 ? 'text-iceBlue' : 'text-coral'}`;
+            dom.kpiAlumnosRet.textContent = `+${p50Students.toLocaleString('es-CL')} alumnos (27–30)`;
+
+            dom.kpiProbMeta.textContent = `${probMetaPdei.toFixed(1)}%`;
+            dom.kpiProbMeta.className = `font-display text-xl sm:text-2xl font-bold tracking-tight ${probMetaPdei >= 60 ? 'text-white' : 'text-coral'}`;
+            dom.kpiProbVan.textContent = `Prob. VAN >$0: ${probPositiveVan.toFixed(1)}%`;
+
+            dom.lblIteracionesHeader.textContent = `N = ${runs.toLocaleString('es-CL')} ITERACIONES`;
+
+            // Construir 24 Bins para el Histograma Terminal 2030
+            const numBins = 24;
+            const minVal = terminalSorted[0];
+            const maxVal = terminalSorted[runs - 1];
+            const span = (maxVal - minVal) || 1;
+            const binWidth = span / numBins;
+
+            const bins = Array.from({ length: numBins }, (_, idx) => ({
+                index: idx,
+                start: minVal + idx * binWidth,
+                end: minVal + (idx + 1) * binWidth,
+                center: minVal + (idx + 0.5) * binWidth,
+                count: 0,
+                pct: 0
+            }));
+
+            for (let i = 0; i < runs; i++) {
+                let bIdx = Math.floor((terminalSorted[i] - minVal) / binWidth);
+                if (bIdx >= numBins) bIdx = numBins - 1;
+                if (bIdx < 0) bIdx = 0;
+                bins[bIdx].count++;
+            }
+
+            let maxBinPct = 0;
+            bins.forEach(b => {
+                b.pct = (b.count / runs) * 100;
+                if (b.pct > maxBinPct) maxBinPct = b.pct;
+            });
+
+            simState = {
+                horizon,
+                runs,
+                rays,
+                p10Series,
+                p50Series,
+                p90Series,
+                retP10Series,
+                retP50Series,
+                retP90Series,
+                p10Term,
+                p50Term,
+                p90Term,
+                ret2030P50,
+                p50Students,
+                probMetaPdei,
+                probPositiveVan,
+                bins,
+                minVal,
+                maxVal,
+                maxBinPct,
+                matBase,
+                retBase: retBase * 100,
+                actMedia: actMedia * 100,
+                actVol: actVol * 100,
+                liftMedia: liftMedia * 100,
+                liftVol: liftVol * 100,
+                arancelM,
+                capexM,
+                opexM
+            };
+
+            drawConeChart();
+            drawHistChart();
+            updateExecutiveSummary(simState);
+
+            const t1 = performance.now();
+            dom.lblLatency.textContent = `${(t1 - t0).toFixed(1)} ms`;
+        }
+
+        function setupHiDPICanvas(canvas) {
+            const dpr = window.devicePixelRatio || 1;
+            const rect = canvas.getBoundingClientRect();
+            canvas.width = Math.round(rect.width * dpr);
+            canvas.height = Math.round(rect.height * dpr);
+            const ctx = canvas.getContext('2d');
+            ctx.scale(dpr, dpr);
+            return { ctx, width: rect.width, height: rect.height };
+        }
+
+        // =========================================================================
+        // GRÁFICO 1: CONO ESTOCÁSTICO DE VALORACIÓN ACUMULADA (2027–2030)
+        // =========================================================================
+        function drawConeChart(hoverIndex = -1) {
+            if (!simState) return;
+            const { ctx, width, height } = setupHiDPICanvas(dom.coneCanvas);
+            const { horizon, rays, p10Series, p50Series, p90Series } = simState;
+
+            const pad = { top: 18, right: 32, bottom: 32, left: 66 };
+            const plotW = width - pad.left - pad.right;
+            const plotH = height - pad.top - pad.bottom;
+
+            ctx.clearRect(0, 0, width, height);
+
+            let yMin = 0;
+            let yMax = 0;
+            for (let r = 0; r < rays.length; r++) {
+                for (let t = 0; t <= horizon; t++) {
+                    const v = rays[r][t];
+                    if (v < yMin) yMin = v;
+                    if (v > yMax) yMax = v;
+                }
+            }
+            for (let t = 0; t <= horizon; t++) {
+                if (p10Series[t] < yMin) yMin = p10Series[t];
+                if (p90Series[t] > yMax) yMax = p90Series[t];
+            }
+
+            const yRange = (yMax - yMin) || 100;
+            yMin -= yRange * 0.08;
+            yMax += yRange * 0.08;
+
+            const getX = (t) => pad.left + (t / horizon) * plotW;
+            const getY = (val) => pad.top + plotH - ((val - yMin) / (yMax - yMin)) * plotH;
+
+            // 1. Grilla Horizontal + Eje Y ($M / $B CLP)
+            const yTicks = 5;
+            ctx.font = '10px "JetBrains Mono", monospace';
+            ctx.textAlign = 'right';
+            ctx.textBaseline = 'middle';
+
+            for (let i = 0; i <= yTicks; i++) {
+                const val = yMin + (i / yTicks) * (yMax - yMin);
+                const y = getY(val);
+
+                ctx.strokeStyle = 'rgba(28, 45, 56, 0.65)';
+                ctx.lineWidth = 1;
+                ctx.beginPath();
+                ctx.moveTo(pad.left, y);
+                ctx.lineTo(pad.left + plotW, y);
+                ctx.stroke();
+
+                ctx.fillStyle = '#6E8594';
+                ctx.fillText(formatAxisClp(val), pad.left - 10, y);
+            }
+
+            // Línea de equilibrio $0M
+            if (yMin < 0 && yMax > 0) {
+                const yZero = getY(0);
+                ctx.save();
+                ctx.strokeStyle = 'rgba(137, 194, 217, 0.28)';
+                ctx.setLineDash([4, 4]);
+                ctx.lineWidth = 1;
+                ctx.beginPath();
+                ctx.moveTo(pad.left, yZero);
+                ctx.lineTo(pad.left + plotW, yZero);
+                ctx.stroke();
+                ctx.restore();
+            }
+
+            // 2. Banda Sombreada P10 - P90
+            ctx.save();
+            ctx.beginPath();
+            for (let t = 0; t <= horizon; t++) {
+                const x = getX(t);
+                const y = getY(p90Series[t]);
+                if (t === 0) ctx.moveTo(x, y);
+                else ctx.lineTo(x, y);
+            }
+            for (let t = horizon; t >= 0; t--) {
+                const x = getX(t);
+                const y = getY(p10Series[t]);
+                ctx.lineTo(x, y);
+            }
+            ctx.closePath();
+            const gradBand = ctx.createLinearGradient(pad.left, 0, pad.left + plotW, 0);
+            gradBand.addColorStop(0, 'rgba(137, 194, 217, 0.05)');
+            gradBand.addColorStop(1, 'rgba(137, 194, 217, 0.17)');
+            ctx.fillStyle = gradBand;
+            ctx.fill();
+            ctx.restore();
+
+            // 3. 220 Líneas Blancas Delgadas Semitransparentes (0.7px)
+            ctx.save();
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.085)';
+            ctx.lineWidth = 0.7;
+            for (let r = 0; r < rays.length; r++) {
+                const ray = rays[r];
+                ctx.beginPath();
+                for (let t = 0; t <= horizon; t++) {
+                    const x = getX(t);
+                    const y = getY(ray[t]);
+                    if (t === 0) ctx.moveTo(x, y);
+                    else ctx.lineTo(x, y);
+                }
+                ctx.stroke();
+            }
+            ctx.restore();
+
+            // 4. Curva P90 Upside (Azul Hielo #89C2D9)
+            ctx.save();
+            ctx.strokeStyle = '#89C2D9';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            for (let t = 0; t <= horizon; t++) {
+                const x = getX(t);
+                const y = getY(p90Series[t]);
+                if (t === 0) ctx.moveTo(x, y);
+                else ctx.lineTo(x, y);
+            }
+            ctx.stroke();
+            ctx.restore();
+
+            // 5. Curva P50 Median (Blanco Brillante #FFFFFF con puntos)
+            ctx.save();
+            ctx.strokeStyle = '#FFFFFF';
+            ctx.lineWidth = 2.8;
+            ctx.shadowColor = 'rgba(255, 255, 255, 0.35)';
+            ctx.shadowBlur = 8;
+            ctx.beginPath();
+            for (let t = 0; t <= horizon; t++) {
+                const x = getX(t);
+                const y = getY(p50Series[t]);
+                if (t === 0) ctx.moveTo(x, y);
+                else ctx.lineTo(x, y);
+            }
+            ctx.stroke();
+            ctx.restore();
+
+            // Puntos sobre la curva P50
+            for (let t = 0; t <= horizon; t++) {
+                ctx.beginPath();
+                ctx.arc(getX(t), getY(p50Series[t]), 3.5, 0, Math.PI * 2);
+                ctx.fillStyle = '#FFFFFF';
+                ctx.fill();
+                ctx.strokeStyle = '#091015';
+                ctx.lineWidth = 1.2;
+                ctx.stroke();
+            }
+
+            // 6. Curva P10 Downside (Rojo Coral #FF4B3A)
+            ctx.save();
+            ctx.strokeStyle = '#FF4B3A';
+            ctx.lineWidth = 2.2;
+            ctx.shadowColor = 'rgba(255, 75, 58, 0.35)';
+            ctx.shadowBlur = 6;
+            ctx.beginPath();
+            for (let t = 0; t <= horizon; t++) {
+                const x = getX(t);
+                const y = getY(p10Series[t]);
+                if (t === 0) ctx.moveTo(x, y);
+                else ctx.lineTo(x, y);
+            }
+            ctx.stroke();
+            ctx.restore();
+
+            // 7. Etiquetas Eje X ['T0 (2026)', '2027 (PILOTO/O1)', '2028 (OLA 2)', '2029 (OLA 3)', '2030 (META PDEI)']
+            const useShort = width < 580;
+            const labelsToDraw = useShort ? X_LABELS_SHORT : X_LABELS_PDEI;
+            ctx.font = useShort ? '9px "JetBrains Mono", monospace' : '10px "JetBrains Mono", monospace';
+            ctx.fillStyle = '#8AA0AE';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'top';
+            for (let t = 0; t <= horizon; t++) {
+                ctx.fillText(labelsToDraw[t], getX(t), pad.top + plotH + 11);
+            }
+
+            // 8. Indicador Vertical Interactivo en Hover
+            if (hoverIndex >= 0 && hoverIndex <= horizon) {
+                const hx = getX(hoverIndex);
+                ctx.save();
+                ctx.strokeStyle = 'rgba(255, 255, 255, 0.32)';
+                ctx.setLineDash([3, 3]);
+                ctx.lineWidth = 1;
+                ctx.beginPath();
+                ctx.moveTo(hx, pad.top);
+                ctx.lineTo(hx, pad.top + plotH);
+                ctx.stroke();
+                ctx.restore();
+
+                const drawDot = (val, color) => {
+                    ctx.beginPath();
+                    ctx.arc(hx, getY(val), 4.5, 0, Math.PI * 2);
+                    ctx.fillStyle = color;
+                    ctx.fill();
+                    ctx.strokeStyle = '#091015';
+                    ctx.lineWidth = 1.5;
+                    ctx.stroke();
+                };
+                drawDot(p90Series[hoverIndex], '#89C2D9');
+                drawDot(p50Series[hoverIndex], '#FFFFFF');
+                drawDot(p10Series[hoverIndex], '#FF4B3A');
+            }
+
+            simState.coneGeom = { pad, plotW, plotH, getX };
+        }
+
+        // =========================================================================
+        // GRÁFICO 2: DISTRIBUCIÓN DE PROBABILIDAD VAN TERMINAL 2030 (24 BINS)
+        // =========================================================================
+        function drawHistChart(hoverBin = -1) {
+            if (!simState) return;
+            const { ctx, width, height } = setupHiDPICanvas(dom.histCanvas);
+            const { bins, minVal, maxVal, maxBinPct, p10Term, p50Term, p90Term } = simState;
+
+            const pad = { top: 26, right: 26, bottom: 28, left: 66 };
+            const plotW = width - pad.left - pad.right;
+            const plotH = height - pad.top - pad.bottom;
+
+            ctx.clearRect(0, 0, width, height);
+
+            const yMax = (maxBinPct || 10) * 1.15;
+            const span = (maxVal - minVal) || 1;
+            const getXFromVal = (val) => pad.left + ((val - minVal) / span) * plotW;
+
+            // 1. Grilla horizontal + Eje Y (%)
+            const yTicks = 4;
+            ctx.font = '10px "JetBrains Mono", monospace';
+            ctx.textAlign = 'right';
+            ctx.textBaseline = 'middle';
+
+            for (let i = 0; i <= yTicks; i++) {
+                const pct = (i / yTicks) * yMax;
+                const y = pad.top + plotH - (i / yTicks) * plotH;
+
+                ctx.strokeStyle = 'rgba(28, 45, 56, 0.55)';
+                ctx.lineWidth = 1;
+                ctx.beginPath();
+                ctx.moveTo(pad.left, y);
+                ctx.lineTo(pad.left + plotW, y);
+                ctx.stroke();
+
+                ctx.fillStyle = '#6E8594';
+                ctx.fillText(`${pct.toFixed(1)}%`, pad.left - 10, y);
+            }
+
+            // 2. 24 Barras en Gradiente Cuantitativo
+            const numBins = bins.length;
+            const slotW = plotW / numBins;
+            const barGap = Math.max(2, slotW * 0.14);
+            const barW = slotW - barGap;
+
+            bins.forEach((b, idx) => {
+                const x = pad.left + idx * slotW + barGap / 2;
+                const barH = (b.pct / yMax) * plotH;
+                const y = pad.top + plotH - barH;
+
+                let fillColor = '#4A7C9B';
+                if (b.center < p10Term || b.center < 0) {
+                    fillColor = '#C93B2B'; // Cola adversa / negativa en rojo coral
+                } else if (b.center < p50Term) {
+                    fillColor = '#5688A6'; // Azul acero medio-bajo
+                } else if (b.center <= p90Term) {
+                    fillColor = '#89C2D9'; // Zona central-alta en azul hielo
+                } else {
+                    fillColor = '#264254'; // Cola derecha superior en azul pizarra oscuro
+                }
+
+                if (idx === hoverBin) {
+                    fillColor = '#FFFFFF';
+                }
+
+                ctx.fillStyle = fillColor;
+                ctx.beginPath();
+                ctx.roundRect ? ctx.roundRect(x, y, barW, barH, [2, 2, 0, 0]) : ctx.rect(x, y, barW, barH);
+                ctx.fill();
+            });
+
+            // 3. Líneas Verticales Punteadas P10, P50, P90
+            const drawPercentileMarker = (val, label, color) => {
+                const x = Math.min(pad.left + plotW, Math.max(pad.left, getXFromVal(val)));
+                ctx.save();
+                ctx.strokeStyle = color;
+                ctx.lineWidth = 1.6;
+                ctx.setLineDash([4, 3]);
+                ctx.beginPath();
+                ctx.moveTo(x, pad.top - 4);
+                ctx.lineTo(x, pad.top + plotH);
+                ctx.stroke();
+                ctx.restore();
+
+                ctx.font = 'bold 10px "JetBrains Mono", monospace';
+                ctx.fillStyle = color;
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'bottom';
+                ctx.fillText(label, x, pad.top - 7);
+            };
+
+            drawPercentileMarker(p10Term, 'P10', '#FF4B3A');
+            drawPercentileMarker(p50Term, 'P50', '#FFFFFF');
+            drawPercentileMarker(p90Term, 'P90', '#89C2D9');
+
+            // 4. Etiquetas Eje X
+            ctx.font = '10px "JetBrains Mono", monospace';
+            ctx.fillStyle = '#6E8594';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'top';
+            for (let k = 0; k <= 4; k++) {
+                const val = minVal + (k / 4) * span;
+                const x = pad.left + (k / 4) * plotW;
+                ctx.fillText(formatAxisClp(val), x, pad.top + plotH + 10);
+            }
+
+            simState.histGeom = { pad, plotW, plotH, slotW, numBins };
+        }
+
+        // =========================================================================
+        // INTERACTIVIDAD DE HOVER EN GRÁFICOS CANVAS
+        // =========================================================================
+        dom.coneCanvas.addEventListener('mousemove', (e) => {
+            if (!simState || !simState.coneGeom) return;
+            const rect = dom.coneCanvas.getBoundingClientRect();
+            const mouseX = e.clientX - rect.left;
+            const { pad, plotW } = simState.coneGeom;
+
+            if (mouseX < pad.left - 10 || mouseX > pad.left + plotW + 10) {
+                dom.coneTooltip.style.opacity = '0';
+                drawConeChart(-1);
+                return;
+            }
+
+            const ratio = Math.min(1, Math.max(0, (mouseX - pad.left) / plotW));
+            const idx = Math.round(ratio * simState.horizon);
+
+            drawConeChart(idx);
+
+            const vanP90 = formatClpMillions(simState.p90Series[idx]);
+            const vanP50 = formatClpMillions(simState.p50Series[idx]);
+            const vanP10 = formatClpMillions(simState.p10Series[idx]);
+
+            const retP90 = simState.retP90Series[idx].toFixed(2);
+            const retP50 = simState.retP50Series[idx].toFixed(2);
+            const retP10 = simState.retP10Series[idx].toFixed(2);
+
+            dom.coneTooltip.innerHTML = `
+                <div class="text-white font-bold mb-1.5 border-b border-borderSubtle pb-1">${X_LABELS_PDEI[idx]}</div>
+                <div class="text-iceBlue">P90 UPSIDE : <span class="font-bold">${vanP90}</span> <span class="text-textSoft">(Ret. ${retP90}%)</span></div>
+                <div class="text-white">P50 MEDIAN : <span class="font-bold">${vanP50}</span> <span class="text-textSoft">(Ret. ${retP50}%)</span></div>
+                <div class="text-coral">P10 DOWNSIDE: <span class="font-bold">${vanP10}</span> <span class="text-textSoft">(Ret. ${retP10}%)</span></div>
+            `;
+
+            const tipX = Math.min(rect.width - 255, Math.max(10, mouseX + 14));
+            dom.coneTooltip.style.left = `${tipX}px`;
+            dom.coneTooltip.style.top = `16px`;
+            dom.coneTooltip.style.opacity = '1';
+        });
+
+        dom.coneCanvas.addEventListener('mouseleave', () => {
+            dom.coneTooltip.style.opacity = '0';
+            drawConeChart(-1);
+        });
+
+        dom.histCanvas.addEventListener('mousemove', (e) => {
+            if (!simState || !simState.histGeom) return;
+            const rect = dom.histCanvas.getBoundingClientRect();
+            const mouseX = e.clientX - rect.left;
+            const { pad, plotW, slotW, numBins } = simState.histGeom;
+
+            if (mouseX < pad.left || mouseX > pad.left + plotW) {
+                dom.histTooltip.style.opacity = '0';
+                drawHistChart(-1);
+                return;
+            }
+
+            const binIdx = Math.min(numBins - 1, Math.max(0, Math.floor((mouseX - pad.left) / slotW)));
+            drawHistChart(binIdx);
+
+            const b = simState.bins[binIdx];
+            dom.histTooltip.innerHTML = `
+                <div class="text-iceBlue font-bold mb-1">VAN TERMINAL 2030 ($M CLP)</div>
+                <div class="text-white">${formatClpMillions(b.start)} a ${formatClpMillions(b.end)}</div>
+                <div class="text-textSoft mt-1">Probabilidad: <span class="text-white font-bold">${b.pct.toFixed(2)}%</span> (${b.count.toLocaleString('es-CL')} runs)</div>
+            `;
+
+            const tipX = Math.min(rect.width - 220, Math.max(10, mouseX + 12));
+            dom.histTooltip.style.left = `${tipX}px`;
+            dom.histTooltip.style.top = `18px`;
+            dom.histTooltip.style.opacity = '1';
+        });
+
+        dom.histCanvas.addEventListener('mouseleave', () => {
+            dom.histTooltip.style.opacity = '0';
+            drawHistChart(-1);
+        });
+
+        // =========================================================================
+        // DIAGNÓSTICO EJECUTIVO · PRORRECTORÍA Y VICERRECTORÍA ECONÓMICA
+        // =========================================================================
+        function updateExecutiveSummary(s) {
+            const {
+                runs, p10Term, p50Term, p90Term, ret2030P50, p50Students,
+                probMetaPdei, probPositiveVan, retBase, actMedia, actVol,
+                liftMedia, liftVol, capexM, opexM
+            } = s;
+
+            const deltaPp = ret2030P50 - retBase;
+            let veredicto = '';
+            let badgeStyle = '';
+
+            if (probMetaPdei >= 60 && probPositiveVan >= 90) {
+                veredicto = 'ALTA VIABILIDAD ESTRATÉGICA Y FINANCIERA';
+                badgeStyle = 'bg-iceBlue/15 text-iceBlue border-iceBlue/40';
+            } else if (probPositiveVan >= 80) {
+                veredicto = 'FINANCIERAMENTE ROBUSTO · CALIBRAR ADOPCIÓN';
+                badgeStyle = 'bg-white/10 text-white border-borderSteel';
+            } else {
+                veredicto = 'SENSIBLE A ADOPCIÓN Y ELASTICIDAD H3';
+                badgeStyle = 'bg-coral/15 text-coral border-coral/50';
+            }
+
+            dom.badgeVeredicto.textContent = veredicto;
+            dom.badgeVeredicto.className = `font-mono text-[10px] font-bold tracking-wider uppercase px-2.5 py-1 rounded border ${badgeStyle}`;
+
+            dom.resumenContenido.innerHTML = `
+                <p>
+                    <strong class="text-white">1. Impacto en Retención vs. Meta PDEI 2030 (76.0%):</strong> Bajo <span class="font-mono text-white">${runs.toLocaleString('es-CL')}</span> trayectorias simuladas desde la línea base SIES 2025 (<span class="font-mono text-white">${retBase.toFixed(1)}%</span>), la Iniciativa I09 proyecta una mediana de retención en 2030 de <strong class="font-mono ${ret2030P50 >= 76.0 ? 'text-iceBlue' : 'text-coral'}">${ret2030P50.toFixed(2)}%</strong> (<span class="font-mono text-white">${deltaPp >= 0 ? '+' : ''}${deltaPp.toFixed(2)} pp</span>), reteniendo acumuladamente <strong class="font-mono text-white">+${p50Students.toLocaleString('es-CL')} estudiantes</strong> entre 2027 y 2030 y alcanzando una probabilidad de <strong class="font-mono text-white">${probMetaPdei.toFixed(1)}%</strong> de cumplir o superar la meta institucional de 76.0%.
+                </p>
+                <p>
+                    <strong class="text-white">2. Retorno Económico bajo Escenario B (B2B2C Costo Marginal $0 · Hipótesis H4):</strong> Con una inversión inicial de <span class="font-mono text-white">$${capexM}M CLP</span> y OPEX anual de gestión de <span class="font-mono text-white">$${opexM}M CLP</span>, el valor presente de los aranceles netos por deserción evitada genera un <strong class="font-mono text-white">VAN mediano (P50) de ${formatClpMillions(p50Term)}</strong>, acotado entre <strong class="font-mono text-coral">${formatClpMillions(p10Term)}</strong> (<span class="font-mono">P10</span>) y <strong class="font-mono text-iceBlue">${formatClpMillions(p90Term)}</strong> (<span class="font-mono">P90</span>), con <strong class="font-mono text-iceBlue">${probPositiveVan.toFixed(1)}%</strong> de probabilidad de VAN positivo.
+                </p>
+                <p>
+                    <strong class="text-white">3. Hoja de Ruta Post-Focus Group (20 de diciembre de 2026):</strong> La mayor dispersión del cono proviene de la incertidumbre conductual en activación SSO (<span class="font-mono text-coral">${actMedia.toFixed(1)}% ± ${actVol.toFixed(1)}%</span>) y del lift efectivo de rematrícula (<span class="font-mono text-iceBlue">+${liftMedia.toFixed(1)} ± ${liftVol.toFixed(1)} pp</span>). Tras los Focus Groups del 20-dic-2026, se deben recalibrar ambas distribuciones y validar los gatillos de escalamiento del Piloto S1 2027 antes de comprometer la integración App Ola 2.
+                </p>
+            `;
+        }
+
+        // Restaurar valores Baseline IPLACEX
+        function restoreBaseline() {
+            dom.inpMatricula.value = BASELINE_IPLACEX.matricula;
+            dom.inpCrecMat.value = BASELINE_IPLACEX.crecMat;
+            dom.inpRetBase.value = BASELINE_IPLACEX.retBase;
+            dom.inpRetVol.value = BASELINE_IPLACEX.retVol;
+            dom.inpActMedia.value = BASELINE_IPLACEX.actMedia;
+            dom.inpActVol.value = BASELINE_IPLACEX.actVol;
+            dom.inpLiftMedia.value = BASELINE_IPLACEX.liftMedia;
+            dom.inpLiftVol.value = BASELINE_IPLACEX.liftVol;
+            dom.inpArancel.value = BASELINE_IPLACEX.arancel;
+            dom.inpCapex.value = BASELINE_IPLACEX.capex;
+            dom.inpOpex.value = BASELINE_IPLACEX.opex;
+            dom.inpWacc.value = BASELINE_IPLACEX.wacc;
+            dom.selIteraciones.value = BASELINE_IPLACEX.iteraciones;
+            runMonteCarlo();
+        }
+
+        const allInputs = [
+            dom.inpMatricula, dom.inpCrecMat, dom.inpRetBase, dom.inpRetVol,
+            dom.inpActMedia, dom.inpActVol, dom.inpLiftMedia, dom.inpLiftVol,
+            dom.inpArancel, dom.inpCapex, dom.inpOpex, dom.inpWacc, dom.selIteraciones
+        ];
+
+        allInputs.forEach(el => {
+            el.addEventListener('input', runMonteCarlo);
+            el.addEventListener('change', runMonteCarlo);
+        });
+
+        dom.btnResimular.addEventListener('click', runMonteCarlo);
+        dom.btnRestaurar.addEventListener('click', restoreBaseline);
+
+        // Soporte táctil para tooltips en móviles
+        document.querySelectorAll('.tooltip-wrap').forEach(el => {
+            el.addEventListener('click', (e) => {
+                e.stopPropagation();
+                const isActive = el.classList.contains('active');
+                document.querySelectorAll('.tooltip-wrap').forEach(t => t.classList.remove('active'));
+                if (!isActive) el.classList.add('active');
+            });
+        });
+
+        document.addEventListener('click', () => {
+            document.querySelectorAll('.tooltip-wrap').forEach(t => t.classList.remove('active'));
+        });
+
+        window.addEventListener('resize', () => {
+            drawConeChart();
+            drawHistChart();
+        });
+
+        window.addEventListener('DOMContentLoaded', runMonteCarlo);
+    </script>
+</body>
+</html>

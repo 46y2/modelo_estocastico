@@ -1,0 +1,3230 @@
+<!DOCTYPE html>
+<html lang="es" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>46 &amp; 2 — Strategic, Financial &amp; Data Intelligence Advisory</title>
+  <!-- Google Fonts: Bebas Neue for Architectural Display, Plus Jakarta Sans for Executive Body, JetBrains Mono for Telemetry -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <style>
+    /* ==========================================================================
+       1. DESIGN TOKENS — OBSIDIAN TO PETROL SLATE + CRISP WHITE + CORAL-RED
+       ========================================================================== */
+    :root {
+      --bg-obsidian: #070A0D;
+      --bg-petrol-deep: #0B161C;
+      --bg-petrol-mid: #10262E;
+      --bg-card: rgba(12, 23, 29, 0.78);
+      --bg-card-elevated: rgba(16, 31, 39, 0.88);
+
+      /* Stepped Background-Derived Petrol-Slate Tones */
+      --slate-1: #162B35;
+      --slate-2: #24414E;
+      --slate-3: #365C6E;
+      --slate-4: #4D7C91;
+      --slate-5: #6A9EB4;
+      --slate-6: #93BFD1;
+
+      /* Primary Accent: Coral-Red ONLY */
+      --coral: #FF4B3E;
+      --coral-soft: rgba(255, 75, 62, 0.16);
+      --coral-glow: rgba(255, 75, 62, 0.45);
+
+      /* Typography Colors: White & Cool Silver-Slate */
+      --text-white: #F4F6F8;
+      --text-silver: #9FB3BD;
+      --text-muted: #657C87;
+
+      /* Structural Borders */
+      --border-hairline: rgba(124, 165, 184, 0.18);
+      --border-strong: rgba(147, 191, 209, 0.34);
+
+      --font-display: 'Bebas Neue', sans-serif;
+      --font-body: 'Plus Jakarta Sans', sans-serif;
+      --font-mono: 'JetBrains Mono', monospace;
+    }
+
+    /* ==========================================================================
+       2. RESET & MULTI-LAYERED ARCHITECTURAL BACKGROUND
+       ========================================================================== */
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html {
+      background-color: var(--bg-obsidian);
+      color: var(--text-white);
+      font-family: var(--font-body);
+      line-height: 1.6;
+      overflow-x: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    body {
+      background:
+        radial-gradient(circle at 78% 12%, rgba(28, 59, 71, 0.75) 0%, transparent 46%),
+        radial-gradient(circle at 14% 42%, rgba(255, 75, 62, 0.06) 0%, transparent 40%),
+        radial-gradient(circle at 82% 72%, rgba(36, 65, 78, 0.55) 0%, transparent 48%),
+        linear-gradient(180deg, #070A0D 0%, #0B161C 34%, #10262E 68%, #091318 100%);
+      min-height: 100vh;
+      overflow-x: hidden;
+      position: relative;
+    }
+
+    /* Ambient glowing radial halos behind key scroll sections */
+    .ambient-halo {
+      position: absolute;
+      width: 680px;
+      height: 680px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(54, 92, 110, 0.24) 0%, transparent 68%);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    a {
+      color: inherit;
+      text-decoration: none;
+    }
+
+    button {
+      font-family: inherit;
+      cursor: pointer;
+      border: none;
+      background: none;
+      color: inherit;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 1340px;
+      margin: 0 auto;
+      padding: 0 clamp(1.25rem, 4vw, 3.25rem);
+      position: relative;
+      z-index: 2;
+    }
+
+    /* ==========================================================================
+       3. ARCHITECTURAL MOTIFS: VERTICAL CORAL RAIL & DOT-MATRIX GRID
+       ========================================================================== */
+    .vertical-rail-tag {
+      position: fixed;
+      left: 0;
+      top: 50%;
+      transform: translateY(-50%);
+      background: var(--coral);
+      color: #FFFFFF;
+      font-family: var(--font-display);
+      font-size: 1.05rem;
+      letter-spacing: 0.16em;
+      padding: 1.45rem 0.55rem;
+      writing-mode: vertical-rl;
+      text-orientation: mixed;
+      border-radius: 0 8px 8px 0;
+      box-shadow: 0 10px 32px rgba(255, 75, 62, 0.35);
+      z-index: 90;
+      user-select: none;
+    }
+
+    @media (max-width: 900px) {
+      .vertical-rail-tag {
+        display: none;
+      }
+    }
+
+    /* ==========================================================================
+       4. TYPOGRAPHY & SECTION HEADERS (WHITE + CORAL-RED ONLY)
+       ========================================================================== */
+    .font-display {
+      font-family: var(--font-display);
+      letter-spacing: 0.03em;
+    }
+
+    .font-mono {
+      font-family: var(--font-mono);
+    }
+
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.7rem;
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: var(--text-silver);
+      margin-bottom: 0.95rem;
+    }
+
+    .eyebrow::before {
+      content: "";
+      width: 26px;
+      height: 2px;
+      background: var(--coral);
+      display: inline-block;
+    }
+
+    .section-block {
+      padding: clamp(4.5rem, 8vw, 7.5rem) 0;
+      position: relative;
+    }
+
+    .section-header-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 2rem;
+      margin-bottom: 3.25rem;
+    }
+
+    .section-title {
+      font-family: var(--font-display);
+      font-size: clamp(2.8rem, 5.4vw, 4.75rem);
+      line-height: 0.94;
+      color: var(--text-white);
+      margin-bottom: 1rem;
+    }
+
+    .section-title .coral {
+      color: var(--coral);
+    }
+
+    .section-subtitle {
+      font-size: clamp(1rem, 1.35vw, 1.125rem);
+      color: var(--text-silver);
+      max-width: 700px;
+      line-height: 1.65;
+    }
+
+    /* ==========================================================================
+       5. GLASSMORPHIC NAVIGATION BAR & ES / EN BILINGUAL SWITCHER
+       ========================================================================== */
+    .navbar {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      z-index: 100;
+      background: rgba(7, 10, 13, 0.82);
+      backdrop-filter: blur(16px);
+      border-bottom: 1px solid var(--border-hairline);
+    }
+
+    .nav-inner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      height: 74px;
+      gap: 1rem;
+    }
+
+    .brand-logo {
+      display: flex;
+      align-items: center;
+      gap: 0.85rem;
+    }
+
+    .brand-title {
+      font-family: var(--font-display);
+      font-size: 1.95rem;
+      line-height: 1;
+      color: var(--text-white);
+      letter-spacing: 0.04em;
+    }
+
+    .brand-title span {
+      color: var(--coral);
+    }
+
+    .brand-sub {
+      font-family: var(--font-mono);
+      font-size: 0.62rem;
+      letter-spacing: 0.16em;
+      color: var(--text-silver);
+    }
+
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 1.75rem;
+    }
+
+    .nav-links a {
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--text-silver);
+      transition: color 0.2s ease;
+    }
+
+    .nav-links a:hover {
+      color: var(--text-white);
+    }
+
+    @media (max-width: 1040px) {
+      .nav-links {
+        display: none;
+      }
+    }
+
+    .nav-actions {
+      display: flex;
+      align-items: center;
+      gap: 0.85rem;
+    }
+
+    .lang-toggle {
+      display: inline-flex;
+      background: var(--slate-1);
+      border: 1px solid var(--border-hairline);
+      border-radius: 8px;
+      padding: 3px;
+    }
+
+    .lang-btn {
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      font-weight: 700;
+      padding: 0.35rem 0.7rem;
+      border-radius: 6px;
+      color: var(--text-silver);
+      transition: all 0.2s ease;
+    }
+
+    .lang-btn.active {
+      background: var(--coral);
+      color: #FFFFFF;
+    }
+
+    .btn-primary {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.6rem;
+      background: var(--coral);
+      color: #FFFFFF;
+      font-family: var(--font-mono);
+      font-size: 0.76rem;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      padding: 0.78rem 1.4rem;
+      border-radius: 8px;
+      box-shadow: 0 8px 24px rgba(255, 75, 62, 0.28);
+      transition: transform 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .btn-primary:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 12px 30px rgba(255, 75, 62, 0.42);
+    }
+
+    .btn-outline {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.6rem;
+      background: rgba(22, 43, 53, 0.55);
+      border: 1px solid var(--border-strong);
+      color: var(--text-white);
+      font-family: var(--font-mono);
+      font-size: 0.76rem;
+      font-weight: 600;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      padding: 0.78rem 1.4rem;
+      border-radius: 8px;
+      transition: all 0.2s ease;
+    }
+
+    .btn-outline:hover {
+      border-color: var(--coral);
+      background: rgba(36, 65, 78, 0.75);
+    }
+
+    /* ==========================================================================
+       6. HERO SECTION WITH 3D CONSTELLATION GLOBE & TELEMETRY HUD
+       ========================================================================== */
+    .hero {
+      position: relative;
+      min-height: 100vh;
+      padding-top: 115px;
+      padding-bottom: 4.5rem;
+      display: flex;
+      align-items: center;
+      overflow: hidden;
+      border-bottom: 1px solid var(--border-hairline);
+    }
+
+    #heroGlobeCanvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+      pointer-events: auto;
+    }
+
+    .hero-grid {
+      display: grid;
+      grid-template-columns: 1.25fr 0.75fr;
+      gap: 3rem;
+      align-items: center;
+      pointer-events: none;
+    }
+
+    .hero-content, .hero-telemetry-stack {
+      pointer-events: auto;
+    }
+
+    @media (max-width: 980px) {
+      .hero-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .hero-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.65rem;
+      padding: 0.45rem 0.95rem;
+      border-radius: 999px;
+      background: rgba(16, 38, 46, 0.85);
+      border: 1px solid var(--border-strong);
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      letter-spacing: 0.14em;
+      color: var(--text-white);
+      margin-bottom: 1.5rem;
+    }
+
+    .pulse-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--coral);
+      box-shadow: 0 0 12px var(--coral);
+      animation: pulse 2s infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { transform: scale(1); opacity: 1; }
+      50% { transform: scale(1.35); opacity: 0.5; }
+    }
+
+    .hero-headline {
+      font-family: var(--font-display);
+      font-size: clamp(3.3rem, 6.8vw, 6.1rem);
+      line-height: 0.92;
+      color: var(--text-white);
+      margin-bottom: 1.45rem;
+      text-shadow: 0 10px 35px rgba(0, 0, 0, 0.65);
+    }
+
+    .hero-headline .coral {
+      color: var(--coral);
+    }
+
+    .hero-sub {
+      font-size: clamp(1.02rem, 1.35vw, 1.18rem);
+      color: var(--text-silver);
+      max-width: 620px;
+      margin-bottom: 2.1rem;
+      line-height: 1.65;
+    }
+
+    .hero-cta-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 1rem;
+    }
+
+    .hero-telemetry-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 1.15rem;
+    }
+
+    .telemetry-card {
+      background: rgba(10, 20, 26, 0.84);
+      backdrop-filter: blur(18px);
+      border: 1px solid var(--border-strong);
+      border-radius: 12px;
+      padding: 1.25rem 1.45rem;
+      position: relative;
+      overflow: hidden;
+      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45);
+    }
+
+    .telemetry-card::before {
+      content: "";
+      position: absolute;
+      left: 0;
+      top: 0;
+      bottom: 0;
+      width: 3px;
+      background: var(--slate-5);
+    }
+
+    .telemetry-card.coral-accent::before {
+      background: var(--coral);
+    }
+
+    .telemetry-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-family: var(--font-mono);
+      font-size: 0.68rem;
+      letter-spacing: 0.14em;
+      color: var(--text-silver);
+      margin-bottom: 0.45rem;
+    }
+
+    .telemetry-main {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 0.75rem;
+    }
+
+    .telemetry-val {
+      font-family: var(--font-mono);
+      font-size: 2.05rem;
+      font-weight: 700;
+      color: var(--text-white);
+      line-height: 1.1;
+    }
+
+    .telemetry-delta {
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      color: var(--slate-6);
+      font-weight: 600;
+    }
+
+    .telemetry-card.coral-accent .telemetry-delta {
+      color: var(--coral);
+    }
+
+    .telemetry-spark {
+      margin-top: 0.7rem;
+      width: 100%;
+      height: 28px;
+    }
+
+    /* ==========================================================================
+       7. SECTION 01 — 01-06 ARCHITECTURAL AGENDA (INSPIRED BY image_624f78.png)
+       ========================================================================== */
+    .agenda-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 2.25rem 2rem;
+      margin-bottom: 2.5rem;
+    }
+
+    @media (max-width: 960px) {
+      .agenda-grid {
+        grid-template-columns: repeat(2, 1fr);
+      }
+    }
+
+    @media (max-width: 620px) {
+      .agenda-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .agenda-item {
+      position: relative;
+      padding: 1.75rem 1.65rem 1.75rem 2.25rem;
+      border-radius: 12px;
+      background: rgba(11, 22, 28, 0.72);
+      border: 1px solid var(--border-hairline);
+      cursor: pointer;
+      transition: all 0.28s ease;
+      overflow: hidden;
+    }
+
+    .agenda-item:hover,
+    .agenda-item.active {
+      background: rgba(18, 37, 46, 0.9);
+      border-color: var(--coral);
+      transform: translateY(-4px);
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45);
+    }
+
+    .agenda-num-title {
+      position: relative;
+      display: flex;
+      align-items: flex-end;
+      min-height: 76px;
+      margin-bottom: 0.95rem;
+    }
+
+    .agenda-num {
+      font-family: var(--font-display);
+      font-size: 5.5rem;
+      line-height: 0.8;
+      color: var(--coral);
+      user-select: none;
+      letter-spacing: -0.02em;
+      opacity: 0.94;
+    }
+
+    .agenda-title {
+      font-family: var(--font-display);
+      font-size: 1.85rem;
+      line-height: 0.96;
+      color: var(--text-white);
+      margin-left: -1.15rem;
+      padding-bottom: 0.2rem;
+      position: relative;
+      z-index: 2;
+      text-shadow: 0 4px 16px rgba(7, 10, 13, 0.95);
+    }
+
+    .agenda-desc {
+      font-size: 0.9rem;
+      color: var(--text-silver);
+      line-height: 1.55;
+    }
+
+    .agenda-blueprint-drawer {
+      background: var(--bg-card-elevated);
+      border: 1px solid var(--border-strong);
+      border-left: 4px solid var(--coral);
+      border-radius: 12px;
+      padding: 1.85rem 2.1rem;
+      display: grid;
+      grid-template-columns: 1.4fr 1fr;
+      gap: 2rem;
+      align-items: center;
+    }
+
+    @media (max-width: 860px) {
+      .agenda-blueprint-drawer {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .blueprint-kpis {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 1rem;
+    }
+
+    .blueprint-kpi-card {
+      background: rgba(8, 15, 20, 0.75);
+      border: 1px solid var(--border-hairline);
+      border-radius: 10px;
+      padding: 1rem 1.15rem;
+    }
+
+    .blueprint-kpi-card .lbl {
+      font-family: var(--font-mono);
+      font-size: 0.68rem;
+      letter-spacing: 0.1em;
+      color: var(--text-silver);
+      text-transform: uppercase;
+    }
+
+    .blueprint-kpi-card .val {
+      font-family: var(--font-mono);
+      font-size: 1.55rem;
+      font-weight: 700;
+      color: var(--text-white);
+      margin-top: 0.3rem;
+    }
+
+    /* ==========================================================================
+       8. SECTION 02 — INTERACTIVE STRATEGIC & FINANCIAL RADAR (image_6252dd.jpg)
+       ========================================================================== */
+    .profile-switcher {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.85rem;
+      margin-bottom: 2rem;
+    }
+
+    .profile-btn {
+      padding: 0.72rem 1.25rem;
+      border-radius: 8px;
+      background: rgba(15, 29, 36, 0.85);
+      border: 1px solid var(--border-hairline);
+      font-family: var(--font-mono);
+      font-size: 0.76rem;
+      letter-spacing: 0.08em;
+      color: var(--text-silver);
+      transition: all 0.22s ease;
+    }
+
+    .profile-btn:hover {
+      border-color: var(--border-strong);
+      color: var(--text-white);
+    }
+
+    .profile-btn.active {
+      background: var(--slate-2);
+      border-color: var(--coral);
+      color: var(--text-white);
+      box-shadow: 0 0 22px rgba(255, 75, 62, 0.18);
+    }
+
+    .radar-shell {
+      background: rgba(9, 18, 23, 0.88);
+      border: 1px solid var(--border-strong);
+      border-radius: 16px;
+      padding: clamp(1.25rem, 3vw, 2.25rem);
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+    }
+
+    .radar-header-bar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 1.25rem;
+      padding-bottom: 1.35rem;
+      margin-bottom: 1.75rem;
+      border-bottom: 1px solid var(--border-hairline);
+    }
+
+    .radar-grid-3col {
+      display: grid;
+      grid-template-columns: 290px 1fr 310px;
+      gap: 1.5rem;
+      align-items: stretch;
+    }
+
+    @media (max-width: 1120px) {
+      .radar-grid-3col {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .radar-col {
+      display: flex;
+      flex-direction: column;
+      gap: 1.15rem;
+    }
+
+    .hud-panel {
+      background: rgba(13, 25, 32, 0.82);
+      border: 1px solid var(--border-hairline);
+      border-radius: 12px;
+      padding: 1.2rem 1.3rem;
+    }
+
+    .hud-panel.redline-panel {
+      border-color: rgba(255, 75, 62, 0.55);
+      background: linear-gradient(180deg, rgba(255, 75, 62, 0.09) 0%, rgba(13, 25, 32, 0.88) 100%);
+    }
+
+    .hud-title {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-family: var(--font-mono);
+      font-size: 0.68rem;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--text-silver);
+      margin-bottom: 0.85rem;
+    }
+
+    .radar-canvas-box {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(circle at center, rgba(36, 65, 78, 0.34) 0%, rgba(8, 15, 20, 0.6) 72%);
+      border: 1px solid var(--border-hairline);
+      border-radius: 14px;
+      padding: 1rem;
+      min-height: 410px;
+    }
+
+    #strategicRadarSvg {
+      width: 100%;
+      max-width: 470px;
+      height: auto;
+      overflow: visible;
+    }
+
+    .driver-bar-item {
+      margin-bottom: 0.85rem;
+    }
+
+    .driver-bar-item:last-child {
+      margin-bottom: 0;
+    }
+
+    .driver-bar-top {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.82rem;
+      color: var(--text-white);
+      margin-bottom: 0.35rem;
+    }
+
+    .driver-bar-track {
+      height: 7px;
+      background: #132229;
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .driver-bar-fill {
+      height: 100%;
+      border-radius: 999px;
+      transition: width 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .rec-row {
+      display: flex;
+      gap: 0.75rem;
+      align-items: flex-start;
+      padding: 0.65rem 0;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+      font-size: 0.82rem;
+      color: var(--text-silver);
+      line-height: 1.45;
+    }
+
+    .rec-row:last-child {
+      border-bottom: none;
+      padding-bottom: 0;
+    }
+
+    .rec-badge {
+      font-family: var(--font-mono);
+      font-size: 0.7rem;
+      font-weight: 700;
+      color: var(--text-white);
+      background: var(--slate-2);
+      border: 1px solid var(--border-strong);
+      border-radius: 6px;
+      padding: 0.2rem 0.45rem;
+      flex-shrink: 0;
+    }
+
+    .timeline-container {
+      margin-top: 1.5rem;
+      background: rgba(13, 25, 32, 0.82);
+      border: 1px solid var(--border-hairline);
+      border-radius: 12px;
+      padding: 1.2rem 1.35rem;
+    }
+
+    #predictiveTimelineSvg {
+      width: 100%;
+      height: 150px;
+      display: block;
+    }
+
+    /* ==========================================================================
+       9. SECTION 03 — 46 & 2 NEURAL ENGINE & PARTICLE HORIZON (image_625339.jpg)
+       ========================================================================== */
+    .engine-wrapper {
+      background: rgba(9, 18, 23, 0.88);
+      border: 1px solid var(--border-strong);
+      border-radius: 16px;
+      padding: clamp(1.25rem, 3vw, 2.25rem);
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+    }
+
+    .neural-architecture-grid {
+      display: grid;
+      grid-template-columns: 270px 1fr 270px;
+      gap: 1.25rem;
+      align-items: center;
+    }
+
+    @media (max-width: 1040px) {
+      .neural-architecture-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .node-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 0.85rem;
+    }
+
+    .io-node-card {
+      background: rgba(14, 28, 35, 0.9);
+      border: 1px solid var(--border-hairline);
+      border-radius: 10px;
+      padding: 0.85rem 1.05rem;
+      transition: all 0.25s ease;
+      cursor: pointer;
+    }
+
+    .io-node-card:hover {
+      border-color: var(--slate-6);
+      background: var(--slate-1);
+      transform: translateX(4px);
+    }
+
+    .io-node-card.output:hover {
+      border-color: var(--coral);
+      transform: translateX(-4px);
+    }
+
+    .io-node-lbl {
+      font-family: var(--font-mono);
+      font-size: 0.66rem;
+      letter-spacing: 0.1em;
+      color: var(--text-silver);
+      margin-bottom: 0.25rem;
+    }
+
+    .io-node-metrics {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      font-family: var(--font-mono);
+    }
+
+    .io-node-metrics strong {
+      font-size: 1.15rem;
+      color: var(--text-white);
+    }
+
+    .io-node-metrics span {
+      font-size: 0.7rem;
+      color: var(--slate-6);
+    }
+
+    .io-node-card.output .io-node-metrics span {
+      color: var(--coral);
+    }
+
+    .neural-canvas-stage {
+      width: 100%;
+      height: 410px;
+      position: relative;
+    }
+
+    #neuralFlowCanvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .dot-wave-stage {
+      width: 100%;
+      height: 120px;
+      margin: 1.5rem 0;
+      border-top: 1px solid var(--border-hairline);
+      border-bottom: 1px solid var(--border-hairline);
+      background: radial-gradient(ellipse at center, rgba(36, 65, 78, 0.28) 0%, transparent 72%);
+    }
+
+    #dotWaveCanvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .engine-bottom-panels {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 1.35rem;
+    }
+
+    @media (max-width: 960px) {
+      .engine-bottom-panels {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    /* ==========================================================================
+       10. SECTION 04 — LIVE EBITDA BRIDGE & VALUATION (EV) WATERFALL SIMULATOR
+       ========================================================================== */
+    .simulator-grid {
+      display: grid;
+      grid-template-columns: 1fr 1.35fr;
+      gap: 2rem;
+      align-items: stretch;
+    }
+
+    @media (max-width: 1020px) {
+      .simulator-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .glass-panel {
+      background: rgba(11, 22, 28, 0.85);
+      border: 1px solid var(--border-strong);
+      border-radius: 14px;
+      padding: 1.75rem;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    .slider-block {
+      margin-bottom: 1.5rem;
+    }
+
+    .slider-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 0.45rem;
+    }
+
+    .slider-title {
+      font-weight: 600;
+      font-size: 0.95rem;
+      color: var(--text-white);
+    }
+
+    .slider-badge {
+      font-family: var(--font-mono);
+      font-size: 0.84rem;
+      font-weight: 700;
+      color: var(--text-white);
+      background: var(--slate-2);
+      border: 1px solid var(--border-strong);
+      padding: 0.2rem 0.65rem;
+      border-radius: 6px;
+    }
+
+    .slider-hint {
+      font-size: 0.78rem;
+      color: var(--text-silver);
+      margin-bottom: 0.65rem;
+    }
+
+    input[type="range"] {
+      -webkit-appearance: none;
+      width: 100%;
+      height: 7px;
+      background: var(--slate-1);
+      border: 1px solid var(--border-hairline);
+      border-radius: 999px;
+      outline: none;
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      background: var(--coral);
+      border: 2px solid #FFFFFF;
+      cursor: pointer;
+      box-shadow: 0 0 14px var(--coral-glow);
+    }
+
+    .sim-summary-cards {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1rem;
+      margin-top: 1rem;
+      padding-top: 1.25rem;
+      border-top: 1px solid var(--border-hairline);
+    }
+
+    .sim-kpi {
+      background: rgba(8, 15, 20, 0.8);
+      border: 1px solid var(--border-hairline);
+      border-radius: 10px;
+      padding: 1rem 1.15rem;
+    }
+
+    .sim-kpi.highlight {
+      border-color: rgba(255, 75, 62, 0.55);
+    }
+
+    .sim-kpi-lbl {
+      font-family: var(--font-mono);
+      font-size: 0.66rem;
+      letter-spacing: 0.12em;
+      color: var(--text-silver);
+      margin-bottom: 0.35rem;
+    }
+
+    .sim-kpi-val {
+      font-family: var(--font-mono);
+      font-size: 1.75rem;
+      font-weight: 700;
+      color: var(--text-white);
+    }
+
+    .sim-kpi.highlight .sim-kpi-val {
+      color: var(--coral);
+    }
+
+    #waterfallSvg {
+      width: 100%;
+      height: 315px;
+      display: block;
+    }
+
+    .waterfall-footer {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 1rem;
+      padding-top: 1.15rem;
+      margin-top: 1rem;
+      border-top: 1px solid var(--border-hairline);
+      font-size: 0.8rem;
+      color: var(--text-silver);
+    }
+
+    /* ==========================================================================
+       11. SECTION 05 — SELECTED MANDATES (3-COLUMN BENTO) & FOOTER
+       ========================================================================== */
+    .cases-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 1.65rem;
+    }
+
+    @media (max-width: 980px) {
+      .cases-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .case-card {
+      background: rgba(11, 22, 28, 0.82);
+      border: 1px solid var(--border-hairline);
+      border-radius: 14px;
+      padding: 1.85rem;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      transition: all 0.25s ease;
+    }
+
+    .case-card:hover {
+      border-color: var(--border-strong);
+      transform: translateY(-4px);
+    }
+
+    .case-region {
+      font-family: var(--font-mono);
+      font-size: 0.7rem;
+      letter-spacing: 0.14em;
+      color: var(--coral);
+      margin-bottom: 0.75rem;
+    }
+
+    .case-title {
+      font-family: var(--font-display);
+      font-size: 2rem;
+      line-height: 0.98;
+      color: var(--text-white);
+      margin-bottom: 0.9rem;
+    }
+
+    .case-body {
+      font-size: 0.9rem;
+      color: var(--text-silver);
+      line-height: 1.6;
+      margin-bottom: 1.65rem;
+    }
+
+    .case-metrics {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0.85rem;
+      padding-top: 1.15rem;
+      border-top: 1px solid var(--border-hairline);
+    }
+
+    .case-metric-val {
+      font-family: var(--font-mono);
+      font-size: 1.45rem;
+      font-weight: 700;
+      color: var(--text-white);
+    }
+
+    .case-metric-lbl {
+      font-size: 0.75rem;
+      color: var(--text-silver);
+    }
+
+    .footer {
+      border-top: 1px solid var(--border-hairline);
+      background: rgba(6, 9, 12, 0.95);
+      padding: 4.5rem 0 3rem;
+      position: relative;
+      z-index: 2;
+    }
+
+    .footer-grid {
+      display: grid;
+      grid-template-columns: 1.4fr 1fr 1fr;
+      gap: 2.5rem;
+      margin-bottom: 3rem;
+    }
+
+    @media (max-width: 860px) {
+      .footer-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .office-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 0.65rem;
+      font-size: 0.88rem;
+      color: var(--text-silver);
+    }
+
+    .office-list strong {
+      color: var(--text-white);
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+    }
+
+    /* ==========================================================================
+       12. MODAL & FLOATING CHART TOOLTIP
+       ========================================================================== */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(4, 7, 10, 0.84);
+      backdrop-filter: blur(12px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 250;
+      padding: 1.25rem;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal-card {
+      background: #0C171D;
+      border: 1px solid var(--border-strong);
+      border-radius: 16px;
+      max-width: 520px;
+      width: 100%;
+      padding: 2rem;
+      position: relative;
+      box-shadow: 0 28px 70px rgba(0, 0, 0, 0.75);
+    }
+
+    .modal-close {
+      position: absolute;
+      top: 1.2rem;
+      right: 1.2rem;
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+      background: var(--slate-1);
+      color: var(--text-white);
+      font-family: var(--font-mono);
+    }
+
+    .form-field {
+      margin-bottom: 1.1rem;
+    }
+
+    .form-field label {
+      display: block;
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--text-silver);
+      margin-bottom: 0.4rem;
+    }
+
+    .form-field input,
+    .form-field select {
+      width: 100%;
+      background: #070D11;
+      border: 1px solid var(--border-hairline);
+      border-radius: 8px;
+      padding: 0.75rem 0.95rem;
+      color: var(--text-white);
+      font-family: var(--font-body);
+      font-size: 0.92rem;
+      outline: none;
+    }
+
+    .form-field input:focus,
+    .form-field select:focus {
+      border-color: var(--coral);
+    }
+
+    #chartTooltip {
+      position: fixed;
+      pointer-events: none;
+      background: rgba(7, 12, 16, 0.96);
+      border: 1px solid var(--slate-5);
+      border-radius: 8px;
+      padding: 0.55rem 0.85rem;
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      color: var(--text-white);
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.7);
+      z-index: 300;
+      opacity: 0;
+      transition: opacity 0.14s ease;
+    }
+  </style>
+</head>
+<body>
+  <!-- Vertical Architectural Coral-Red Rail Tag -->
+  <div class="vertical-rail-tag" data-i18n="railTag">46 &amp; 2 // STRATEGIC ARCHITECTURE</div>
+
+  <!-- Floating Interactive Tooltip -->
+  <div id="chartTooltip"></div>
+
+  <!-- ========================================================================
+       TOP NAVIGATION BAR
+       ======================================================================== -->
+  <header class="navbar">
+    <div class="container nav-inner">
+      <a href="#top" class="brand-logo" aria-label="46 & 2 Home">
+        <!-- Official 46 & 2 Geometric Logo (White '462' + Overlapping Black '&') -->
+        <svg width="88" height="42" viewBox="0 0 220 105" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="46 & 2">
+          <defs>
+            <style>
+              .logo-462-num {
+                font-family: 'Plus Jakarta Sans', 'Arial Black', Impact, sans-serif;
+                font-weight: 900;
+                font-size: 98px;
+                letter-spacing: -8px;
+              }
+              .logo-462-amp {
+                font-family: 'Plus Jakarta Sans', 'Arial Black', Impact, sans-serif;
+                font-weight: 900;
+                font-size: 56px;
+              }
+            </style>
+          </defs>
+          <!-- Bold White Geometric '462' -->
+          <text x="2" y="88" class="logo-462-num" fill="#FFFFFF" stroke="#070A0D" stroke-width="1.5" paint-order="stroke fill">462</text>
+          <!-- Bold Black '&' overlapping bottom-right intersection of '6' and '2' -->
+          <text x="118" y="92" class="logo-462-amp" fill="#070A0D" stroke="#FFFFFF" stroke-width="1.2" paint-order="stroke fill">&amp;</text>
+        </svg>
+        <div>
+          <div class="brand-sub" data-i18n="brandSub">ESTRATEGIA · FINANZAS · DATA</div>
+        </div>
+      </a>
+
+      <nav class="nav-links" aria-label="Primary Navigation">
+        <a href="#architecture" data-i18n="nav01">01. Arquitectura</a>
+        <a href="#radar" data-i18n="nav02">02. Radar Diagnóstico</a>
+        <a href="#engine" data-i18n="nav03">03. Motor Neural</a>
+        <a href="#simulator" data-i18n="nav04">04. Simulador EV</a>
+        <a href="#cases" data-i18n="nav05">05. Mandatos</a>
+      </nav>
+
+      <div class="nav-actions">
+        <div class="lang-toggle" role="group" aria-label="Language Switcher">
+          <button type="button" class="lang-btn active" id="btnLangEs" onclick="setLanguage('es')">ES</button>
+          <button type="button" class="lang-btn" id="btnLangEn" onclick="setLanguage('en')">EN</button>
+        </div>
+        <button type="button" class="btn-primary" onclick="openModal()">
+          <span data-i18n="navCta">Agendar</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ========================================================================
+       HERO SECTION — 3D CONSTELLATION GLOBE & EXECUTIVE TELEMETRY HUD
+       ======================================================================== -->
+  <section id="top" class="hero">
+    <canvas id="heroGlobeCanvas"></canvas>
+
+    <div class="container hero-grid">
+      <div class="hero-content">
+        <div class="hero-badge">
+          <span class="pulse-dot"></span>
+          <span data-i18n="heroBadge">EVOLUCIÓN ESTRATÉGICA CUANTITATIVA · C-SUITE ADVISORY</span>
+        </div>
+
+        <h1 class="hero-headline" data-i18n-html="heroHeadline">
+          DONDE LA <span class="coral">ESTRATEGIA FINANCIERA</span> ENCUENTRA LA INTELIGENCIA ALGORÍTMICA.
+        </h1>
+
+        <p class="hero-sub" data-i18n="heroSub">
+          46 &amp; 2 es una firma boutique de alta dirección que fusiona Estrategia Corporativa, Finanzas Cuantitativas y Ciencia de Datos Aplicada para transformar incertidumbre compleja en expansión verificable de EBITDA.
+        </p>
+
+        <div class="hero-cta-row">
+          <a href="#radar" class="btn-primary" data-i18n="heroBtnPrimary">Explorar Diagnóstico en Vivo</a>
+          <a href="#simulator" class="btn-outline" data-i18n="heroBtnSecondary">Simular Impacto en Valoración</a>
+        </div>
+      </div>
+
+      <!-- Right Floating Telemetry Cards -->
+      <div class="hero-telemetry-stack">
+        <div class="telemetry-card coral-accent">
+          <div class="telemetry-top">
+            <span data-i18n="kpi1Label">EXPANSIÓN MEDIANA DE EBITDA</span>
+            <span>Q4 // AUDIT</span>
+          </div>
+          <div class="telemetry-main">
+            <div class="telemetry-val">+18.4%</div>
+            <div class="telemetry-delta" data-i18n="kpi1Delta">↑ +420 bps vs Benchmark</div>
+          </div>
+          <svg class="telemetry-spark" viewBox="0 0 240 28" preserveAspectRatio="none">
+            <path d="M0 24 L40 21 L80 22 L120 15 L160 13 L200 7 L240 3" fill="none" stroke="#FF4B3E" stroke-width="2.2"/>
+            <circle cx="240" cy="3" r="3.5" fill="#FFFFFF"/>
+          </svg>
+        </div>
+
+        <div class="telemetry-card">
+          <div class="telemetry-top">
+            <span data-i18n="kpi2Label">CONFIANZA PREDICTIVA DEL MODELO</span>
+            <span>MONTE CARLO</span>
+          </div>
+          <div class="telemetry-main">
+            <div class="telemetry-val">94.8%</div>
+            <div class="telemetry-delta" data-i18n="kpi2Delta">10,000 Escenarios / Q</div>
+          </div>
+          <svg class="telemetry-spark" viewBox="0 0 240 28" preserveAspectRatio="none">
+            <path d="M0 20 L40 18 L80 14 L120 15 L160 9 L200 8 L240 5" fill="none" stroke="#6A9EB4" stroke-width="2.2"/>
+            <circle cx="240" cy="5" r="3.5" fill="#FFFFFF"/>
+          </svg>
+        </div>
+
+        <div class="telemetry-card">
+          <div class="telemetry-top">
+            <span data-i18n="kpi3Label">ALPHA EN ASIGNACIÓN DE CAPITAL</span>
+            <span>ROIC LIFT</span>
+          </div>
+          <div class="telemetry-main">
+            <div class="telemetry-val">3.6x</div>
+            <div class="telemetry-delta" data-i18n="kpi3Delta">↑ Retorno sobre Fee (12M)</div>
+          </div>
+          <svg class="telemetry-spark" viewBox="0 0 240 28" preserveAspectRatio="none">
+            <path d="M0 25 L40 23 L80 19 L120 16 L160 11 L200 9 L240 4" fill="none" stroke="#93BFD1" stroke-width="2.2"/>
+            <circle cx="240" cy="4" r="3.5" fill="#FF4B3E"/>
+          </svg>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========================================================================
+       SECTION 01 — 01-06 ARCHITECTURAL AGENDA (INSPIRED BY image_624f78.png)
+       ======================================================================== -->
+  <section id="architecture" class="section-block">
+    <div class="ambient-halo" style="top: 5%; right: -150px;"></div>
+    <div class="container">
+      <div class="section-header-row">
+        <div>
+          <div class="eyebrow" data-i18n="sec01Eyebrow">01 // ARQUITECTURA DE CAPACIDADES</div>
+          <h2 class="section-title" data-i18n-html="sec01Title">
+            SEIS VECTORES DE <span class="coral">VENTAJA ASIMÉTRICA</span>
+          </h2>
+          <p class="section-subtitle" data-i18n="sec01Sub">
+            Integramos el rigor de banca de inversión con ingeniería de datos en producción. Selecciona cualquier vector para inspeccionar el entregable ejecutivo asociado.
+          </p>
+        </div>
+      </div>
+
+      <!-- 01-06 Overlapping Coral-Red & White Grid -->
+      <div class="agenda-grid" id="agendaGrid"></div>
+
+      <!-- Interactive Deliverable Blueprint Drawer -->
+      <div class="agenda-blueprint-drawer" id="blueprintDrawer"></div>
+    </div>
+  </section>
+
+  <!-- ========================================================================
+       SECTION 02 — INTERACTIVE STRATEGIC & FINANCIAL RADAR (image_6252dd.jpg)
+       ======================================================================== -->
+  <section id="radar" class="section-block">
+    <div class="ambient-halo" style="top: 15%; left: -180px;"></div>
+    <div class="container">
+      <div class="section-header-row">
+        <div>
+          <div class="eyebrow" data-i18n="sec02Eyebrow">02 // TELEMETRÍA ORGANIZACIONAL &amp; FINANCIERA</div>
+          <h2 class="section-title" data-i18n-html="sec02Title">
+            RADAR DE SALUD ESTRATÉGICA Y <span class="coral">ALERTAS REDLINE</span>
+          </h2>
+          <p class="section-subtitle" data-i18n="sec02Sub">
+            Diagnóstico multidimensional en tiempo real que detecta compresión de márgenes, ineficiencia de capital o fricción operativa antes de que impacten el estado de resultados.
+          </p>
+        </div>
+      </div>
+
+      <!-- Company Profile Switcher -->
+      <div class="profile-switcher">
+        <button type="button" class="profile-btn active" data-profile="fintech" onclick="selectRadarProfile('fintech', this)" data-i18n="profFintech">
+          01. Fintech Scale-Up (Serie C)
+        </button>
+        <button type="button" class="profile-btn" data-profile="retail" onclick="selectRadarProfile('retail', this)" data-i18n="profRetail">
+          02. Retail &amp; Logística Omnicanal
+        </button>
+        <button type="button" class="profile-btn" data-profile="infra" onclick="selectRadarProfile('infra', this)" data-i18n="profInfra">
+          03. Infraestructura Industrial &amp; Energía
+        </button>
+      </div>
+
+      <!-- Radar Dashboard Shell -->
+      <div class="radar-shell">
+        <div class="radar-header-bar">
+          <div>
+            <div class="font-mono" style="font-size: 0.7rem; color: var(--text-silver); letter-spacing: 0.14em;">
+              46 &amp; 2 // DIAGNOSTIC ENGINE v4.6
+            </div>
+            <div class="font-display" style="font-size: 2rem; color: var(--text-white); line-height: 1.05;" id="radarCompanyTitle">
+              FINTECH SCALE-UP — LATAM &amp; US CORRIDOR
+            </div>
+          </div>
+          <div style="display: flex; gap: 2rem; align-items: center;">
+            <div>
+              <div class="font-mono" style="font-size: 0.65rem; color: var(--text-silver);" data-i18n="radarConfLbl">CONFIANZA DEL MODELO</div>
+              <div class="font-mono" style="font-size: 1.15rem; font-weight: 700; color: var(--text-white);">94.8%</div>
+            </div>
+            <div>
+              <div class="font-mono" style="font-size: 0.65rem; color: var(--text-silver);" data-i18n="radarHorizonLbl">HORIZONTE PREDICTIVO</div>
+              <div class="font-mono" style="font-size: 1.15rem; font-weight: 700; color: var(--text-white);">14 QUARTERS</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="radar-grid-3col">
+          <!-- Left Column: Overall Index + Quantitative Drivers -->
+          <div class="radar-col">
+            <div class="hud-panel">
+              <div class="hud-title">
+                <span data-i18n="radarIndexTitle">ÍNDICE ESTRATÉGICO GLOBAL</span>
+                <span style="color: var(--slate-6);" id="radarIndexDelta">+7.4 pts</span>
+              </div>
+              <div class="font-mono" style="font-size: 2.9rem; font-weight: 700; line-height: 1; color: var(--text-white);" id="radarOverallScore">
+                84<span style="font-size: 1rem; color: var(--text-silver);">/100</span>
+              </div>
+              <p style="font-size: 0.8rem; color: var(--text-silver); margin-top: 0.6rem;" id="radarIndexNote">
+                Posición superior al percentil 82 de su cohorte sectorial.
+              </p>
+            </div>
+
+            <div class="hud-panel" style="flex: 1;">
+              <div class="hud-title">
+                <span data-i18n="radarDriversTitle">DRIVERS CUANTITATIVOS</span>
+                <span>0 - 100</span>
+              </div>
+              <div id="radarDriversList"></div>
+            </div>
+          </div>
+
+          <!-- Center Column: 6-Axis Polygon Radar -->
+          <div class="radar-canvas-box">
+            <svg id="strategicRadarSvg" viewBox="0 0 470 410" aria-label="Strategic & Financial Health Radar"></svg>
+          </div>
+
+          <!-- Right Column: Redline Alert + AI Prescriptions -->
+          <div class="radar-col">
+            <div class="hud-panel redline-panel">
+              <div class="hud-title" style="color: var(--coral);">
+                <span>⚠ REDLINE ALERT</span>
+                <span data-i18n="radarRiskBadge">RIESGO DETECTADO</span>
+              </div>
+              <div class="font-display" style="font-size: 1.65rem; color: var(--text-white); line-height: 1.05; margin-bottom: 0.3rem;" id="redlineTitle">
+                DERIVA EN CAC PAYBACK
+              </div>
+              <div class="font-mono" style="font-size: 1.95rem; font-weight: 700; color: var(--coral); margin-bottom: 0.45rem;" id="redlineScore">
+                34<span style="font-size: 0.9rem; color: var(--text-silver);">/100</span>
+              </div>
+              <p style="font-size: 0.8rem; color: var(--text-silver); line-height: 1.48;" id="redlineDesc">
+                El costo marginal de adquisición en canales paid creció 19% en los últimos 2 trimestres, presionando el margen de contribución.
+              </p>
+            </div>
+
+            <div class="hud-panel" style="flex: 1;">
+              <div class="hud-title">
+                <span data-i18n="radarRecTitle">PRESCRIPCIONES ALGORÍTMICAS</span>
+                <span>AI ENGINE</span>
+              </div>
+              <div id="radarRecsList"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Bottom 14-Quarter Historical vs ML Predicted Timeline -->
+        <div class="timeline-container">
+          <div class="hud-title">
+            <span data-i18n="timelineTitle">TRAYECTORIA HISTÓRICA VS. PROYECCIÓN ML (14 TRIMESTRES)</span>
+            <span style="color: var(--text-white);" data-i18n="timelineLegend">● HISTÓRICO &nbsp;&nbsp; ┄ PROYECCIÓN 46 &amp; 2</span>
+          </div>
+          <svg id="predictiveTimelineSvg" viewBox="0 0 1000 150" preserveAspectRatio="none"></svg>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========================================================================
+       SECTION 03 — 46 & 2 NEURAL ENGINE & PARTICLE HORIZON (image_625339.jpg)
+       ======================================================================== -->
+  <section id="engine" class="section-block">
+    <div class="ambient-halo" style="top: 10%; right: -160px;"></div>
+    <div class="container">
+      <div class="section-header-row">
+        <div>
+          <div class="eyebrow" data-i18n="sec03Eyebrow">03 // ARQUITECTURA DE DECISIÓN EN TIEMPO REAL</div>
+          <h2 class="section-title" data-i18n-html="sec03Title">
+            EL MOTOR DE INTELIGENCIA <span class="coral">46 &amp; 2</span>
+          </h2>
+          <p class="section-subtitle" data-i18n="sec03Sub">
+            Ingestamos telemetría fragmentada de ERPs, mercados y cohortes de clientes, procesándola mediante modelos propietarios para sintetizar decisiones de directorio de alta convicción.
+          </p>
+        </div>
+      </div>
+
+      <div class="engine-wrapper">
+        <!-- 5 Enterprise Inputs -> Central Engine -> 5 C-Suite Decisions -->
+        <div class="neural-architecture-grid">
+          <!-- Left 5 Enterprise Input Nodes -->
+          <div class="node-stack">
+            <div class="io-node-card" data-stream="0">
+              <div class="io-node-lbl" data-i18n="sigIn1">TELEMETRÍA ERP &amp; LEDGER</div>
+              <div class="io-node-metrics"><strong>99.4%</strong><span>SYNC LIVE</span></div>
+            </div>
+            <div class="io-node-card" data-stream="1">
+              <div class="io-node-lbl" data-i18n="sigIn2">ELASTICIDAD &amp; PRECIOS</div>
+              <div class="io-node-metrics"><strong>24.8%</strong><span>+12.4% ALPHA</span></div>
+            </div>
+            <div class="io-node-card" data-stream="2">
+              <div class="io-node-lbl" data-i18n="sigIn3">VELOCIDAD DE COHORTES</div>
+              <div class="io-node-metrics"><strong>184 bps</strong><span>NDR 128%</span></div>
+            </div>
+            <div class="io-node-card" data-stream="3">
+              <div class="io-node-lbl" data-i18n="sigIn4">LIQUIDEZ &amp; RIESGO FX</div>
+              <div class="io-node-metrics"><strong>88/100</strong><span>HEDGED</span></div>
+            </div>
+            <div class="io-node-card" data-stream="4">
+              <div class="io-node-lbl" data-i18n="sigIn5">COSTO MARGINAL SUPPLY</div>
+              <div class="io-node-metrics"><strong>-14.2%</strong><span>OPTIMIZED</span></div>
+            </div>
+          </div>
+
+          <!-- Center Cubic Bezier Fiber-Optic Flow Canvas -->
+          <div class="neural-canvas-stage">
+            <canvas id="neuralFlowCanvas"></canvas>
+          </div>
+
+          <!-- Right 5 C-Suite Decision Nodes -->
+          <div class="node-stack">
+            <div class="io-node-card output" data-stream="0">
+              <div class="io-node-lbl" data-i18n="sigOut1">SCORING TARGETS M&amp;A</div>
+              <div class="io-node-metrics"><strong>Top 3</strong><span>IRR 26.4%</span></div>
+            </div>
+            <div class="io-node-card output" data-stream="1">
+              <div class="io-node-lbl" data-i18n="sigOut2">PRICING DINÁMICO B2B</div>
+              <div class="io-node-metrics"><strong>+340 bps</strong><span>GROSS MARGIN</span></div>
+            </div>
+            <div class="io-node-card output" data-stream="2">
+              <div class="io-node-lbl" data-i18n="sigOut3">CAPITAL DE TRABAJO</div>
+              <div class="io-node-metrics"><strong>-$14.2M</strong><span>CASH RELEASED</span></div>
+            </div>
+            <div class="io-node-card output" data-stream="3">
+              <div class="io-node-lbl" data-i18n="sigOut4">SIMULACIÓN BRIDGE EBITDA</div>
+              <div class="io-node-metrics"><strong>Board Ready</strong><span>P95 CONF.</span></div>
+            </div>
+            <div class="io-node-card output" data-stream="4">
+              <div class="io-node-lbl" data-i18n="sigOut5">ASIGNACIÓN CAPEX</div>
+              <div class="io-node-metrics"><strong>22.8%</strong><span>ROIC TARGET</span></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 3D Perspective Particle Dot-Wave Field -->
+        <div class="dot-wave-stage">
+          <canvas id="dotWaveCanvas"></canvas>
+        </div>
+
+        <!-- Bottom 3 Monochromatic Petrol-Slate & White Analytic Cards -->
+        <div class="engine-bottom-panels">
+          <div class="hud-panel">
+            <div class="hud-title">
+              <span data-i18n="mini1Title">TOP VALUE DRIVERS DETECTADOS</span>
+              <span>CONTRIBUTION</span>
+            </div>
+            <div class="driver-bar-item">
+              <div class="driver-bar-top"><span data-i18n="drv1">Arquitectura de Precios B2B</span><span class="font-mono">34%</span></div>
+              <div class="driver-bar-track"><div class="driver-bar-fill" style="width: 88%; background: #7FB3C8;"></div></div>
+            </div>
+            <div class="driver-bar-item">
+              <div class="driver-bar-top"><span data-i18n="drv2">Reducción de Churn Predictivo</span><span class="font-mono">27%</span></div>
+              <div class="driver-bar-track"><div class="driver-bar-fill" style="width: 72%; background: #5E92A8;"></div></div>
+            </div>
+            <div class="driver-bar-item">
+              <div class="driver-bar-top"><span data-i18n="drv3">Automatización OpEx &amp; Supply</span><span class="font-mono">22%</span></div>
+              <div class="driver-bar-track"><div class="driver-bar-fill" style="width: 60%; background: #437286;"></div></div>
+            </div>
+            <div class="driver-bar-item">
+              <div class="driver-bar-top"><span data-i18n="drv4">Reasignación CapEx Disciplinada</span><span class="font-mono">17%</span></div>
+              <div class="driver-bar-track"><div class="driver-bar-fill" style="width: 48%; background: #2E5466;"></div></div>
+            </div>
+          </div>
+
+          <div class="hud-panel">
+            <div class="hud-title">
+              <span data-i18n="mini2Title">TENDENCIA DE ALPHA ACUMULADO</span>
+              <span style="color: var(--text-white); font-weight: 700;">+23.7%</span>
+            </div>
+            <svg viewBox="0 0 320 120" style="width: 100%; height: 120px;">
+              <defs>
+                <linearGradient id="alphaPetrolGrad" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#5E92A8" stop-opacity="0.45"/>
+                  <stop offset="100%" stop-color="#0B161C" stop-opacity="0.0"/>
+                </linearGradient>
+              </defs>
+              <line x1="0" y1="30" x2="320" y2="30" stroke="rgba(255,255,255,0.06)"/>
+              <line x1="0" y1="65" x2="320" y2="65" stroke="rgba(255,255,255,0.06)"/>
+              <line x1="0" y1="100" x2="320" y2="100" stroke="rgba(255,255,255,0.06)"/>
+              <path d="M0 98 L45 84 L90 88 L135 64 L180 56 L225 36 L270 28 L320 14 L320 120 L0 120 Z" fill="url(#alphaPetrolGrad)"/>
+              <path d="M0 98 L45 84 L90 88 L135 64 L180 56 L225 36 L270 28 L320 14" fill="none" stroke="#93BFD1" stroke-width="2.5"/>
+              <circle cx="320" cy="14" r="4.5" fill="#FF4B3E"/>
+            </svg>
+          </div>
+
+          <div class="hud-panel">
+            <div class="hud-title">
+              <span data-i18n="mini3Title">SÍNTESIS EJECUTIVA AUTOMATIZADA</span>
+              <span style="color: var(--coral); font-weight: 700;">LIVE</span>
+            </div>
+            <div class="rec-row">
+              <div class="rec-badge">01</div>
+              <div data-i18n="ins1">Elasticidad precio-demanda permite ajuste de +4.2% en segmento Enterprise sin impacto en retención.</div>
+            </div>
+            <div class="rec-row">
+              <div class="rec-badge">02</div>
+              <div data-i18n="ins2">Consolidación de 3 nodos logísticos libera $8.4M en capital de trabajo en 90 días.</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========================================================================
+       SECTION 04 — LIVE EBITDA BRIDGE & VALUATION (EV) WATERFALL SIMULATOR
+       ======================================================================== -->
+  <section id="simulator" class="section-block">
+    <div class="container">
+      <div class="section-header-row">
+        <div>
+          <div class="eyebrow" data-i18n="sec04Eyebrow">04 // SANDBOX FINANCIERO INTERACTIVO</div>
+          <h2 class="section-title" data-i18n-html="sec04Title">
+            SIMULADOR DE <span class="coral">BRIDGE DE EBITDA</span> Y VALORACIÓN (EV)
+          </h2>
+          <p class="section-subtitle" data-i18n="sec04Sub">
+            Modela en tiempo real el impacto compuesto de tres palancas estratégicas sobre un EBITDA base de $50.0M y un múltiplo de salida EV/EBITDA de 11.5x.
+          </p>
+        </div>
+      </div>
+
+      <div class="simulator-grid">
+        <!-- Sliders & Live Valuation Summary -->
+        <div class="glass-panel">
+          <div>
+            <div class="slider-block">
+              <div class="slider-header">
+                <span class="slider-title" data-i18n="sld1Label">Optimización Dinámica de Precios</span>
+                <span class="slider-badge" id="pricingValBadge">+3.2%</span>
+              </div>
+              <p class="slider-hint" data-i18n="sld1Hint">Captura de margen neto vía segmentación algorítmica de elasticidad.</p>
+              <input type="range" id="pricingSlider" min="0" max="8" step="0.2" value="3.2" oninput="updateSimulator()" />
+            </div>
+
+            <div class="slider-block">
+              <div class="slider-header">
+                <span class="slider-title" data-i18n="sld2Label">Expansión de Retención (NDR Lift)</span>
+                <span class="slider-badge" id="retentionValBadge">+4.5%</span>
+              </div>
+              <p class="slider-hint" data-i18n="sld2Hint">Reducción de churn temprano y cross-sell guiado por propensión ML.</p>
+              <input type="range" id="retentionSlider" min="0" max="10" step="0.5" value="4.5" oninput="updateSimulator()" />
+            </div>
+
+            <div class="slider-block" style="margin-bottom: 0;">
+              <div class="slider-header">
+                <span class="slider-title" data-i18n="sld3Label">Eficiencia &amp; Automatización OpEx</span>
+                <span class="slider-badge" id="opexValBadge">-3.5%</span>
+              </div>
+              <p class="slider-hint" data-i18n="sld3Hint">Reingeniería de procesos core y asignación inteligente de recursos.</p>
+              <input type="range" id="opexSlider" min="0" max="9" step="0.5" value="3.5" oninput="updateSimulator()" />
+            </div>
+          </div>
+
+          <div class="sim-summary-cards">
+            <div class="sim-kpi">
+              <div class="sim-kpi-lbl" data-i18n="simEbitdaLbl">EBITDA PROYECTADO (AÑO 3)</div>
+              <div class="sim-kpi-val" id="projectedEbitdaVal">$68.5M</div>
+            </div>
+            <div class="sim-kpi highlight">
+              <div class="sim-kpi-lbl" data-i18n="simEvLbl">CREACIÓN DE VALOR (Δ EV)</div>
+              <div class="sim-kpi-val" id="deltaEvVal">+$212.8M</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 5-Bar High-Contrast Waterfall Chart -->
+        <div class="glass-panel">
+          <div class="hud-title" style="margin-bottom: 1.25rem;">
+            <span data-i18n="wfTitle">PUENTE DE EXPANSIÓN DE EBITDA ($ MILLONES USD)</span>
+            <span style="color: var(--text-white); font-weight: 700;">MÚLTIPLO BASE: 11.5x EV/EBITDA</span>
+          </div>
+
+          <svg id="waterfallSvg" viewBox="0 0 640 315" aria-label="EBITDA Bridge Waterfall Chart"></svg>
+
+          <div class="waterfall-footer">
+            <span data-i18n="wfFootnote">* Supuestos: Ingresos base $250M, Margen EBITDA inicial 20.0% ($50.0M).</span>
+            <button type="button" class="btn-outline" onclick="openModal()" data-i18n="wfCta">Solicitar Modelo Custom</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========================================================================
+       SECTION 05 — SELECTED MANDATES & GLOBAL FOOTPRINT
+       ======================================================================== -->
+  <section id="cases" class="section-block">
+    <div class="container">
+      <div class="section-header-row">
+        <div>
+          <div class="eyebrow" data-i18n="sec05Eyebrow">05 // TRACK RECORD &amp; PRESENCIA GLOBAL</div>
+          <h2 class="section-title" data-i18n-html="sec05Title">
+            MANDATOS SELECCIONADOS DE <span class="coral">ALTO IMPACTO</span>
+          </h2>
+          <p class="section-subtitle" data-i18n="sec05Sub">
+            Resultados auditables ejecutados junto a directorios, fondos de Private Equity y CEOs en América Latina, Norteamérica y Europa.
+          </p>
+        </div>
+      </div>
+
+      <div class="cases-grid">
+        <article class="case-card">
+          <div>
+            <div class="case-region" data-i18n="case1Region">SANTIAGO &amp; SÃO PAULO · BANCA TIER-1</div>
+            <h3 class="case-title" data-i18n="case1Title">TRANSFORMACIÓN DE MÁRGENES Y RIESGO CREDITICIO</h3>
+            <p class="case-body" data-i18n="case1Body">
+              Rediseño de motores de originación y pricing ajustado por riesgo mediante gradient boosting sobre 4.2M de clientes, reduciendo mora temprana y expandiendo el margen financiero neto.
+            </p>
+          </div>
+          <div class="case-metrics">
+            <div>
+              <div class="case-metric-val">+310 bps</div>
+              <div class="case-metric-lbl" data-i18n="case1M1">Expansión NIM</div>
+            </div>
+            <div>
+              <div class="case-metric-val">-24%</div>
+              <div class="case-metric-lbl" data-i18n="case1M2">Pérdida Esperada</div>
+            </div>
+          </div>
+        </article>
+
+        <article class="case-card">
+          <div>
+            <div class="case-region" data-i18n="case2Region">NEW YORK &amp; CDMX · LOGÍSTICA &amp; RETAIL</div>
+            <h3 class="case-title" data-i18n="case2Title">TESIS M&amp;A Y OPTIMIZACIÓN DE RED REGIONAL</h3>
+            <p class="case-body" data-i18n="case2Body">
+              Due diligence comercial cuantitativo para adquisición transfronteriza de $380M e implementación de gemelo digital de inventarios en 14 centros de distribución.
+            </p>
+          </div>
+          <div class="case-metrics">
+            <div>
+              <div class="case-metric-val">$46.5M</div>
+              <div class="case-metric-lbl" data-i18n="case2M1">Sinergias Capturadas</div>
+            </div>
+            <div>
+              <div class="case-metric-val">-19 días</div>
+              <div class="case-metric-lbl" data-i18n="case2M2">Ciclo de Conversión</div>
+            </div>
+          </div>
+        </article>
+
+        <article class="case-card">
+          <div>
+            <div class="case-region" data-i18n="case3Region">MADRID &amp; LONDRES · B2B ENTERPRISE SAAS</div>
+            <h3 class="case-title" data-i18n="case3Title">ARQUITECTURA DE MONETIZACIÓN Y RETENCIÓN</h3>
+            <p class="case-body" data-i18n="case3Body">
+              Reestructuración de packaging y tarifas basadas en consumo junto a sistema de alerta temprana de churn previo a ronda de crecimiento institucional.
+            </p>
+          </div>
+          <div class="case-metrics">
+            <div>
+              <div class="case-metric-val">134%</div>
+              <div class="case-metric-lbl" data-i18n="case3M1">Net Dollar Retention</div>
+            </div>
+            <div>
+              <div class="case-metric-val">14.2x</div>
+              <div class="case-metric-lbl" data-i18n="case3M2">Múltiplo de Valuación</div>
+            </div>
+          </div>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========================================================================
+       EXECUTIVE FOOTER
+       ======================================================================== -->
+  <footer class="footer">
+    <div class="container">
+      <div class="footer-grid">
+        <div>
+          <div class="brand-logo" style="margin-bottom: 1.15rem;">
+            <!-- Official 46 & 2 Geometric Logo (White '462' + Overlapping Black '&') -->
+            <svg width="116" height="56" viewBox="0 0 220 105" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="46 & 2">
+              <text x="2" y="88" class="logo-462-num" fill="#FFFFFF" stroke="#06090C" stroke-width="1.5" paint-order="stroke fill">462</text>
+              <text x="118" y="92" class="logo-462-amp" fill="#06090C" stroke="#FFFFFF" stroke-width="1.2" paint-order="stroke fill">&amp;</text>
+            </svg>
+          </div>
+          <p style="color: var(--text-silver); font-size: 0.9rem; max-width: 390px; margin-bottom: 1.5rem;" data-i18n="footerTagline">
+            Consultoría de alta dirección en Estrategia Corporativa, Arquitectura Financiera y Ciencia de Datos Aplicada.
+          </p>
+          <button type="button" class="btn-primary" onclick="openModal()">
+            <span data-i18n="footerCta">Solicitar Briefing Confidencial</span>
+          </button>
+        </div>
+
+        <div>
+          <div class="font-mono" style="font-size: 0.72rem; letter-spacing: 0.14em; color: var(--text-silver); margin-bottom: 1rem;" data-i18n="footerOfficesTitle">
+            PRESENCIA GLOBAL
+          </div>
+          <ul class="office-list">
+            <li><strong>SANTIAGO</strong> — Av. Apoquindo 4501, Las Condes</li>
+            <li><strong>NEW YORK</strong> — 432 Park Avenue, Suite 2800</li>
+            <li><strong>MADRID</strong> — Paseo de la Castellana 95</li>
+          </ul>
+        </div>
+
+        <div>
+          <div class="font-mono" style="font-size: 0.72rem; letter-spacing: 0.14em; color: var(--text-silver); margin-bottom: 1rem;" data-i18n="footerPracticeTitle">
+            PRÁCTICAS CORE
+          </div>
+          <ul class="office-list">
+            <li data-i18n="prac1">Estrategia Corporativa &amp; M&amp;A</li>
+            <li data-i18n="prac2">Ingeniería Financiera Cuantitativa</li>
+            <li data-i18n="prac3">ML Predictivo &amp; Pricing Intelligence</li>
+            <li data-i18n="prac4">Gobierno Corporativo &amp; Creación de Valor</li>
+          </ul>
+        </div>
+      </div>
+
+      <div style="display: flex; justify-content: space-between; flex-wrap: wrap; gap: 1rem; padding-top: 1.5rem; border-top: 1px solid var(--border-hairline); font-family: var(--font-mono); font-size: 0.72rem; color: var(--text-muted);">
+        <span>© 2026 46 &amp; 2 STRATEGIC ADVISORY LLC. ALL RIGHTS RESERVED.</span>
+        <span>ISO 27001 // ZERO-TRUST EXECUTIVE DATA ROOM</span>
+      </div>
+    </div>
+  </footer>
+
+  <!-- ========================================================================
+       CONFIDENTIAL BRIEFING MODAL
+       ======================================================================== -->
+  <div class="modal-backdrop" id="briefingModal" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <button type="button" class="modal-close" onclick="closeModal()" aria-label="Close">✕</button>
+      <div class="eyebrow" data-i18n="modalEyebrow">46 &amp; 2 // EXECUTIVE DESK</div>
+      <h3 class="font-display" style="font-size: 2.25rem; color: var(--text-white); line-height: 1; margin-bottom: 0.5rem;" data-i18n="modalTitle">
+        SOLICITAR BRIEFING CONFIDENCIAL
+      </h3>
+      <p style="font-size: 0.88rem; color: var(--text-silver); margin-bottom: 1.5rem;" data-i18n="modalSub">
+        Un Socio Director responderá en menos de 24 horas bajo acuerdo estricto de confidencialidad (NDA).
+      </p>
+
+      <form id="briefingForm" onsubmit="submitBriefing(event)">
+        <div class="form-field">
+          <label data-i18n="formName">Nombre &amp; Cargo Ejecutivo</label>
+          <input type="text" required placeholder="Ej. Martín Valdés — CFO / Managing Director" />
+        </div>
+        <div class="form-field">
+          <label data-i18n="formEmail">Correo Corporativo</label>
+          <input type="email" required placeholder="m.valdes@enterprise.com" />
+        </div>
+        <div class="form-field">
+          <label data-i18n="formFocus">Mandato Prioritario</label>
+          <select>
+            <option data-i18n="opt1">Estrategia Corporativa &amp; M&amp;A</option>
+            <option data-i18n="opt2">Arquitectura Financiera &amp; Valoración</option>
+            <option data-i18n="opt3">Ciencia de Datos Predictiva &amp; Pricing</option>
+            <option data-i18n="opt4">Expansión de EBITDA &amp; Modelo Operativo</option>
+          </select>
+        </div>
+        <button type="submit" class="btn-primary" style="width: 100%; justify-content: center; margin-top: 0.5rem;">
+          <span data-i18n="formSubmit">Enviar Solicitud Encriptada</span>
+        </button>
+      </form>
+
+      <div id="briefingConfirmation" style="display: none; text-align: center; padding: 1.5rem 0;">
+        <div style="font-family: var(--font-mono); color: var(--coral); font-size: 0.82rem; margin-bottom: 0.5rem;">
+          ✓ TRANSMISSION VERIFIED // TLS 1.3
+        </div>
+        <h4 class="font-display" style="font-size: 1.9rem; margin-bottom: 0.5rem;" data-i18n="confTitle">
+          SOLICITUD RECIBIDA POR NUESTRO COMITÉ
+        </h4>
+        <p style="font-size: 0.9rem; color: var(--text-silver);" data-i18n="confBody">
+          Hemos asignado su dossier a un Managing Partner de 46 &amp; 2. Recibirá credenciales de acceso a nuestra sala virtual en breve.
+        </p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================================
+       JAVASCRIPT: BILINGUAL ENGINE, INTERACTIVE CHARTS & 3D CANVASES
+       ======================================================================== -->
+  <script>
+    /* ========================================================================
+       1. BILINGUAL DICTIONARY (ESPAÑOL / ENGLISH)
+       ======================================================================== */
+    let currentLang = 'es';
+    let selectedAgendaIdx = 0;
+    let currentRadarKey = 'fintech';
+
+    const i18n = {
+      es: {
+        railTag: "46 & 2 // STRATEGIC ARCHITECTURE",
+        brandSub: "ESTRATEGIA · FINANZAS · DATA",
+        nav01: "01. Arquitectura",
+        nav02: "02. Radar Diagnóstico",
+        nav03: "03. Motor Neural",
+        nav04: "04. Simulador EV",
+        nav05: "05. Mandatos",
+        navCta: "Agendar",
+        heroBadge: "EVOLUCIÓN ESTRATÉGICA CUANTITATIVA · C-SUITE ADVISORY",
+        heroHeadline: 'DONDE LA <span class="coral">ESTRATEGIA FINANCIERA</span> ENCUENTRA LA INTELIGENCIA ALGORÍTMICA.',
+        heroSub: "46 & 2 es una firma boutique de alta dirección que fusiona Estrategia Corporativa, Finanzas Cuantitativas y Ciencia de Datos Aplicada para transformar incertidumbre compleja en expansión verificable de EBITDA.",
+        heroBtnPrimary: "Explorar Diagnóstico en Vivo",
+        heroBtnSecondary: "Simular Impacto en Valoración",
+        kpi1Label: "EXPANSIÓN MEDIANA DE EBITDA",
+        kpi1Delta: "↑ +420 bps vs Benchmark",
+        kpi2Label: "CONFIANZA PREDICTIVA DEL MODELO",
+        kpi2Delta: "10,000 Escenarios / Q",
+        kpi3Label: "ALPHA EN ASIGNACIÓN DE CAPITAL",
+        kpi3Delta: "↑ Retorno sobre Fee (12M)",
+
+        sec01Eyebrow: "01 // ARQUITECTURA DE CAPACIDADES",
+        sec01Title: 'SEIS VECTORES DE <span class="coral">VENTAJA ASIMÉTRICA</span>',
+        sec01Sub: "Integramos el rigor de banca de inversión con ingeniería de datos en producción. Selecciona cualquier vector para inspeccionar el entregable ejecutivo asociado.",
+
+        sec02Eyebrow: "02 // TELEMETRÍA ORGANIZACIONAL & FINANCIERA",
+        sec02Title: 'RADAR DE SALUD ESTRATÉGICA Y <span class="coral">ALERTAS REDLINE</span>',
+        sec02Sub: "Diagnóstico multidimensional en tiempo real que detecta compresión de márgenes, ineficiencia de capital o fricción operativa antes de que impacten el estado de resultados.",
+        profFintech: "01. Fintech Scale-Up (Serie C)",
+        profRetail: "02. Retail & Logística Omnicanal",
+        profInfra: "03. Infraestructura Industrial & Energía",
+        radarConfLbl: "CONFIANZA DEL MODELO",
+        radarHorizonLbl: "HORIZONTE PREDICTIVO",
+        radarIndexTitle: "ÍNDICE ESTRATÉGICO GLOBAL",
+        radarDriversTitle: "DRIVERS CUANTITATIVOS",
+        radarRiskBadge: "RIESGO DETECTADO",
+        radarRecTitle: "PRESCRIPCIONES ALGORÍTMICAS",
+        timelineTitle: "TRAYECTORIA HISTÓRICA VS. PROYECCIÓN ML (14 TRIMESTRES)",
+        timelineLegend: "● HISTÓRICO   ┄ PROYECCIÓN 46 & 2",
+
+        sec03Eyebrow: "03 // ARQUITECTURA DE DECISIÓN EN TIEMPO REAL",
+        sec03Title: 'EL MOTOR DE INTELIGENCIA <span class="coral">46 &amp; 2</span>',
+        sec03Sub: "Ingestamos telemetría fragmentada de ERPs, mercados y cohortes de clientes, procesándola mediante modelos propietarios para sintetizar decisiones de directorio de alta convicción.",
+        sigIn1: "TELEMETRÍA ERP & LEDGER",
+        sigIn2: "ELASTICIDAD & PRECIOS",
+        sigIn3: "VELOCIDAD DE COHORTES",
+        sigIn4: "LIQUIDEZ & RIESGO FX",
+        sigIn5: "COSTO MARGINAL SUPPLY",
+        sigOut1: "SCORING TARGETS M&A",
+        sigOut2: "PRICING DINÁMICO B2B",
+        sigOut3: "CAPITAL DE TRABAJO",
+        sigOut4: "SIMULACIÓN BRIDGE EBITDA",
+        sigOut5: "ASIGNACIÓN CAPEX",
+        mini1Title: "TOP VALUE DRIVERS DETECTADOS",
+        drv1: "Arquitectura de Precios B2B",
+        drv2: "Reducción de Churn Predictivo",
+        drv3: "Automatización OpEx & Supply",
+        drv4: "Reasignación CapEx Disciplinada",
+        mini2Title: "TENDENCIA DE ALPHA ACUMULADO",
+        mini3Title: "SÍNTESIS EJECUTIVA AUTOMATIZADA",
+        ins1: "Elasticidad precio-demanda permite ajuste de +4.2% en segmento Enterprise sin impacto en retención.",
+        ins2: "Consolidación de 3 nodos logísticos libera $8.4M en capital de trabajo en 90 días.",
+
+        sec04Eyebrow: "04 // SANDBOX FINANCIERO INTERACTIVO",
+        sec04Title: 'SIMULADOR DE <span class="coral">BRIDGE DE EBITDA</span> Y VALORACIÓN (EV)',
+        sec04Sub: "Modela en tiempo real el impacto compuesto de tres palancas estratégicas sobre un EBITDA base de $50.0M y un múltiplo de salida EV/EBITDA de 11.5x.",
+        sld1Label: "Optimización Dinámica de Precios",
+        sld1Hint: "Captura de margen neto vía segmentación algorítmica de elasticidad.",
+        sld2Label: "Expansión de Retención (NDR Lift)",
+        sld2Hint: "Reducción de churn temprano y cross-sell guiado por propensión ML.",
+        sld3Label: "Eficiencia & Automatización OpEx",
+        sld3Hint: "Reingeniería de procesos core y asignación inteligente de recursos.",
+        simEbitdaLbl: "EBITDA PROYECTADO (AÑO 3)",
+        simEvLbl: "CREACIÓN DE VALOR (Δ EV)",
+        wfTitle: "PUENTE DE EXPANSIÓN DE EBITDA ($ MILLONES USD)",
+        wfFootnote: "* Supuestos: Ingresos base $250M, Margen EBITDA inicial 20.0% ($50.0M).",
+        wfCta: "Solicitar Modelo Custom",
+
+        sec05Eyebrow: "05 // TRACK RECORD & PRESENCIA GLOBAL",
+        sec05Title: 'MANDATOS SELECCIONADOS DE <span class="coral">ALTO IMPACTO</span>',
+        sec05Sub: "Resultados auditables ejecutados junto a directorios, fondos de Private Equity y CEOs en América Latina, Norteamérica y Europa.",
+        case1Region: "SANTIAGO & SÃO PAULO · BANCA TIER-1",
+        case1Title: "TRANSFORMACIÓN DE MÁRGENES Y RIESGO CREDITICIO",
+        case1Body: "Rediseño de motores de originación y pricing ajustado por riesgo mediante gradient boosting sobre 4.2M de clientes, reduciendo mora temprana y expandiendo el margen financiero neto.",
+        case1M1: "Expansión NIM",
+        case1M2: "Pérdida Esperada",
+        case2Region: "NEW YORK & CDMX · LOGÍSTICA & RETAIL",
+        case2Title: "TESIS M&A Y OPTIMIZACIÓN DE RED REGIONAL",
+        case2Body: "Due diligence comercial cuantitativo para adquisición transfronteriza de $380M e implementación de gemelo digital de inventarios en 14 centros de distribución.",
+        case2M1: "Sinergias Capturadas",
+        case2M2: "Ciclo de Conversión",
+        case3Region: "MADRID & LONDRES · B2B ENTERPRISE SAAS",
+        case3Title: "ARQUITECTURA DE MONETIZACIÓN Y RETENCIÓN",
+        case3Body: "Reestructuración de packaging y tarifas basadas en consumo junto a sistema de alerta temprana de churn previo a ronda de crecimiento institucional.",
+        case3M1: "Net Dollar Retention",
+        case3M2: "Múltiplo de Valuación",
+
+        footerTagline: "Consultoría de alta dirección en Estrategia Corporativa, Arquitectura Financiera y Ciencia de Datos Aplicada.",
+        footerCta: "Solicitar Briefing Confidencial",
+        footerOfficesTitle: "PRESENCIA GLOBAL",
+        footerPracticeTitle: "PRÁCTICAS CORE",
+        prac1: "Estrategia Corporativa & M&A",
+        prac2: "Ingeniería Financiera Cuantitativa",
+        prac3: "ML Predictivo & Pricing Intelligence",
+        prac4: "Gobierno Corporativo & Creación de Valor",
+
+        modalEyebrow: "46 & 2 // EXECUTIVE DESK",
+        modalTitle: "SOLICITAR BRIEFING CONFIDENCIAL",
+        modalSub: "Un Socio Director responderá en menos de 24 horas bajo acuerdo estricto de confidencialidad (NDA).",
+        formName: "Nombre & Cargo Ejecutivo",
+        formEmail: "Correo Corporativo",
+        formFocus: "Mandato Prioritario",
+        opt1: "Estrategia Corporativa & M&A",
+        opt2: "Arquitectura Financiera & Valoración",
+        opt3: "Ciencia de Datos Predictiva & Pricing",
+        opt4: "Expansión de EBITDA & Modelo Operativo",
+        formSubmit: "Enviar Solicitud Encriptada",
+        confTitle: "SOLICITUD RECIBIDA POR NUESTRO COMITÉ",
+        confBody: "Hemos asignado su dossier a un Managing Partner de 46 & 2. Recibirá credenciales de acceso a nuestra sala virtual en breve."
+      },
+      en: {
+        railTag: "46 & 2 // STRATEGIC ARCHITECTURE",
+        brandSub: "STRATEGY · FINANCE · DATA",
+        nav01: "01. Architecture",
+        nav02: "02. Diagnostic Radar",
+        nav03: "03. Neural Engine",
+        nav04: "04. EV Simulator",
+        nav05: "05. Mandates",
+        navCta: "Schedule",
+        heroBadge: "QUANTITATIVE STRATEGIC EVOLUTION · C-SUITE ADVISORY",
+        heroHeadline: 'WHERE <span class="coral">FINANCIAL STRATEGY</span> MEETS ALGORITHMIC INTELLIGENCE.',
+        heroSub: "46 & 2 is a boutique executive advisory firm fusing Corporate Strategy, Quantitative Finance, and Applied Data Science to convert complex uncertainty into verifiable EBITDA expansion.",
+        heroBtnPrimary: "Explore Live Diagnostics",
+        heroBtnSecondary: "Simulate Valuation Impact",
+        kpi1Label: "MEDIAN EBITDA EXPANSION",
+        kpi1Delta: "↑ +420 bps vs Benchmark",
+        kpi2Label: "MODEL PREDICTIVE CONFIDENCE",
+        kpi2Delta: "10,000 Scenarios / Q",
+        kpi3Label: "CAPITAL ALLOCATION ALPHA",
+        kpi3Delta: "↑ Return on Advisory Fee (12M)",
+
+        sec01Eyebrow: "01 // CAPABILITY ARCHITECTURE",
+        sec01Title: 'SIX VECTORS OF <span class="coral">ASYMMETRIC ADVANTAGE</span>',
+        sec01Sub: "We integrate investment-banking rigor with production-grade data engineering. Select any vector to inspect its executive blueprint.",
+
+        sec02Eyebrow: "02 // ORGANIZATIONAL & FINANCIAL TELEMETRY",
+        sec02Title: 'STRATEGIC HEALTH RADAR &amp; <span class="coral">REDLINE ALERTS</span>',
+        sec02Sub: "Real-time multidimensional diagnostics detecting margin compression, capital inefficiency, or operational friction before they hit the P&L.",
+        profFintech: "01. Fintech Scale-Up (Series C)",
+        profRetail: "02. Omnichannel Retail & Logistics",
+        profInfra: "03. Industrial Infrastructure & Energy",
+        radarConfLbl: "MODEL CONFIDENCE",
+        radarHorizonLbl: "PREDICTIVE HORIZON",
+        radarIndexTitle: "OVERALL STRATEGIC INDEX",
+        radarDriversTitle: "QUANTITATIVE DRIVERS",
+        radarRiskBadge: "RISK DETECTED",
+        radarRecTitle: "ALGORITHMIC PRESCRIPTIONS",
+        timelineTitle: "HISTORICAL TRAJECTORY VS. ML PROJECTION (14 QUARTERS)",
+        timelineLegend: "● HISTORICAL   ┄ 46 & 2 PROJECTION",
+
+        sec03Eyebrow: "03 // REAL-TIME DECISION ARCHITECTURE",
+        sec03Title: 'THE <span class="coral">46 &amp; 2</span> INTELLIGENCE ENGINE',
+        sec03Sub: "We ingest fragmented telemetry across ERPs, live markets, and customer cohorts—processing signals through proprietary models to synthesize high-conviction board decisions.",
+        sigIn1: "ERP & LEDGER TELEMETRY",
+        sigIn2: "MARKET & PRICING ELASTICITY",
+        sigIn3: "COHORT VELOCITY & LTV",
+        sigIn4: "MACRO LIQUIDITY & FX RISK",
+        sigIn5: "MARGINAL SUPPLY COST",
+        sigOut1: "M&A TARGET SCORING",
+        sigOut2: "DYNAMIC B2B PRICING",
+        sigOut3: "WORKING CAPITAL",
+        sigOut4: "EBITDA BRIDGE SIMULATION",
+        sigOut5: "CAPEX ALLOCATION",
+        mini1Title: "DETECTED TOP VALUE DRIVERS",
+        drv1: "B2B Pricing Architecture",
+        drv2: "Predictive Churn Reduction",
+        drv3: "OpEx & Supply Automation",
+        drv4: "Disciplined CapEx Reallocation",
+        mini2Title: "CUMULATIVE ALPHA TREND",
+        mini3Title: "AUTOMATED EXECUTIVE SYNTHESIS",
+        ins1: "Price-demand elasticity supports a +4.2% Enterprise tier adjustment with zero retention degradation.",
+        ins2: "Consolidating 3 regional fulfillment nodes unlocks $8.4M in working capital within 90 days.",
+
+        sec04Eyebrow: "04 // INTERACTIVE FINANCIAL SANDBOX",
+        sec04Title: '<span class="coral">EBITDA BRIDGE</span> &amp; VALUATION (EV) SIMULATOR',
+        sec04Sub: "Model the real-time compounding effect of three strategic levers on a $50.0M baseline EBITDA and an 11.5x EV/EBITDA exit multiple.",
+        sld1Label: "Dynamic Pricing Optimization",
+        sld1Hint: "Net margin capture via algorithmic elasticity segmentation.",
+        sld2Label: "Retention Expansion (NDR Lift)",
+        sld2Hint: "Early churn mitigation and ML-guided propensity cross-sell.",
+        sld3Label: "OpEx Efficiency & Automation",
+        sld3Hint: "Core workflow re-engineering and intelligent resource allocation.",
+        simEbitdaLbl: "PROJECTED EBITDA (YEAR 3)",
+        simEvLbl: "ENTERPRISE VALUE CREATED (Δ EV)",
+        wfTitle: "EBITDA EXPANSION BRIDGE ($ MILLIONS USD)",
+        wfFootnote: "* Assumptions: $250M Baseline Revenue, 20.0% Initial EBITDA Margin ($50.0M).",
+        wfCta: "Request Custom Model",
+
+        sec05Eyebrow: "05 // TRACK RECORD & GLOBAL FOOTPRINT",
+        sec05Title: 'SELECTED <span class="coral">HIGH-IMPACT</span> MANDATES',
+        sec05Sub: "Auditable outcomes executed alongside boards, Private Equity sponsors, and CEOs across Latin America, North America, and Europe.",
+        case1Region: "SANTIAGO & SÃO PAULO · TIER-1 BANKING",
+        case1Title: "MARGIN & CREDIT RISK TRANSFORMATION",
+        case1Body: "Redesigned origination and risk-adjusted pricing engines via gradient boosting across 4.2M retail clients, cutting early delinquency and expanding net interest margin.",
+        case1M1: "NIM Expansion",
+        case1M2: "Expected Credit Loss",
+        case2Region: "NEW YORK & MEXICO CITY · LOGISTICS & RETAIL",
+        case2Title: "M&A THESIS & REGIONAL NETWORK OPTIMIZATION",
+        case2Body: "Quantitative commercial due diligence for a $380M cross-border acquisition and deployment of an inventory digital twin across 14 distribution hubs.",
+        case2M1: "Captured Synergies",
+        case2M2: "Cash Conversion Cycle",
+        case3Region: "MADRID & LONDON · B2B ENTERPRISE SAAS",
+        case3Title: "MONETIZATION & COHORT RETENTION ENGINE",
+        case3Body: "Restructured enterprise packaging and usage-based tiers paired with an early-warning churn engine ahead of an institutional growth round.",
+        case3M1: "Net Dollar Retention",
+        case3M2: "Valuation Multiple",
+
+        footerTagline: "C-suite advisory in Corporate Strategy, Financial Architecture, and Applied Data Science.",
+        footerCta: "Request Confidential Briefing",
+        footerOfficesTitle: "GLOBAL FOOTPRINT",
+        footerPracticeTitle: "CORE PRACTICES",
+        prac1: "Corporate Strategy & M&A",
+        prac2: "Quantitative Financial Engineering",
+        prac3: "Predictive ML & Pricing Intelligence",
+        prac4: "Board Advisory & Value Creation",
+
+        modalEyebrow: "46 & 2 // EXECUTIVE DESK",
+        modalTitle: "REQUEST CONFIDENTIAL BRIEFING",
+        modalSub: "A Managing Partner will respond within 24 hours under strict non-disclosure protocols (NDA).",
+        formName: "Name & Executive Title",
+        formEmail: "Corporate Email",
+        formFocus: "Primary Mandate",
+        opt1: "Corporate Strategy & M&A",
+        opt2: "Financial Architecture & Valuation",
+        opt3: "Predictive Data Science & Pricing",
+        opt4: "EBITDA Expansion & Operating Model",
+        formSubmit: "Transmit Encrypted Request",
+        confTitle: "REQUEST LOGGED BY OUR COMMITTEE",
+        confBody: "We have assigned your dossier to a 46 & 2 Managing Partner. You will receive virtual data room credentials shortly."
+      }
+    };
+
+    /* ========================================================================
+       2. DATA FOR 01-06 ARCHITECTURAL AGENDA
+       ======================================================================== */
+    const agendaPillars = [
+      {
+        num: "01",
+        title: { es: "CORPORATE STRATEGY", en: "CORPORATE STRATEGY" },
+        desc: {
+          es: "Definición de tesis de crecimiento, expansión regional, arquitectura de portafolio y posicionamiento competitivo defensible.",
+          en: "Growth thesis architecture, cross-border expansion, portfolio optimization, and defensible competitive positioning."
+        },
+        deliverable: {
+          es: "Blueprint Estratégico a 36 Meses, Mapa de Pools de Utilidad y Roadmap de Ejecución Trimestral para Directorio.",
+          en: "36-Month Strategic Blueprint, Profit-Pool Mapping, and Quarterly Board Execution Roadmap."
+        },
+        kpi1: { lbl: { es: "HORIZONTE DE VALOR", en: "VALUE HORIZON" }, val: "36 Months" },
+        kpi2: { lbl: { es: "CRECIMIENTO TOP-LINE", en: "TOP-LINE CAGR" }, val: "+19.4%" }
+      },
+      {
+        num: "02",
+        title: { es: "QUANTITATIVE FINANCE", en: "QUANTITATIVE FINANCE" },
+        desc: {
+          es: "Modelamiento estocástico de flujo de caja, estructura óptima de capital, cobertura de riesgo cambiario y valoración DCF.",
+          en: "Stochastic cash-flow modeling, optimal capital structure, FX risk hedging, and institutional DCF valuation."
+        },
+        deliverable: {
+          es: "Motor Financiero Integrado en Python/Excel con Simulación Monte Carlo de 10,000 escenarios y sensibilidad WACC.",
+          en: "Integrated Python/Excel Financial Engine with 10,000-trial Monte Carlo simulation and WACC sensitivity."
+        },
+        kpi1: { lbl: { es: "OPTIMIZACIÓN WACC", en: "WACC REDUCTION" }, val: "-145 bps" },
+        kpi2: { lbl: { es: "PRECISIÓN FORECAST", en: "FORECAST ACCURACY" }, val: "96.2%" }
+      },
+      {
+        num: "03",
+        title: { es: "PREDICTIVE DATA SCIENCE", en: "PREDICTIVE DATA SCIENCE" },
+        desc: {
+          es: "Pipelines de machine learning en producción para elasticidad de precios, propensión de churn y scoring crediticio.",
+          en: "Production machine-learning pipelines for dynamic price elasticity, churn propensity, and credit risk scoring."
+        },
+        deliverable: {
+          es: "Modelos ML desplegados sobre Snowflake/Databricks con inferencia en tiempo real y monitoreo continuo de drift.",
+          en: "ML models deployed on Snowflake/Databricks with real-time inference and automated drift telemetry."
+        },
+        kpi1: { lbl: { es: "LIFT DE MARGEN BRUTO", en: "GROSS MARGIN LIFT" }, val: "+340 bps" },
+        kpi2: { lbl: { es: "REDUCCIÓN DE CHURN", en: "CHURN REDUCTION" }, val: "-28.5%" }
+      },
+      {
+        num: "04",
+        title: { es: "M&A & CAPITAL ALLOCATION", en: "M&A & CAPITAL ALLOCATION" },
+        desc: {
+          es: "Due diligence comercial y de datos, valoración de sinergias, estructuración de transacciones e integración post-fusión.",
+          en: "Commercial & data due diligence, synergy quantification, deal structuring, and post-merger integration (PMI)."
+        },
+        deliverable: {
+          es: "Dossier de Inversión para Comité de M&A, Auditoría Granular de Cohortes y Plan de Captura de Sinergias Día-100.",
+          en: "Investment Committee Dossier, Granular Cohort Audit, and Day-100 Synergy Capture Playbook."
+        },
+        kpi1: { lbl: { es: "SINERGIAS CAPTURADAS", en: "SYNERGY REALIZATION" }, val: "108% Plan" },
+        kpi2: { lbl: { es: "TIR MEDIANA DEALS", en: "MEDIAN DEAL IRR" }, val: "26.4%" }
+      },
+      {
+        num: "05",
+        title: { es: "OPERATING MODEL & AI", en: "OPERATING MODEL & AI" },
+        desc: {
+          es: "Rediseño organizacional impulsado por agentes autónomos, automatización de procesos financieros y control OpEx.",
+          en: "AI-native operating model redesign, autonomous financial workflow automation, and zero-based OpEx discipline."
+        },
+        deliverable: {
+          es: "Arquitectura de Procesos Automatizados, Tablero Ejecutivo de Productividad y Gobernanza de Agentes IA.",
+          en: "Automated Workflow Architecture, Executive Productivity Ledger, and Enterprise AI Governance."
+        },
+        kpi1: { lbl: { es: "EFICIENCIA OPEX", en: "OPEX EFFICIENCY" }, val: "-16.8%" },
+        kpi2: { lbl: { es: "VELOCIDAD DE CIERRE", en: "CLOSE VELOCITY" }, val: "3.2x Faster" }
+      },
+      {
+        num: "06",
+        title: { es: "BOARD & VALUE CREATION", en: "BOARD & VALUE CREATION" },
+        desc: {
+          es: "Acompañamiento directo a CEOs y fondos de Private Equity en planes de creación de valor previo a eventos de liquidez.",
+          en: "Direct advisory to CEOs and Private Equity sponsors on pre-exit value creation plans and board telemetry."
+        },
+        deliverable: {
+          es: "Sala de Control Ejecutiva en Vivo, Narrativa Equity Story para Inversionistas y Auditoría de Múltiplos de Salida.",
+          en: "Live Executive Control Room, Institutional Equity Story, and Exit Multiple Expansion Roadmap."
+        },
+        kpi1: { lbl: { es: "EXPANSIÓN DE MÚLTIPLO", en: "MULTIPLE EXPANSION" }, val: "+2.4x EV" },
+        kpi2: { lbl: { es: "RETORNO SOBRE FEE", en: "ADVISORY ROI" }, val: "3.6x" }
+      }
+    ];
+
+    function renderAgenda() {
+      const grid = document.getElementById('agendaGrid');
+      grid.innerHTML = agendaPillars.map((p, idx) => `
+        <div class="agenda-item ${idx === selectedAgendaIdx ? 'active' : ''}" onclick="selectAgenda(${idx})">
+          <div class="agenda-num-title">
+            <div class="agenda-num">${p.num}</div>
+            <h3 class="agenda-title">${p.title[currentLang]}</h3>
+          </div>
+          <p class="agenda-desc">${p.desc[currentLang]}</p>
+        </div>
+      `).join('');
+
+      const active = agendaPillars[selectedAgendaIdx];
+      const drawer = document.getElementById('blueprintDrawer');
+      drawer.innerHTML = `
+        <div>
+          <div class="font-mono" style="font-size: 0.7rem; letter-spacing: 0.14em; color: var(--coral); margin-bottom: 0.4rem;">
+            ${currentLang === 'es' ? 'ENTREGABLE EJECUTIVO // VECTOR ' : 'EXECUTIVE BLUEPRINT // VECTOR '}${active.num}
+          </div>
+          <h4 class="font-display" style="font-size: 1.9rem; color: var(--text-white); line-height: 1; margin-bottom: 0.55rem;">
+            ${active.title[currentLang]}
+          </h4>
+          <p style="font-size: 0.92rem; color: var(--text-silver); line-height: 1.55;">
+            ${active.deliverable[currentLang]}
+          </p>
+        </div>
+        <div class="blueprint-kpis">
+          <div class="blueprint-kpi-card">
+            <div class="lbl">${active.kpi1.lbl[currentLang]}</div>
+            <div class="val">${active.kpi1.val}</div>
+          </div>
+          <div class="blueprint-kpi-card">
+            <div class="lbl">${active.kpi2.lbl[currentLang]}</div>
+            <div class="val" style="color: var(--coral);">${active.kpi2.val}</div>
+          </div>
+        </div>
+      `;
+    }
+
+    function selectAgenda(idx) {
+      selectedAgendaIdx = idx;
+      renderAgenda();
+    }
+
+    /* ========================================================================
+       3. STRATEGIC & FINANCIAL HEALTH RADAR + 14-QUARTER TIMELINE
+       ======================================================================== */
+    const radarProfiles = {
+      fintech: {
+        company: { es: "FINTECH SCALE-UP — CORREDOR LATAM & US", en: "FINTECH SCALE-UP — LATAM & US CORRIDOR" },
+        overall: 84,
+        delta: "+7.4 pts",
+        note: {
+          es: "Posición superior al percentil 82 de su cohorte sectorial.",
+          en: "Outperforming the 82nd percentile of its peer cohort."
+        },
+        axes: [
+          { label: { es: "Margen Neto", en: "Net Margin" }, val: 86, isRedline: false },
+          { label: { es: "Eficiencia Capital", en: "Capital Eff." }, val: 79, isRedline: false },
+          { label: { es: "CAC Payback", en: "CAC Payback" }, val: 34, isRedline: true },
+          { label: { es: "Retención NDR", en: "NDR Retention" }, val: 91, isRedline: false },
+          { label: { es: "Madurez Data", en: "Data Maturity" }, val: 88, isRedline: false },
+          { label: { es: "Velocidad OpEx", en: "OpEx Velocity" }, val: 82, isRedline: false }
+        ],
+        redline: {
+          title: { es: "DERIVA EN CAC PAYBACK", en: "CAC PAYBACK DRIFT" },
+          score: 34,
+          desc: {
+            es: "El costo marginal de adquisición en canales paid creció 19% en los últimos 2 trimestres, presionando el margen de contribución.",
+            en: "Marginal acquisition cost across paid channels rose 19% over the last 2 quarters, compressing contribution margin."
+          }
+        },
+        recs: [
+          { es: "Reasignar 28% del presupuesto paid hacia canales B2B de alta conversión orgánica.", en: "Reallocate 28% of paid spend toward high-converting B2B organic channels." },
+          { es: "Implementar pricing escalonado por volumen transaccional en segmento Mid-Market.", en: "Deploy tiered transactional volume pricing across Mid-Market accounts." },
+          { es: "Activar modelo de propensión de churn temprano en los primeros 45 días.", en: "Activate 45-day early churn propensity scoring." }
+        ],
+        timelineHist: [62, 65, 68, 70, 72, 75, 79, 82, 84],
+        timelineProj: [84, 86, 89, 91, 93, 95]
+      },
+      retail: {
+        company: { es: "RETAIL & LOGÍSTICA OMNICANAL — CONO SUR", en: "OMNICHANNEL RETAIL & LOGISTICS — SOUTHERN CONE" },
+        overall: 76,
+        delta: "+4.1 pts",
+        note: {
+          es: "Fuerte expansión digital con oportunidad crítica en rotación de inventarios.",
+          en: "Strong digital expansion with critical upside in inventory turnover."
+        },
+        axes: [
+          { label: { es: "Margen Bruto", en: "Gross Margin" }, val: 78, isRedline: false },
+          { label: { es: "Rotación Stock", en: "Inventory Turn" }, val: 31, isRedline: true },
+          { label: { es: "Conversión Web", en: "Digital Conv." }, val: 85, isRedline: false },
+          { label: { es: "Costo Logístico", en: "Logistics Cost" }, val: 74, isRedline: false },
+          { label: { es: "Pricing Dinámico", en: "Dynamic Pricing" }, val: 81, isRedline: false },
+          { label: { es: "Flujo Libre Caja", en: "Free Cash Flow" }, val: 72, isRedline: false }
+        ],
+        redline: {
+          title: { es: "SOBRESTOCK EN NODOS REGIONALES", en: "REGIONAL HUB OVERSTOCK" },
+          score: 31,
+          desc: {
+            es: "Días de inventario (DIO) subieron a 78 días en categorías de baja rotación, inmovilizando $18.4M en capital de trabajo.",
+            en: "Days Inventory Outstanding (DIO) climbed to 78 days in slow-moving SKUs, trapping $18.4M in working capital."
+          }
+        },
+        recs: [
+          { es: "Desplegar motor de reposición probabilística por tienda y elasticidad local.", en: "Deploy probabilistic store-level replenishment driven by local elasticity." },
+          { es: "Liquidación algorítmica de SKUs cola larga con markdown dinámico.", en: "Algorithmic clearance of long-tail SKUs using dynamic markdown curves." },
+          { es: "Consolidar rutas de última milla en 4 centros urbanos principales.", en: "Consolidate last-mile routing across 4 primary metro hubs." }
+        ],
+        timelineHist: [58, 60, 61, 64, 67, 70, 72, 74, 76],
+        timelineProj: [76, 79, 82, 85, 88, 90]
+      },
+      infra: {
+        company: { es: "INFRAESTRUCTURA INDUSTRIAL & ENERGÍA — ANDINA", en: "INDUSTRIAL INFRASTRUCTURE & ENERGY — ANDEAN" },
+        overall: 81,
+        delta: "+5.8 pts",
+        note: {
+          es: "Flujos contratados resilientes con desviación en eficiencia CapEx de expansión.",
+          en: "Resilient contracted cash flows with variance in expansion CapEx efficiency."
+        },
+        axes: [
+          { label: { es: "EBITDA Margen", en: "EBITDA Margin" }, val: 89, isRedline: false },
+          { label: { es: "Disciplina CapEx", en: "CapEx Discipline" }, val: 36, isRedline: true },
+          { label: { es: "Utilización Activos", en: "Asset Uptime" }, val: 87, isRedline: false },
+          { label: { es: "Cobertura Deuda", en: "Debt Coverage" }, val: 84, isRedline: false },
+          { label: { es: "Telemetría IoT", en: "IoT Telemetry" }, val: 79, isRedline: false },
+          { label: { es: "ROIC Operativo", en: "Operating ROIC" }, val: 82, isRedline: false }
+        ],
+        redline: {
+          title: { es: "SOBRECOSTO EN CAPEX DE EXPANSIÓN", en: "EXPANSION CAPEX OVERRUN" },
+          score: 36,
+          desc: {
+            es: "Desviación presupuestaria del 14.5% en contratistas de ingeniería y retrasos en hitos críticos de puesta en marcha.",
+            en: "14.5% budget variance across engineering contractors and delays in critical commissioning milestones."
+          }
+        },
+        recs: [
+          { es: "Re-indexar contratos EPC con penalidades por hitos y auditoría digital semanal.", en: "Re-index EPC contracts with milestone penalties and weekly digital audits." },
+          { es: "Priorizar proyectos con TIR > 18% mediante optimización de portafolio CapEx.", en: "Prioritize projects exceeding 18% IRR via CapEx portfolio optimization." },
+          { es: "Escalar mantenimiento predictivo para elevar disponibilidad operativa al 98.5%.", en: "Scale predictive maintenance to lift asset availability to 98.5%." }
+        ],
+        timelineHist: [66, 68, 71, 72, 74, 76, 78, 80, 81],
+        timelineProj: [81, 83, 86, 88, 90, 92]
+      }
+    };
+
+    function selectRadarProfile(key, btn) {
+      currentRadarKey = key;
+      document.querySelectorAll('.profile-btn').forEach(b => b.classList.remove('active'));
+      if (btn) btn.classList.add('active');
+      renderRadarDashboard();
+    }
+
+    function renderRadarDashboard() {
+      const data = radarProfiles[currentRadarKey];
+
+      document.getElementById('radarCompanyTitle').textContent = data.company[currentLang];
+      document.getElementById('radarOverallScore').innerHTML = `${data.overall}<span style="font-size: 1rem; color: var(--text-silver);">/100</span>`;
+      document.getElementById('radarIndexDelta').textContent = data.delta;
+      document.getElementById('radarIndexNote').textContent = data.note[currentLang];
+
+      // Stepped background-derived petrol-slate shades
+      const barShades = ['#7FB3C8', '#6397AD', '#4D7C91', '#386071', '#284856'];
+      const driversEl = document.getElementById('radarDriversList');
+      driversEl.innerHTML = data.axes.slice(0, 5).map((ax, idx) => {
+        const fillCol = ax.isRedline ? '#FF4B3E' : barShades[idx % barShades.length];
+        return `
+          <div class="driver-bar-item">
+            <div class="driver-bar-top">
+              <span>${ax.label[currentLang]}</span>
+              <span class="font-mono" style="color: ${ax.isRedline ? '#FF4B3E' : '#F4F6F8'}; font-weight: 700;">${ax.val}</span>
+            </div>
+            <div class="driver-bar-track">
+              <div class="driver-bar-fill" style="width: ${ax.val}%; background: ${fillCol};"></div>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      // Redline Card
+      document.getElementById('redlineTitle').textContent = data.redline.title[currentLang];
+      document.getElementById('redlineScore').innerHTML = `${data.redline.score}<span style="font-size: 0.9rem; color: var(--text-silver);">/100</span>`;
+      document.getElementById('redlineDesc').textContent = data.redline.desc[currentLang];
+
+      // AI Prescriptions
+      const recsEl = document.getElementById('radarRecsList');
+      recsEl.innerHTML = data.recs.map((r, i) => `
+        <div class="rec-row">
+          <div class="rec-badge">0${i + 1}</div>
+          <div>${r[currentLang]}</div>
+        </div>
+      `).join('');
+
+      drawRadarSvg(data.axes);
+      drawTimelineSvg(data.timelineHist, data.timelineProj);
+    }
+
+    function drawRadarSvg(axes) {
+      const svg = document.getElementById('strategicRadarSvg');
+      const cx = 235, cy = 205, maxR = 138;
+      const n = axes.length;
+
+      let html = '';
+
+      // Concentric polygonal rings (25, 50, 75, 100)
+      [0.25, 0.5, 0.75, 1].forEach((scale, idx) => {
+        const pts = [];
+        for (let i = 0; i < n; i++) {
+          const ang = (Math.PI * 2 * i) / n - Math.PI / 2;
+          pts.push(`${(cx + Math.cos(ang) * maxR * scale).toFixed(1)},${(cy + Math.sin(ang) * maxR * scale).toFixed(1)}`);
+        }
+        html += `<polygon points="${pts.join(' ')}" fill="none" stroke="rgba(124, 165, 184, ${idx === 3 ? 0.34 : 0.18})" stroke-width="1"/>`;
+        if (idx > 0) {
+          html += `<text x="${cx + 5}" y="${cy - maxR * scale + 11}" fill="rgba(159, 179, 189, 0.65)" font-family="JetBrains Mono" font-size="9">${scale * 100}</text>`;
+        }
+      });
+
+      // Redline Danger Threshold Ring (40%)
+      const redPts = [];
+      for (let i = 0; i < n; i++) {
+        const ang = (Math.PI * 2 * i) / n - Math.PI / 2;
+        redPts.push(`${(cx + Math.cos(ang) * maxR * 0.4).toFixed(1)},${(cy + Math.sin(ang) * maxR * 0.4).toFixed(1)}`);
+      }
+      html += `<polygon points="${redPts.join(' ')}" fill="none" stroke="rgba(255, 75, 62, 0.65)" stroke-width="1.4" stroke-dasharray="4 4"/>`;
+
+      const vertices = [];
+      axes.forEach((ax, i) => {
+        const ang = (Math.PI * 2 * i) / n - Math.PI / 2;
+        const xEnd = cx + Math.cos(ang) * maxR;
+        const yEnd = cy + Math.sin(ang) * maxR;
+
+        // Radial Axis Line
+        html += `<line x1="${cx}" y1="${cy}" x2="${xEnd.toFixed(1)}" y2="${yEnd.toFixed(1)}" stroke="${ax.isRedline ? 'rgba(255,75,62,0.65)' : 'rgba(124,165,184,0.22)'}" stroke-width="1.1"/>`;
+
+        const rVal = (ax.val / 100) * maxR;
+        const vx = cx + Math.cos(ang) * rVal;
+        const vy = cy + Math.sin(ang) * rVal;
+        vertices.push({ x: vx, y: vy, ax });
+
+        // Axis Label + Score
+        const lx = cx + Math.cos(ang) * (maxR + 28);
+        const ly = cy + Math.sin(ang) * (maxR + 24);
+        const anchor = Math.cos(ang) > 0.2 ? 'start' : (Math.cos(ang) < -0.2 ? 'end' : 'middle');
+
+        html += `
+          <text x="${lx.toFixed(1)}" y="${ly.toFixed(1)}" text-anchor="${anchor}" fill="${ax.isRedline ? '#FF4B3E' : '#F4F6F8'}" font-family="JetBrains Mono" font-size="10" font-weight="600">
+            ${ax.label[currentLang].toUpperCase()}
+          </text>
+          <text x="${lx.toFixed(1)}" y="${(ly + 13).toFixed(1)}" text-anchor="${anchor}" fill="${ax.isRedline ? '#FF4B3E' : '#93BFD1'}" font-family="JetBrains Mono" font-size="10" font-weight="700">
+            ${ax.val}/100
+          </text>
+        `;
+      });
+
+      // Shaded Petrol-Blue/Slate Data Polygon
+      const polyStr = vertices.map(v => `${v.x.toFixed(1)},${v.y.toFixed(1)}`).join(' ');
+      html += `<polygon points="${polyStr}" fill="rgba(92, 148, 171, 0.32)" stroke="#8EC3D6" stroke-width="2.5"/>`;
+
+      // Vertex Dots (Crisp White + Coral-Red Alert Highlight)
+      vertices.forEach(v => {
+        if (v.ax.isRedline) {
+          html += `<circle cx="${v.x.toFixed(1)}" cy="${v.y.toFixed(1)}" r="11" fill="rgba(255, 75, 62, 0.26)"/>`;
+        }
+        html += `
+          <circle cx="${v.x.toFixed(1)}" cy="${v.y.toFixed(1)}" r="5.5"
+            fill="${v.ax.isRedline ? '#FF4B3E' : '#FFFFFF'}"
+            stroke="#070A0D" stroke-width="2"
+            style="cursor:pointer;"
+            onmousemove="showTooltip(event, '${v.ax.label[currentLang]}: <strong>${v.ax.val}/100</strong>')"
+            onmouseleave="hideTooltip()"/>
+        `;
+      });
+
+      svg.innerHTML = html;
+    }
+
+    function drawTimelineSvg(hist, proj) {
+      const svg = document.getElementById('predictiveTimelineSvg');
+      const w = 1000, h = 150;
+      const padL = 36, padR = 24, padT = 22, padB = 28;
+      const totalPts = hist.length + proj.length - 1;
+      const stepX = (w - padL - padR) / (totalPts - 1);
+      const getY = val => padT + ((100 - val) / 100) * (h - padT - padB);
+
+      let html = '';
+
+      // Horizontal Grid Lines
+      [25, 50, 75, 100].forEach(v => {
+        const y = getY(v);
+        html += `<line x1="${padL}" y1="${y}" x2="${w - padR}" y2="${y}" stroke="rgba(124,165,184,0.14)"/>`;
+        html += `<text x="4" y="${y + 3}" fill="#657C87" font-family="JetBrains Mono" font-size="9">${v}</text>`;
+      });
+
+      // Secondary Coral-Red Risk Trend Line
+      const riskVals = [44, 42, 41, 43, 39, 37, 36, 35, 34, 31, 29, 27, 25, 23];
+      let riskD = '';
+      riskVals.forEach((v, i) => {
+        const x = padL + i * stepX;
+        const y = getY(v);
+        riskD += (i === 0 ? `M ${x} ${y}` : ` L ${x} ${y}`);
+      });
+      html += `<path d="${riskD}" fill="none" stroke="rgba(255, 75, 62, 0.72)" stroke-width="1.8" stroke-dasharray="3 3"/>`;
+
+      // Historical Petrol-Slate Line
+      let histD = '';
+      hist.forEach((v, i) => {
+        const x = padL + i * stepX;
+        const y = getY(v);
+        histD += (i === 0 ? `M ${x} ${y}` : ` L ${x} ${y}`);
+      });
+
+      // Projected Silver-White Dashed Line
+      const splitIdx = hist.length - 1;
+      let projD = '';
+      proj.forEach((v, i) => {
+        const x = padL + (splitIdx + i) * stepX;
+        const y = getY(v);
+        projD += (i === 0 ? `M ${x} ${y}` : ` L ${x} ${y}`);
+      });
+
+      // Vertical Prediction Divider
+      const splitX = padL + splitIdx * stepX;
+      html += `<line x1="${splitX}" y1="${padT}" x2="${splitX}" y2="${h - padB}" stroke="#FF4B3E" stroke-width="1.3" stroke-dasharray="4 4"/>`;
+      html += `<text x="${splitX + 8}" y="${padT + 8}" fill="#FF4B3E" font-family="JetBrains Mono" font-size="9" font-weight="700">ML FORECAST →</text>`;
+
+      html += `<path d="${histD}" fill="none" stroke="#6A9EB4" stroke-width="2.6"/>`;
+      html += `<path d="${projD}" fill="none" stroke="#F4F6F8" stroke-width="2.4" stroke-dasharray="6 5"/>`;
+
+      const combined = [...hist, ...proj.slice(1)];
+      combined.forEach((v, i) => {
+        const x = padL + i * stepX;
+        const y = getY(v);
+        const isFuture = i >= hist.length;
+        html += `
+          <circle cx="${x}" cy="${y}" r="4.2" fill="${isFuture ? '#FFFFFF' : '#7FB3C8'}" stroke="#070A0D" stroke-width="1.5"
+            style="cursor:pointer;"
+            onmousemove="showTooltip(event, 'Q${i + 1}: <strong>${v}/100</strong> ${isFuture ? '(Projected)' : '(Actual)'}')"
+            onmouseleave="hideTooltip()"/>
+          <text x="${x}" y="${h - 6}" text-anchor="middle" fill="#9FB3BD" font-family="JetBrains Mono" font-size="9">Q${i + 1}</text>
+        `;
+      });
+
+      svg.innerHTML = html;
+    }
+
+    /* ========================================================================
+       4. LIVE EBITDA BRIDGE & VALUATION (EV) WATERFALL SIMULATOR
+       ======================================================================== */
+    function updateSimulator() {
+      const pVal = parseFloat(document.getElementById('pricingSlider').value);
+      const rVal = parseFloat(document.getElementById('retentionSlider').value);
+      const oVal = parseFloat(document.getElementById('opexSlider').value);
+
+      document.getElementById('pricingValBadge').textContent = `+${pVal.toFixed(1)}%`;
+      document.getElementById('retentionValBadge').textContent = `+${rVal.toFixed(1)}%`;
+      document.getElementById('opexValBadge').textContent = `-${oVal.toFixed(1)}%`;
+
+      // Base Revenue $250M, Base EBITDA $50.0M (20% margin), Multiple 11.5x
+      const baseEbitda = 50.0;
+      const pricingImpact = +(250 * (pVal / 100) * 0.92).toFixed(1);
+      const retentionImpact = +(baseEbitda * (rVal / 100) * 2.0).toFixed(1);
+      const opexImpact = +(200 * (oVal / 100) * 0.92).toFixed(1);
+
+      const targetEbitda = +(baseEbitda + pricingImpact + retentionImpact + opexImpact).toFixed(1);
+      const deltaEv = +((targetEbitda - baseEbitda) * 11.5).toFixed(1);
+
+      document.getElementById('projectedEbitdaVal').textContent = `$${targetEbitda.toFixed(1)}M`;
+      document.getElementById('deltaEvVal').textContent = `+$${deltaEv.toFixed(1)}M`;
+
+      drawWaterfallSvg(baseEbitda, pricingImpact, retentionImpact, opexImpact, targetEbitda);
+    }
+
+    function drawWaterfallSvg(base, pImp, rImp, oImp, total) {
+      const svg = document.getElementById('waterfallSvg');
+      const w = 640, h = 315;
+      const padL = 50, padR = 24, padT = 30, padB = 46;
+      const maxVal = Math.max(95, total * 1.15);
+
+      const getY = v => padT + ((maxVal - v) / maxVal) * (h - padT - padB);
+      const zeroY = getY(0);
+
+      // Exact requested palette: #2B4856 -> #467387 -> #6397AD -> #86B8CC -> #FF4B3E
+      const bars = [
+        {
+          label: currentLang === 'es' ? 'EBITDA Base' : 'Base EBITDA',
+          start: 0,
+          end: base,
+          val: base,
+          fill: '#2B4856',
+          isTotal: true
+        },
+        {
+          label: currentLang === 'es' ? 'Pricing' : 'Pricing',
+          start: base,
+          end: base + pImp,
+          val: pImp,
+          fill: '#467387',
+          isTotal: false
+        },
+        {
+          label: currentLang === 'es' ? 'Retención' : 'Retention',
+          start: base + pImp,
+          end: base + pImp + rImp,
+          val: rImp,
+          fill: '#6397AD',
+          isTotal: false
+        },
+        {
+          label: currentLang === 'es' ? 'OpEx AI' : 'OpEx AI',
+          start: base + pImp + rImp,
+          end: total,
+          val: oImp,
+          fill: '#86B8CC',
+          isTotal: false
+        },
+        {
+          label: currentLang === 'es' ? 'EBITDA Año 3' : 'Year 3 EBITDA',
+          start: 0,
+          end: total,
+          val: total,
+          fill: '#FF4B3E',
+          isTotal: true
+        }
+      ];
+
+      let html = '';
+
+      // Horizontal Grid Lines
+      [0, 25, 50, 75, 100].forEach(g => {
+        if (g <= maxVal) {
+          const y = getY(g);
+          html += `<line x1="${padL}" y1="${y}" x2="${w - padR}" y2="${y}" stroke="rgba(124,165,184,0.14)"/>`;
+          html += `<text x="6" y="${y + 4}" fill="#9FB3BD" font-family="JetBrains Mono" font-size="10">$${g}M</text>`;
+        }
+      });
+
+      const slotW = (w - padL - padR) / bars.length;
+      const barW = Math.min(72, slotW * 0.58);
+
+      bars.forEach((b, idx) => {
+        const x = padL + idx * slotW + (slotW - barW) / 2;
+        const yTop = getY(b.end);
+        const yBot = getY(b.start);
+        const barH = Math.max(4, yBot - yTop);
+
+        // Dashed Connector Line
+        if (idx < bars.length - 1) {
+          const nextX = padL + (idx + 1) * slotW + (slotW - barW) / 2;
+          html += `<line x1="${x + barW}" y1="${yTop}" x2="${nextX}" y2="${yTop}" stroke="rgba(244, 246, 248, 0.35)" stroke-dasharray="3 3"/>`;
+        }
+
+        const labelText = b.isTotal ? `$${b.val.toFixed(1)}M` : `+$${b.val.toFixed(1)}M`;
+
+        html += `
+          <rect x="${x}" y="${yTop}" width="${barW}" height="${barH}" rx="6" fill="${b.fill}"
+            stroke="rgba(255,255,255,0.18)" stroke-width="1"
+            style="cursor:pointer; transition: all 0.2s ease;"
+            onmousemove="showTooltip(event, '${b.label}: <strong>${labelText}</strong>')"
+            onmouseleave="hideTooltip()"/>
+          <text x="${x + barW / 2}" y="${yTop - 8}" text-anchor="middle" fill="#FFFFFF" font-family="JetBrains Mono" font-size="11.5" font-weight="700">
+            ${labelText}
+          </text>
+          <text x="${x + barW / 2}" y="${zeroY + 21}" text-anchor="middle" fill="#9FB3BD" font-family="JetBrains Mono" font-size="10">
+            ${b.label}
+          </text>
+        `;
+      });
+
+      svg.innerHTML = html;
+    }
+
+    /* ========================================================================
+       5. CANVAS ANIMATIONS (3D CONSTELLATION GLOBE, NEURAL FLOW, DOT-WAVE)
+       ======================================================================== */
+    function initAllCanvases() {
+      initHeroGlobe();
+      initNeuralFlow();
+      initDotWave();
+    }
+
+    // A. Hero 3D Wireframe Latitude/Longitude Globe + Financial Hub Arcs
+    function initHeroGlobe() {
+      const canvas = document.getElementById('heroGlobeCanvas');
+      const ctx = canvas.getContext('2d');
+      let w, h, dpr;
+      let mouseX = 0, mouseY = 0;
+
+      const hubs = [
+        { name: "NEW YORK", lat: 40.7, lon: -74.0 },
+        { name: "SANTIAGO", lat: -33.4, lon: -70.6 },
+        { name: "MADRID", lat: 40.4, lon: -3.7 },
+        { name: "LONDON", lat: 51.5, lon: -0.1 },
+        { name: "SÃO PAULO", lat: -23.5, lon: -46.6 },
+        { name: "TOKYO", lat: 35.6, lon: 139.6 }
+      ];
+
+      const arcs = [
+        [0, 1], [0, 3], [1, 4], [2, 3], [0, 5], [2, 4]
+      ];
+
+      function resize() {
+        dpr = Math.min(window.devicePixelRatio || 1, 2);
+        w = canvas.offsetWidth;
+        h = canvas.offsetHeight;
+        canvas.width = w * dpr;
+        canvas.height = h * dpr;
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+
+      window.addEventListener('resize', resize);
+      window.addEventListener('mousemove', e => {
+        mouseX = (e.clientX / window.innerWidth - 0.5) * 0.55;
+        mouseY = (e.clientY / window.innerHeight - 0.5) * 0.35;
+      });
+      resize();
+
+      function project3D(latDeg, lonDeg, rotLon, tiltX, cx, cy, r) {
+        const lat = (latDeg * Math.PI) / 180;
+        const lon = ((lonDeg * Math.PI) / 180) + rotLon;
+
+        const x0 = r * Math.cos(lat) * Math.sin(lon);
+        const y0 = -r * Math.sin(lat);
+        const z0 = r * Math.cos(lat) * Math.cos(lon);
+
+        const y1 = y0 * Math.cos(tiltX) - z0 * Math.sin(tiltX);
+        const z1 = y0 * Math.sin(tiltX) + z0 * Math.cos(tiltX);
+
+        return { x: cx + x0, y: cy + y1, z: z1 };
+      }
+
+      let rot = 0.6;
+      let pulse = 0;
+
+      function animate() {
+        ctx.clearRect(0, 0, w, h);
+        rot += 0.0028;
+        pulse += 0.025;
+
+        const cx = w > 980 ? w * 0.58 : w * 0.5;
+        const cy = h * 0.53;
+        const r = Math.min(w, h) * (w > 980 ? 0.38 : 0.32);
+        const tilt = 0.24 + mouseY * 0.4;
+
+        // Ambient petrol-slate halo behind globe
+        const grad = ctx.createRadialGradient(cx, cy, r * 0.15, cx, cy, r * 1.35);
+        grad.addColorStop(0, 'rgba(62, 108, 128, 0.24)');
+        grad.addColorStop(0.55, 'rgba(22, 43, 53, 0.12)');
+        grad.addColorStop(1, 'transparent');
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(cx, cy, r * 1.35, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Outer sphere horizon circle
+        ctx.strokeStyle = 'rgba(118, 168, 188, 0.32)';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.arc(cx, cy, r, 0, Math.PI * 2);
+        ctx.stroke();
+
+        // Latitude rings
+        [-60, -30, 0, 30, 60].forEach(lat => {
+          ctx.strokeStyle = lat === 0 ? 'rgba(147, 191, 209, 0.35)' : 'rgba(118, 168, 188, 0.22)';
+          ctx.lineWidth = lat === 0 ? 1.2 : 0.85;
+          ctx.beginPath();
+          for (let lon = -180; lon <= 180; lon += 10) {
+            const pt = project3D(lat, lon, rot + mouseX, tilt, cx, cy, r);
+            if (lon === -180) ctx.moveTo(pt.x, pt.y);
+            else ctx.lineTo(pt.x, pt.y);
+          }
+          ctx.stroke();
+        });
+
+        // Longitude meridians
+        for (let lon = 0; lon < 360; lon += 30) {
+          ctx.strokeStyle = 'rgba(118, 168, 188, 0.22)';
+          ctx.lineWidth = 0.85;
+          ctx.beginPath();
+          for (let lat = -90; lat <= 90; lat += 8) {
+            const pt = project3D(lat, lon, rot + mouseX, tilt, cx, cy, r);
+            if (lat === -90) ctx.moveTo(pt.x, pt.y);
+            else ctx.lineTo(pt.x, pt.y);
+          }
+          ctx.stroke();
+        }
+
+        // Project Financial Hubs
+        const projHubs = hubs.map(hb => ({
+          ...hb,
+          ...project3D(hb.lat, hb.lon, rot + mouseX, tilt, cx, cy, r)
+        }));
+
+        // Animated Great-Circle Style Bezier Data Arcs between Hubs
+        arcs.forEach(([i, j], idx) => {
+          const a = projHubs[i];
+          const b = projHubs[j];
+          if (a.z > -r * 0.25 && b.z > -r * 0.25) {
+            const midX = (a.x + b.x) / 2;
+            const midY = (a.y + b.y) / 2 - r * 0.24;
+
+            ctx.strokeStyle = 'rgba(147, 191, 209, 0.48)';
+            ctx.lineWidth = 1.35;
+            ctx.beginPath();
+            ctx.moveTo(a.x, a.y);
+            ctx.quadraticCurveTo(midX, midY, b.x, b.y);
+            ctx.stroke();
+
+            // Traveling Coral-Red Data Packet along Arc
+            const t = (pulse * 0.35 + idx * 0.23) % 1;
+            const inv = 1 - t;
+            const px = inv * inv * a.x + 2 * inv * t * midX + t * t * b.x;
+            const py = inv * inv * a.y + 2 * inv * t * midY + t * t * b.y;
+
+            ctx.fillStyle = '#FF4B3E';
+            ctx.beginPath();
+            ctx.arc(px, py, 3, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        });
+
+        // Hub Coral-Red Pulses & Crisp White City Labels
+        ctx.font = '700 10.5px "JetBrains Mono", monospace';
+        projHubs.forEach(hb => {
+          if (hb.z > 0) {
+            const haloR = 6 + Math.sin(pulse * 1.6) * 3;
+            ctx.fillStyle = 'rgba(255, 75, 62, 0.28)';
+            ctx.beginPath();
+            ctx.arc(hb.x, hb.y, haloR, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = '#FF4B3E';
+            ctx.beginPath();
+            ctx.arc(hb.x, hb.y, 4, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = '#FFFFFF';
+            ctx.fillText(hb.name, hb.x + 9, hb.y + 3.5);
+          }
+        });
+
+        requestAnimationFrame(animate);
+      }
+      animate();
+    }
+
+    // B. Section 03: Neural Cubic Bezier Flow Canvas (5 Inputs -> Core -> 5 Outputs)
+    function initNeuralFlow() {
+      const canvas = document.getElementById('neuralFlowCanvas');
+      const ctx = canvas.getContext('2d');
+      let w, h, dpr;
+      let hoveredStream = -1;
+
+      document.querySelectorAll('.io-node-card').forEach(el => {
+        el.addEventListener('mouseenter', () => {
+          hoveredStream = parseInt(el.dataset.stream, 10);
+        });
+        el.addEventListener('mouseleave', () => {
+          hoveredStream = -1;
+        });
+      });
+
+      function resize() {
+        dpr = Math.min(window.devicePixelRatio || 1, 2);
+        w = canvas.offsetWidth;
+        h = canvas.offsetHeight;
+        canvas.width = w * dpr;
+        canvas.height = h * dpr;
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+      window.addEventListener('resize', resize);
+      resize();
+
+      const yFractions = [0.12, 0.31, 0.5, 0.69, 0.88];
+      const pulses = Array.from({ length: 40 }, (_, i) => ({
+        stream: i % 5,
+        side: i % 2 === 0 ? 'left' : 'right',
+        t: Math.random(),
+        speed: 0.0045 + Math.random() * 0.004
+      }));
+
+      function cubicPt(t, p0, p1, p2, p3) {
+        const u = 1 - t;
+        return {
+          x: u * u * u * p0.x + 3 * u * u * t * p1.x + 3 * u * t * t * p2.x + t * t * t * p3.x,
+          y: u * u * u * p0.y + 3 * u * u * t * p1.y + 3 * u * t * t * p2.y + t * t * t * p3.y
+        };
+      }
+
+      let phase = 0;
+      function animate() {
+        ctx.clearRect(0, 0, w, h);
+        phase += 0.03;
+
+        const cx = w / 2;
+        const cy = h / 2;
+        const orbR = Math.min(w, h) * 0.17;
+
+        yFractions.forEach((yf, idx) => {
+          const isHot = hoveredStream === idx;
+          const yPort = h * yf;
+
+          // Left input Bezier curve
+          ctx.strokeStyle = isHot ? 'rgba(147, 191, 209, 0.9)' : 'rgba(126, 176, 196, 0.45)';
+          ctx.lineWidth = isHot ? 2.5 : 1.5;
+          ctx.beginPath();
+          ctx.moveTo(0, yPort);
+          ctx.bezierCurveTo(cx * 0.45, yPort, cx * 0.55, cy, cx - orbR * 0.85, cy);
+          ctx.stroke();
+
+          // Right output Bezier curve
+          ctx.strokeStyle = isHot ? 'rgba(255, 75, 62, 0.92)' : 'rgba(126, 176, 196, 0.45)';
+          ctx.lineWidth = isHot ? 2.5 : 1.5;
+          ctx.beginPath();
+          ctx.moveTo(cx + orbR * 0.85, cy);
+          ctx.bezierCurveTo(w - cx * 0.55, cy, w - cx * 0.45, yPort, w, yPort);
+          ctx.stroke();
+        });
+
+        // Traveling bright white & coral-red data pulses
+        pulses.forEach(p => {
+          p.t += p.speed;
+          if (p.t > 1) p.t = 0;
+
+          const yPort = h * yFractions[p.stream];
+          let pos;
+          if (p.side === 'left') {
+            pos = cubicPt(
+              p.t,
+              { x: 0, y: yPort },
+              { x: cx * 0.45, y: yPort },
+              { x: cx * 0.55, y: cy },
+              { x: cx - orbR * 0.85, y: cy }
+            );
+            ctx.fillStyle = '#FFFFFF';
+          } else {
+            pos = cubicPt(
+              p.t,
+              { x: cx + orbR * 0.85, y: cy },
+              { x: w - cx * 0.55, y: cy },
+              { x: w - cx * 0.45, y: yPort },
+              { x: w, y: yPort }
+            );
+            ctx.fillStyle = '#FF4B3E';
+          }
+
+          ctx.beginPath();
+          ctx.arc(pos.x, pos.y, hoveredStream === p.stream ? 3.8 : 2.6, 0, Math.PI * 2);
+          ctx.fill();
+        });
+
+        // Central Core Ambient Halo
+        const haloR = orbR * (1.45 + Math.sin(phase) * 0.08);
+        const grad = ctx.createRadialGradient(cx, cy, orbR * 0.2, cx, cy, haloR);
+        grad.addColorStop(0, 'rgba(106, 158, 180, 0.38)');
+        grad.addColorStop(0.65, 'rgba(255, 75, 62, 0.14)');
+        grad.addColorStop(1, 'transparent');
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(cx, cy, haloR, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Central Core Node ("46 & 2 ENGINE")
+        ctx.fillStyle = '#091318';
+        ctx.strokeStyle = '#93BFD1';
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.arc(cx, cy, orbR, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.strokeStyle = '#FF4B3E';
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.arc(cx, cy, orbR * 0.82, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.fillStyle = '#FFFFFF';
+        ctx.textAlign = 'center';
+        ctx.font = '700 21px "Bebas Neue", sans-serif';
+        ctx.fillText('46 & 2', cx, cy - 2);
+        ctx.fillStyle = '#9FB3BD';
+        ctx.font = '700 9px "JetBrains Mono", monospace';
+        ctx.fillText('ENGINE', cx, cy + 12);
+
+        requestAnimationFrame(animate);
+      }
+      animate();
+    }
+
+    // C. Section 03: 3D Perspective Particle Dot-Wave Field
+    function initDotWave() {
+      const canvas = document.getElementById('dotWaveCanvas');
+      const ctx = canvas.getContext('2d');
+      let w, h, dpr;
+
+      function resize() {
+        dpr = Math.min(window.devicePixelRatio || 1, 2);
+        w = canvas.offsetWidth;
+        h = canvas.offsetHeight;
+        canvas.width = w * dpr;
+        canvas.height = h * dpr;
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+      window.addEventListener('resize', resize);
+      resize();
+
+      let t = 0;
+      function animate() {
+        ctx.clearRect(0, 0, w, h);
+        t += 0.025;
+
+        const rows = 8;
+        const cols = Math.floor(w / 14);
+
+        for (let r = 0; r < rows; r++) {
+          const depth = r / (rows - 1); // 0 = far, 1 = near
+          const yBase = h * (0.24 + depth * 0.64);
+          const spacing = 10 + depth * 6;
+          const rowCols = Math.floor(w / spacing);
+
+          for (let c = 0; c < rowCols; c++) {
+            const x = c * spacing + spacing * 0.5;
+            const wave =
+              Math.sin(c * 0.14 + t + r * 0.55) * (6 + depth * 10) +
+              Math.cos(c * 0.07 - t * 0.7) * 5;
+            const y = yBase + wave;
+
+            const isWhitePeak = (c + r) % 7 === 0;
+            ctx.fillStyle = isWhitePeak
+              ? `rgba(244, 246, 248, ${0.35 + depth * 0.55})`
+              : `rgba(106, 158, 180, ${0.24 + depth * 0.55})`;
+
+            ctx.beginPath();
+            ctx.arc(x, y, 1.1 + depth * 1.1, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+        requestAnimationFrame(animate);
+      }
+      animate();
+    }
+
+    /* ========================================================================
+       6. BILINGUAL SWITCHER, TOOLTIP & MODAL CONTROLS
+       ======================================================================== */
+    function setLanguage(lang) {
+      currentLang = lang;
+      document.documentElement.lang = lang;
+
+      document.getElementById('btnLangEs').classList.toggle('active', lang === 'es');
+      document.getElementById('btnLangEn').classList.toggle('active', lang === 'en');
+
+      document.querySelectorAll('[data-i18n]').forEach(el => {
+        const key = el.getAttribute('data-i18n');
+        if (i18n[lang][key]) el.textContent = i18n[lang][key];
+      });
+
+      document.querySelectorAll('[data-i18n-html]').forEach(el => {
+        const key = el.getAttribute('data-i18n-html');
+        if (i18n[lang][key]) el.innerHTML = i18n[lang][key];
+      });
+
+      renderAgenda();
+      renderRadarDashboard();
+      updateSimulator();
+    }
+
+    function showTooltip(evt, html) {
+      const tip = document.getElementById('chartTooltip');
+      tip.innerHTML = html;
+      tip.style.left = `${evt.clientX + 14}px`;
+      tip.style.top = `${evt.clientY - 32}px`;
+      tip.style.opacity = '1';
+    }
+
+    function hideTooltip() {
+      document.getElementById('chartTooltip').style.opacity = '0';
+    }
+
+    function openModal() {
+      document.getElementById('briefingForm').style.display = 'block';
+      document.getElementById('briefingConfirmation').style.display = 'none';
+      document.getElementById('briefingModal').classList.add('open');
+    }
+
+    function closeModal() {
+      document.getElementById('briefingModal').classList.remove('open');
+    }
+
+    function submitBriefing(e) {
+      e.preventDefault();
+      document.getElementById('briefingForm').style.display = 'none';
+      document.getElementById('briefingConfirmation').style.display = 'block';
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      renderAgenda();
+      renderRadarDashboard();
+      updateSimulator();
+      initAllCanvases();
+    });
+  </script>
+</body>
+</html>
