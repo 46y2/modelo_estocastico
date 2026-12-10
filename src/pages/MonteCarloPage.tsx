@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
+import { ReportHeader } from '../components/ReportHeader';
 import {
   type ClientDatasetProfile,
   type Language,
@@ -672,74 +673,26 @@ export function MonteCarloPage({
   return (
     <div className="site-container">
       {/* Institutional Context Header Bar */}
-      <div
-        className="hud-panel"
-        style={{
-          marginBottom: '1.35rem',
-          display: 'flex',
-          flexWrap: 'wrap',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: '1rem',
-        }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem' }}>
-          <span
-            style={{
-              width: '10px',
-              height: '10px',
-              borderRadius: '50%',
-              background: 'var(--coral)',
-              flexShrink: 0,
-            }}
-          />
-          <div>
-            <div
-              className="font-mono-tech"
-              style={{
-                fontSize: '0.78rem',
-                fontWeight: 700,
-                letterSpacing: '0.1em',
-                color: 'var(--text-white)',
-                textTransform: 'uppercase',
-              }}
-            >
-              {activeClient.clientName}
-            </div>
-            <div className="font-mono-tech" style={{ fontSize: '0.68rem', color: 'var(--text-muted)' }}>
-              {activeClient.dataSourceTag[lang]}
-            </div>
-          </div>
-        </div>
-
-        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.55rem' }}>
-          <span
-            className="font-mono-tech"
-            style={{
-              fontSize: '0.68rem',
-              padding: '0.35rem 0.65rem',
-              borderRadius: '6px',
-              background: 'var(--bg-inset)',
-              border: '1px solid var(--border-strong)',
-              color: 'var(--slate-6)',
-            }}
-          >
-            {params.programBadge[lang]}
-          </span>
-          <label className="btn-outline" style={{ cursor: 'pointer', padding: '0.45rem 0.85rem', fontSize: '0.68rem' }}>
-            {lang === 'es' ? 'Cargar CSV / JSON' : 'Load CSV / JSON'}
-            <input type="file" accept=".csv,.json" onChange={handleFileUpload} style={{ display: 'none' }} />
-          </label>
-          <button
-            type="button"
-            className="btn-outline"
-            style={{ padding: '0.45rem 0.85rem', fontSize: '0.68rem' }}
-            onClick={handleExportParams}
-          >
-            {lang === 'es' ? 'Exportar JSON' : 'Export JSON'}
-          </button>
-        </div>
-      </div>
+      <ReportHeader
+        eyebrow="MODELO 01 · MONTE CARLO STOCHASTIC ENGINE (10,000 TRIALS)"
+        title={`${lang === 'es' ? 'SIMULADOR MONTE CARLO (VAN & PDEI)' : 'MONTE CARLO SIMULATOR (NPV & PDEI)'} · ${activeClient.clientName.split('·')[0].split('—')[0].trim()}`}
+        description={`${activeClient.dataSourceTag[lang]} · ${params.programBadge[lang]} · ${
+          lang === 'es'
+            ? '10,000 iteraciones Box-Muller, abanico estocástico P10/P50/P90 y valoración presente neta.'
+            : '10,000 Box-Muller trials, P10/P50/P90 stochastic cone & net present valuation.'
+        }`}
+        actions={
+          <>
+            <label className="btn-outline" style={{ cursor: 'pointer' }}>
+              {lang === 'es' ? 'Cargar CSV / JSON' : 'Load CSV / JSON'}
+              <input type="file" accept=".csv,.json" onChange={handleFileUpload} style={{ display: 'none' }} />
+            </label>
+            <button type="button" className="btn-outline" onClick={handleExportParams}>
+              {lang === 'es' ? 'Exportar JSON' : 'Export JSON'}
+            </button>
+          </>
+        }
+      />
 
       {fileMsg && (
         <div

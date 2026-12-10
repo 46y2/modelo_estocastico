@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
+import { ReportHeader } from '../components/ReportHeader';
 import {
   type ClientDatasetProfile,
   type Language,
@@ -834,67 +835,33 @@ export function ChurnPage({
   return (
     <div className="site-container">
       {/* Institutional Context Header Bar */}
-      <div
-        className="hud-panel"
-        style={{
-          marginBottom: '1.35rem',
-          display: 'flex',
-          flexWrap: 'wrap',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: '1rem',
-        }}
-      >
-        <div>
-          <div
-            className="font-mono-tech"
-            style={{
-              fontSize: '0.68rem',
-              letterSpacing: '0.1em',
-              color: 'var(--coral)',
-              marginBottom: '0.25rem',
-            }}
-          >
-            MODELO PREDICTIVO DE CHURN · XGBOOST + SHAP · COHORTE N = {sim.count.toLocaleString()} (CSV ACTIVO N = {records.length})
-          </div>
-          <div
-            className="font-display"
-            style={{
-              fontSize: '1.65rem',
-              color: 'var(--text-white)',
-              lineHeight: 1.05,
-            }}
-          >
-            {activeClient.clientName}
-          </div>
-        </div>
-
-        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.55rem' }}>
-          <label
-            className="btn-outline"
-            style={{ cursor: 'pointer', padding: '0.45rem 0.85rem', fontSize: '0.68rem' }}
-          >
-            {lang === 'es' ? 'Cargar CSV / JSON' : 'Load CSV / JSON'}
-            <input type="file" accept=".csv,.json" onChange={handleFileUpload} style={{ display: 'none' }} />
-          </label>
-          <button
-            type="button"
-            className="btn-outline"
-            style={{ padding: '0.45rem 0.85rem', fontSize: '0.68rem' }}
-            onClick={handleExportParams}
-          >
-            {lang === 'es' ? 'Exportar Escenario JSON' : 'Export JSON'}
-          </button>
-          <button
-            type="button"
-            className="btn-outline"
-            style={{ padding: '0.45rem 0.85rem', fontSize: '0.68rem' }}
-            onClick={() => setParams(DEFAULT_CHURN_PARAMS)}
-          >
-            {lang === 'es' ? 'Restaurar Baseline' : 'Restore Baseline'}
-          </button>
-        </div>
-      </div>
+      <ReportHeader
+        eyebrow="MODELO 04 · PREDICTIVE CHURN · XGBOOST + SHAP EXPLAINABILITY"
+        title={`${lang === 'es' ? 'PREDICTIVO DE CHURN (XGBOOST + SHAP)' : 'PREDICTIVE CHURN (XGBOOST + SHAP)'} · ${activeClient.clientName.split('·')[0].split('—')[0].trim()}`}
+        description={
+          lang === 'es'
+            ? `Score individual de riesgo de deserción, curvas de supervivencia y contribución SHAP · Cohorte N=${sim.count.toLocaleString()} (Muestra activa N=${records.length}).`
+            : `Individual attrition risk scoring, survival curves & SHAP driver attribution · Cohort N=${sim.count.toLocaleString()} (Active sample N=${records.length}).`
+        }
+        actions={
+          <>
+            <label className="btn-outline" style={{ cursor: 'pointer' }}>
+              {lang === 'es' ? 'Cargar CSV / JSON' : 'Load CSV / JSON'}
+              <input type="file" accept=".csv,.json" onChange={handleFileUpload} style={{ display: 'none' }} />
+            </label>
+            <button
+              type="button"
+              className="btn-outline"
+              onClick={() => setParams(DEFAULT_CHURN_PARAMS)}
+            >
+              {lang === 'es' ? 'Restaurar Baseline' : 'Restore Baseline'}
+            </button>
+            <button type="button" className="btn-outline" onClick={handleExportParams}>
+              {lang === 'es' ? 'Exportar Escenario JSON' : 'Export JSON'}
+            </button>
+          </>
+        }
+      />
 
       {fileMsg && (
         <div

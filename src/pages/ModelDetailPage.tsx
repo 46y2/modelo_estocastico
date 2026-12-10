@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type ChangeEvent, type MouseEvent } from 'react';
+import { ReportHeader } from '../components/ReportHeader';
 import {
   type ClientDatasetProfile,
   type Language,
@@ -204,96 +205,58 @@ export function ModelDetailPage({
     );
   };
 
-  const modelHeaders: Record<AnalyticalModelRoute, { code: string; title: string }> = {
+  const modelHeaders: Record<AnalyticalModelRoute, { code: string; title: string; desc: string }> = {
     benefits: {
-      code: 'MODELO 02 // BENEFIT ARCHITECTURE & BELONGING OPTIMIZER',
+      code: 'MODELO 02 · BENEFIT ARCHITECTURE & BELONGING OPTIMIZER',
       title:
         lang === 'es'
           ? 'Optimizador de Beneficios, Matrícula y Pertenencia'
           : 'Benefit Program Optimizer, Enrollment & Belonging',
+      desc:
+        lang === 'es'
+          ? `Simulación de impacto en retención, captación, sentido de pertenencia y ROI neto sobre ${activeClient.activeUsers.toLocaleString()} ${activeClient.monteCarlo.unitLabel} · Muestra N=${records.length}.`
+          : `Simulates retention, enrollment lift, belonging score & net ROI across ${activeClient.activeUsers.toLocaleString()} ${activeClient.monteCarlo.unitLabel} · Sample N=${records.length}.`,
     },
     segmentation: {
-      code: 'MODELO 03 // LATENT CLUSTERING & SURVEY SEGMENTATION',
+      code: 'MODELO 03 · LATENT CLUSTERING & SURVEY SEGMENTATION',
       title:
         lang === 'es'
           ? 'Segmentación Latente & Guía de Focus Groups'
           : 'Latent Segmentation & Focus Group Guide',
+      desc:
+        lang === 'es'
+          ? `Mapeo 2D de engagement vs riesgo de fuga por clúster y diseño de pautas cualitativas sobre ${activeClient.activeUsers.toLocaleString()} ${activeClient.monteCarlo.unitLabel} · Muestra N=${records.length}.`
+          : `2D engagement vs churn risk cluster mapping and qualitative field guide across ${activeClient.activeUsers.toLocaleString()} ${activeClient.monteCarlo.unitLabel} · Sample N=${records.length}.`,
     },
     ebitda: {
-      code: 'MODELO 07 // EBITDA BRIDGE & VALUATION WATERFALL',
+      code: 'MODELO 10 · EBITDA BRIDGE & VALUATION WATERFALL',
       title:
         lang === 'es'
-          ? 'Simulador de Bridge de EBITDA y Valoración (EV)'
-          : 'EBITDA Expansion Bridge & Valuation (EV) Simulator',
+          ? 'Bridge de EBITDA y Valoración (EV)'
+          : 'EBITDA Expansion Bridge & Valuation (EV)',
+      desc:
+        lang === 'es'
+          ? `Puente financiero multi-palanca (pricing, retención, OpEx) y creación de valor por múltiplo sobre ${activeClient.activeUsers.toLocaleString()} ${activeClient.monteCarlo.unitLabel} · Muestra N=${records.length}.`
+          : `Multi-lever financial waterfall (pricing, retention, OpEx) & multiple valuation across ${activeClient.activeUsers.toLocaleString()} ${activeClient.monteCarlo.unitLabel} · Sample N=${records.length}.`,
     },
   };
+
+  const shortClient = activeClient.clientName.split('·')[0].split('—')[0].trim();
 
   return (
     <div className="site-container">
       {/* Unified Institutional Header Bar */}
-      <div
-        className="hud-panel"
-        style={{
-          marginBottom: '1.35rem',
-          display: 'flex',
-          flexWrap: 'wrap',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: '1rem',
-        }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem' }}>
-          <span
-            style={{
-              width: '10px',
-              height: '10px',
-              borderRadius: '50%',
-              background: 'var(--coral)',
-              flexShrink: 0,
-            }}
-          />
-          <div>
-            <div className="font-mono-tech" style={{ fontSize: '0.68rem', color: 'var(--coral)' }}>
-              {modelHeaders[model].code}
-            </div>
-            <div
-              className="font-mono-tech"
-              style={{
-                fontSize: '0.78rem',
-                fontWeight: 700,
-                letterSpacing: '0.08em',
-                color: 'var(--text-white)',
-                textTransform: 'uppercase',
-              }}
-            >
-              {activeClient.clientName} · {modelHeaders[model].title}
-            </div>
-          </div>
-        </div>
-
-        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.55rem' }}>
-          <span
-            className="font-mono-tech"
-            style={{
-              fontSize: '0.68rem',
-              padding: '0.35rem 0.65rem',
-              borderRadius: '6px',
-              background: 'var(--bg-inset)',
-              border: '1px solid var(--border-strong)',
-              color: 'var(--slate-6)',
-            }}
-          >
-            {activeClient.activeUsers.toLocaleString()} {activeClient.monteCarlo.unitLabel.toUpperCase()} · N={records.length}
-          </span>
-          <label
-            className="btn-outline"
-            style={{ cursor: 'pointer', padding: '0.45rem 0.85rem', fontSize: '0.68rem' }}
-          >
+      <ReportHeader
+        eyebrow={modelHeaders[model].code}
+        title={`${modelHeaders[model].title} · ${shortClient}`}
+        description={modelHeaders[model].desc}
+        actions={
+          <label className="btn-outline" style={{ cursor: 'pointer' }}>
             {lang === 'es' ? 'Cargar CSV / JSON' : 'Load CSV / JSON'}
             <input type="file" accept=".csv,.json" onChange={handleFileUpload} style={{ display: 'none' }} />
           </label>
-        </div>
-      </div>
+        }
+      />
 
       {fileMsg && (
         <div

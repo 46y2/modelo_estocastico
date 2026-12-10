@@ -67,8 +67,6 @@ export function HeroGlobeCanvas({ theme }: HeroGlobeCanvasProps) {
 
     let w = 0;
     let h = 0;
-    let mouseX = 0;
-    let mouseY = 0;
     let rot = 0.6;
     let pulse = 0;
     let animId = 0;
@@ -82,13 +80,7 @@ export function HeroGlobeCanvas({ theme }: HeroGlobeCanvasProps) {
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     };
 
-    const handleMouseMove = (e: MouseEvent) => {
-      mouseX = (e.clientX / window.innerWidth - 0.5) * 0.55;
-      mouseY = (e.clientY / window.innerHeight - 0.5) * 0.35;
-    };
-
     window.addEventListener('resize', resize);
-    window.addEventListener('mousemove', handleMouseMove);
     resize();
 
     const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -104,7 +96,7 @@ export function HeroGlobeCanvas({ theme }: HeroGlobeCanvasProps) {
       const cx = w > 980 ? w * 0.58 : w * 0.5;
       const cy = h * 0.53;
       const r = Math.min(w, h) * (w > 980 ? 0.38 : 0.32);
-      const tilt = 0.24 + mouseY * 0.4;
+      const tilt = 0.24;
 
       const grad = ctx.createRadialGradient(cx, cy, r * 0.15, cx, cy, r * 1.35);
       grad.addColorStop(0, isLight ? 'rgba(36, 65, 78, 0.12)' : 'rgba(62, 108, 128, 0.24)');
@@ -133,7 +125,7 @@ export function HeroGlobeCanvas({ theme }: HeroGlobeCanvasProps) {
         ctx.lineWidth = lat === 0 ? 1.2 : 0.85;
         ctx.beginPath();
         for (let lon = -180; lon <= 180; lon += 10) {
-          const pt = project3D(lat, lon, rot + mouseX, tilt, cx, cy, r);
+          const pt = project3D(lat, lon, rot, tilt, cx, cy, r);
           if (lon === -180) ctx.moveTo(pt.x, pt.y);
           else ctx.lineTo(pt.x, pt.y);
         }
@@ -145,7 +137,7 @@ export function HeroGlobeCanvas({ theme }: HeroGlobeCanvasProps) {
         ctx.lineWidth = 0.85;
         ctx.beginPath();
         for (let lat = -90; lat <= 90; lat += 8) {
-          const pt = project3D(lat, lon, rot + mouseX, tilt, cx, cy, r);
+          const pt = project3D(lat, lon, rot, tilt, cx, cy, r);
           if (lat === -90) ctx.moveTo(pt.x, pt.y);
           else ctx.lineTo(pt.x, pt.y);
         }
@@ -154,7 +146,7 @@ export function HeroGlobeCanvas({ theme }: HeroGlobeCanvasProps) {
 
       const projHubs = HUBS.map((hb) => ({
         ...hb,
-        ...project3D(hb.lat, hb.lon, rot + mouseX, tilt, cx, cy, r),
+        ...project3D(hb.lat, hb.lon, rot, tilt, cx, cy, r),
       }));
 
       ARCS.forEach(([i, j], idx) => {
@@ -211,7 +203,6 @@ export function HeroGlobeCanvas({ theme }: HeroGlobeCanvasProps) {
     return () => {
       cancelAnimationFrame(animId);
       window.removeEventListener('resize', resize);
-      window.removeEventListener('mousemove', handleMouseMove);
     };
   }, []);
 

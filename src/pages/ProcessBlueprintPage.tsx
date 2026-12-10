@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { ReportHeader } from '../components/ReportHeader';
 import {
   type ClientDatasetProfile,
   type IndustryKey,
@@ -177,77 +178,35 @@ export function ProcessBlueprintPage({
       )}
 
       {/* TOP INSTITUTIONAL HEADER */}
-      <div
-        className="hud-panel"
-        style={{
-          marginBottom: '1.25rem',
-          display: 'flex',
-          flexWrap: 'wrap',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: '1rem',
-        }}
-      >
-        <div>
-          <div className="font-mono-tech" style={{ fontSize: '0.68rem', color: 'var(--coral)' }}>
-            46 &amp; 2 × OUTSIDE CO. · ARQUITECTURA DE PROCESO E INSUMOS
-          </div>
-          <h1
-            className="font-display"
-            style={{
-              fontSize: 'clamp(1.65rem, 2.7vw, 2.25rem)',
-              lineHeight: 1.02,
-              color: 'var(--text-white)',
-              marginTop: '0.2rem',
-            }}
-          >
-            {lang === 'es'
-              ? 'PIPELINE ESTOCÁSTICO Y REQUERIMIENTOS POR CLIENTE · '
-              : 'STOCHASTIC PIPELINE & CLIENT DATA INTAKE · '}
-            {activeClient.clientName.split('·')[0].split('—')[0].trim()}
-          </h1>
-          <p style={{ fontSize: '0.82rem', color: 'var(--text-silver)', marginTop: '0.3rem', maxWidth: '860px' }}>
-            {lang === 'es'
-              ? 'Define cómo trabajamos en esta suite (pipeline encadenado de 6 pasos), qué información exacta levantamos por industria (datos duros, proxies y supuestos pre-campo) y cómo se estructura el informe ejecutivo final de 7 secciones.'
-              : 'Defines our 6-step chained modeling workflow, exact information required per industry (hard data, behavioral proxies & pre-field priors), and the 7-section executive report contract.'}
-          </p>
-        </div>
-
-        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.55rem' }}>
-          <button
-            type="button"
-            className="btn-outline"
-            style={{ padding: '0.48rem 0.85rem', fontSize: '0.68rem' }}
-            onClick={handleDownloadCsvTemplate}
-          >
-            {lang === 'es' ? 'Plantilla CSV Industria' : 'Industry CSV Template'}
-          </button>
-          <button
-            type="button"
-            className="btn-outline"
-            style={{ padding: '0.48rem 0.85rem', fontSize: '0.68rem' }}
-            onClick={handleExportReportMd}
-          >
-            {lang === 'es' ? 'Exportar Informe (.md)' : 'Export Report (.md)'}
-          </button>
-          <button
-            type="button"
-            className="btn-outline"
-            style={{ padding: '0.48rem 0.85rem', fontSize: '0.68rem' }}
-            onClick={handleCopyJson}
-          >
-            {lang === 'es' ? 'Copiar JSON' : 'Copy JSON'}
-          </button>
-          <button
-            type="button"
-            className="btn-primary"
-            style={{ padding: '0.48rem 0.9rem', fontSize: '0.68rem' }}
-            onClick={handleSendCrm}
-          >
-            {lang === 'es' ? 'Sincronizar CRM' : 'Sync to CRM'}
-          </button>
-        </div>
-      </div>
+      <ReportHeader
+        eyebrow="MÓDULO 00 · 46 & 2 · ARQUITECTURA DE PROCESO E INSUMOS"
+        title={`${
+          lang === 'es'
+            ? 'PIPELINE ESTOCÁSTICO Y REQUERIMIENTOS POR CLIENTE'
+            : 'STOCHASTIC PIPELINE & CLIENT DATA INTAKE'
+        } · ${activeClient.clientName.split('·')[0].split('—')[0].trim()}`}
+        description={
+          lang === 'es'
+            ? 'Define cómo trabajamos en esta suite (pipeline encadenado de 6 pasos), qué información exacta levantamos por industria (datos duros, proxies y supuestos pre-campo) y cómo se estructura el informe ejecutivo final de 7 secciones.'
+            : 'Defines our 6-step chained modeling workflow, exact information required per industry (hard data, behavioral proxies & pre-field priors), and the 7-section executive report contract.'
+        }
+        actions={
+          <>
+            <button type="button" className="btn-outline" onClick={handleDownloadCsvTemplate}>
+              {lang === 'es' ? 'Plantilla CSV Industria' : 'Industry CSV Template'}
+            </button>
+            <button type="button" className="btn-outline" onClick={handleExportReportMd}>
+              {lang === 'es' ? 'Exportar Informe (.md)' : 'Export Report (.md)'}
+            </button>
+            <button type="button" className="btn-outline" onClick={handleCopyJson}>
+              {lang === 'es' ? 'Copiar JSON' : 'Copy JSON'}
+            </button>
+            <button type="button" className="btn-primary" onClick={handleSendCrm}>
+              {lang === 'es' ? 'Sincronizar CRM' : 'Sync to CRM'}
+            </button>
+          </>
+        }
+      />
 
       {/* 4 KPI SUMMARY TILES */}
       <div className="model-kpis-row" style={{ marginBottom: '1.25rem' }}>

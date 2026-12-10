@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type ChangeEvent, type MouseEvent } from 'react';
+import { ReportHeader } from '../components/ReportHeader';
 import {
   type ClientDatasetProfile,
   type Language,
@@ -793,74 +794,39 @@ export function CohortsPage({
       )}
 
       {/* TOP INSTITUTIONAL CONTEXT BAR */}
-      <div
-        className="hud-panel"
-        style={{
-          marginBottom: '1.15rem',
-          display: 'flex',
-          flexWrap: 'wrap',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: '1rem',
-        }}
-      >
-        <div>
-          <div className="font-mono-tech" style={{ fontSize: '0.68rem', color: 'var(--coral)' }}>
-            MODELO 05 // COHORT ANALYSIS & MULTIDIMENSIONAL SURVIVAL (M1 – M24)
-          </div>
-          <h1
-            className="font-display"
-            style={{
-              fontSize: 'clamp(1.65rem, 2.7vw, 2.25rem)',
-              lineHeight: 1.02,
-              color: 'var(--text-white)',
-              marginTop: '0.2rem',
-            }}
-          >
-            {activeClient.clientName.split('·')[0].split('—')[0].trim()} ·{' '}
-            {lang === 'es'
-              ? 'COHORT ANALYSIS: RETENCIÓN & CHURN'
-              : 'COHORT ANALYSIS: RETENTION & CHURN'}
-          </h1>
-          <div style={{ fontSize: '0.82rem', color: 'var(--text-silver)', marginTop: '0.25rem' }}>
-            {lang === 'es'
-              ? `Muestra de cohortes calibrada (N = ${totalMatrixStudents.toLocaleString()} registros reales + simulados · ${records.length} registros activos cargados)`
-              : `Calibrated cohort sample (N = ${totalMatrixStudents.toLocaleString()} real + simulated records · ${records.length} loaded rows)`}
-          </div>
-        </div>
-
-        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.55rem' }}>
-          <button
-            type="button"
-            className="btn-primary"
-            style={{ padding: '0.48rem 0.9rem', fontSize: '0.68rem' }}
-            onClick={() => setShowSimPanel((s) => !s)}
-          >
-            {showSimPanel
-              ? lang === 'es'
-                ? 'Ocultar Palancas'
-                : 'Hide Levers'
-              : lang === 'es'
-              ? 'Parámetros de Simulación'
-              : 'Simulation Parameters'}
-          </button>
-          <label
-            className="btn-outline"
-            style={{ cursor: 'pointer', padding: '0.48rem 0.85rem', fontSize: '0.68rem' }}
-          >
-            {lang === 'es' ? 'Cargar CSV / JSON' : 'Load CSV / JSON'}
-            <input type="file" accept=".csv,.json" onChange={handleFileUpload} style={{ display: 'none' }} />
-          </label>
-          <button
-            type="button"
-            className="btn-outline"
-            style={{ padding: '0.48rem 0.85rem', fontSize: '0.68rem' }}
-            onClick={handleExportScenario}
-          >
-            {lang === 'es' ? 'Exportar Escenario' : 'Export Scenario'}
-          </button>
-        </div>
-      </div>
+      <ReportHeader
+        eyebrow="MODELO 05 · COHORT ANALYSIS & MULTIDIMENSIONAL SURVIVAL (M1–M24)"
+        title={`${lang === 'es' ? 'COHORT ANALYSIS: RETENCIÓN & CHURN' : 'COHORT ANALYSIS: RETENTION & CHURN'} · ${activeClient.clientName.split('·')[0].split('—')[0].trim()}`}
+        description={
+          lang === 'es'
+            ? `Matriz multidimensional de retención y supervivencia por cohorte · Muestra calibrada N=${totalMatrixStudents.toLocaleString()} (${records.length} registros activos cargados).`
+            : `Multidimensional cohort retention and survival heatmap · Calibrated sample N=${totalMatrixStudents.toLocaleString()} (${records.length} loaded rows).`
+        }
+        actions={
+          <>
+            <label className="btn-outline" style={{ cursor: 'pointer' }}>
+              {lang === 'es' ? 'Cargar CSV / JSON' : 'Load CSV / JSON'}
+              <input type="file" accept=".csv,.json" onChange={handleFileUpload} style={{ display: 'none' }} />
+            </label>
+            <button type="button" className="btn-outline" onClick={handleExportScenario}>
+              {lang === 'es' ? 'Exportar Escenario' : 'Export Scenario'}
+            </button>
+            <button
+              type="button"
+              className="btn-primary"
+              onClick={() => setShowSimPanel((s) => !s)}
+            >
+              {showSimPanel
+                ? lang === 'es'
+                  ? 'Ocultar Palancas'
+                  : 'Hide Levers'
+                : lang === 'es'
+                ? 'Parámetros de Simulación'
+                : 'Simulation Parameters'}
+            </button>
+          </>
+        }
+      />
 
       {fileMsg && (
         <div

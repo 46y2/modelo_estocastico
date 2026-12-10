@@ -1,4 +1,5 @@
 import { useState, type ChangeEvent } from 'react';
+import { ReportHeader } from '../components/ReportHeader';
 import {
   type ClientDatasetProfile,
   clientPresets,
@@ -167,83 +168,43 @@ export function DataStudioPage({
   return (
     <div className="site-container">
       {/* Institutional Context Header Bar */}
-      <div
-        className="hud-panel"
-        style={{
-          marginBottom: '1.25rem',
-          display: 'flex',
-          flexWrap: 'wrap',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: '1rem',
-        }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem' }}>
-          <span
-            style={{
-              width: '10px',
-              height: '10px',
-              borderRadius: '50%',
-              background: 'var(--coral)',
-              flexShrink: 0,
-            }}
-          />
-          <div>
-            <div
-              className="font-mono-tech"
-              style={{
-                fontSize: '0.78rem',
-                fontWeight: 700,
-                letterSpacing: '0.1em',
-                color: 'var(--text-white)',
-                textTransform: 'uppercase',
+      <ReportHeader
+        eyebrow="MÓDULO DE DATOS · CLIENT & INDUSTRY DATA STUDIO"
+        title={`${lang === 'es' ? 'DATOS DE CLIENTES Y CALIBRACIÓN' : 'CLIENT DATA & CALIBRATION STUDIO'} · ${activeClient.clientName.split('·')[0].split('—')[0].trim()}`}
+        description={`${activeClient.industryLabel[lang].toUpperCase()} · ${activeClient.dataSourceTag[lang]} · ${
+          lang === 'es'
+            ? `Generación sintética, carga CSV/JSON y calibración transversal de modelos · Muestra N=${records.length}.`
+            : `Synthetic generation, CSV/JSON upload & cross-model calibration · Sample N=${records.length}.`
+        }`}
+        actions={
+          <>
+            <button
+              type="button"
+              className="btn-outline"
+              onClick={() => setShowNewClientForm((v) => !v)}
+            >
+              {lang === 'es' ? '+ Nuevo Cliente' : '+ New Client'}
+            </button>
+            <label className="btn-outline" style={{ cursor: 'pointer' }}>
+              {lang === 'es' ? 'Subir CSV / JSON' : 'Upload CSV / JSON'}
+              <input type="file" accept=".csv,.json" onChange={handleFileUpload} style={{ display: 'none' }} />
+            </label>
+            <button
+              type="button"
+              className="btn-outline"
+              onClick={() => {
+                setCsvInput(recordsToCsv(records.slice(0, 8)));
+                setPasteMode((v) => !v);
               }}
             >
-              {activeClient.clientName}
-            </div>
-            <div className="font-mono-tech" style={{ fontSize: '0.68rem', color: 'var(--text-muted)' }}>
-              {activeClient.industryLabel[lang].toUpperCase()} · {activeClient.dataSourceTag[lang]}
-            </div>
-          </div>
-        </div>
-
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.55rem', alignItems: 'center' }}>
-          <button
-            type="button"
-            className="btn-outline"
-            style={{ padding: '0.45rem 0.85rem', fontSize: '0.68rem' }}
-            onClick={() => setShowNewClientForm((v) => !v)}
-          >
-            {lang === 'es' ? '+ Nuevo Cliente' : '+ New Client'}
-          </button>
-          <label
-            className="btn-outline"
-            style={{ cursor: 'pointer', padding: '0.45rem 0.85rem', fontSize: '0.68rem' }}
-          >
-            {lang === 'es' ? 'Subir CSV / JSON' : 'Upload CSV / JSON'}
-            <input type="file" accept=".csv,.json" onChange={handleFileUpload} style={{ display: 'none' }} />
-          </label>
-          <button
-            type="button"
-            className="btn-outline"
-            style={{ padding: '0.45rem 0.85rem', fontSize: '0.68rem' }}
-            onClick={() => {
-              setCsvInput(recordsToCsv(records.slice(0, 8)));
-              setPasteMode((v) => !v);
-            }}
-          >
-            {lang === 'es' ? 'Pegar Tabla CSV' : 'Paste CSV'}
-          </button>
-          <button
-            type="button"
-            className="btn-outline"
-            style={{ padding: '0.45rem 0.85rem', fontSize: '0.68rem' }}
-            onClick={handleDownloadCsv}
-          >
-            {lang === 'es' ? 'Exportar CSV' : 'Export CSV'}
-          </button>
-        </div>
-      </div>
+              {lang === 'es' ? 'Pegar Tabla CSV' : 'Paste CSV'}
+            </button>
+            <button type="button" className="btn-outline" onClick={handleDownloadCsv}>
+              {lang === 'es' ? 'Exportar CSV' : 'Export CSV'}
+            </button>
+          </>
+        }
+      />
 
       {/* Client Selector Tabs */}
       <div className="profile-switcher" style={{ marginBottom: '1.25rem' }} role="tablist" aria-label="Client Datasets">

@@ -1,0 +1,35 @@
+{
+  "matricula": 52137,
+  "crecMat": 2.7,
+  "retBase": 74.3,
+  "retVol": 1.8,
+  "actMedia": 40.0,
+  "actVol": 8.5,
+  "liftMedia": 3.0,
+  "liftVol": 1.2,
+  "arancelM": 1.65,
+  "capexM": 45,
+  "opexM": 25,
+  "wacc": 9.5,
+  "targetRetPct": 76.0,
+  "unitLabel": "alumnos",
+  "currencyUnit": "$M CLP",
+  "horizonLabels": [
+    "T0 (2026)",
+    "2027 (PILOTO/O1)",
+    "2028 (OLA 2)",
+    "2029 (OLA 3)",
+    "2030 (META PDEI)"
+  ],
+  "horizonShort": [
+    "T0 (2026)",
+    "2027 (O1)",
+    "2028 (O2)",
+    "2029 (O3)",
+    "2030 (PDEI)"
+  ],
+  "programBadge": {
+    "es": "META PDEI 2030: RETENCIÓN ≥ 76.0%",
+    "en": "PDEI 2030 TARGET: RETENTION ≥ 76.0%"
+  }
+}

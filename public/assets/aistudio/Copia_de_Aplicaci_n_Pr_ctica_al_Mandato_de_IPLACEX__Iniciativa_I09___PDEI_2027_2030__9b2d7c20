@@ -1,0 +1,243 @@
+﻿Aplicación Práctica al Mandato de IPLACEX (Iniciativa I09 · PDEI 2027–2030)
+Encadenamiento del Framework Outside Co. (V2.2) con el Motor Estocástico 46 & 2
+Introducción: Arquitectura Integrada (Diagrama Tipo Pescado)
+Antes de detallar las fases operativas, el siguiente diagrama tipo espina de pescado conecta en la parte superior las 5 Etapas del Framework Outside Co., en el eje central el Propósito del Mandato IPLACEX (Iniciativa I09), y en la parte inferior su correspondencia directa con los Modelos del Motor Estocástico junto al Entregable / Decisión que habilita cada uno.
+
+
+  
+
+Matriz de Correspondencia Espina de Pescado
+Dimensión de Alineación
+	Etapa 1: Comprensión
+	Etapa 2: Descubrimiento
+	Etapa 3: Priorización
+	Etapa 4: Diseño
+	Etapa 5: Validación
+	Arriba — Framework Outside Co.
+	Etapa 1: Comprensión del MandatoCiclo cognitivo: Observar
+	Etapa 2: Descubrimiento de ValorCiclo cognitivo: Adaptar
+	Etapa 3: Priorización EstratégicaCiclo cognitivo: Combinar
+	Etapa 4: Diseño de SolucionesCiclo cognitivo: Validar
+	Etapa 5: Validación y AprendizajeCiclo cognitivo: Sintetizar
+	Centro — Mandato IPLACEX (I09)
+	Delimitación del alcance estratégico PDEI 2027–2030, anclando línea base de retención (74,3% Año 1 y 62,0% Bimestre 6) y guardrails de sostenibilidad.
+	Identificación de perfiles críticos de deserción, causales de fricción multidimensional y ventanas temporales de riesgo previas al abandono definitivo.
+	Evaluación de trade-offs entre costo de intervención y margen retenido, mitigando canibalización y seleccionando palancas de máximo impacto neto.
+	Configuración de arquitectura de beneficios sin fricción burocrática, dimensionando capacidad operativa (SLA) para evitar cuellos de botella.
+	Cierre de brechas de incertidumbre mediante calibración de evidencia de campo, reduciendo varianza de parámetros para escalamiento seguro del piloto 2027.
+	Abajo — Motor Estocástico
+	Frontera Estocástica, Granularidad Bimestral y Priors Calibrados (Rangos Min/Moda/Max).
+	Análisis de Cohortes, Churn Predictivo (XGBoost/SHAP) y Supervivencia S(t) con Tasa de Riesgo h(t).
+	Cadenas de Markov Absorbibles (Matriz Fundamental N) y Simulación Montecarlo Preliminar.
+	Elección Discreta (Logit Multinomial), Teoría de Colas (M/M/c) y Montecarlo Integrado.
+	Modelos Bayesianos Jerárquicos (Partial Pooling) e Intervalos Creíbles al 95%.
+	Entregable y Decisión Habilitada
+	Ficha del Mandato y Esquema JSON BaseDecisión: Fijación del horizonte temporal (24 bimestres), granularidad analítica y techo presupuestario máximo por estudiante.
+	Value Discovery ReportDecisión: Definición precisa de segmentos prioritarios de intervención y determinación de ventanas críticas de contacto (bimestre t-1).
+	Strategic Prioritization ReportDecisión: Aprobación del ranking de intervenciones (P1/P2/P3) con límites formales de canibalización financiera.
+	Solution Design BlueprintDecisión: Aprobación del catálogo final de beneficios, reglas de negocio automatizadas y dimensionamiento de dotación de soporte.
+	Validation & Learning ReportDecisión: Recalibración de distribuciones posterior a focus groups y autorización de ejecución para el Piloto Institucional 2027.
+	Desarrollo Paso a Paso por Fases (Metodología, Conceptos, Preguntas y Datos)
+Fase 1: Comprensión del Mandato y Arquitectura de Datos Base (Etapa 1 Outside Co.)
+1. Propósito y Lógica Outside Co.
+La lógica Outside Co. establece que el punto de partida no es la confección de un inventario de incentivos, sino la comprensión del propósito institucional y de los comportamientos estudiantiles que garantizan la continuidad formativa y financiera hasta la titulación. En esta etapa se establece una separación metodológica estricta entre las certidumbres empíricas institucionales y los supuestos de trabajo, estructurando el espacio analítico donde operará el motor estocástico sin sesgos de confirmación.
+2. Conceptos del Motor Estocástico Aplicados
+* 💡 Frontera Estocástica y Granularidad Temporal: definición de la unidad mínima de tiempo en que ocurren las decisiones del estudiante (el bimestre académico en IPLACEX) y los límites del sistema que se va a simular, delimitando formalmente qué variables pertenecen al entorno de decisión institucional y cuáles son exógenas.
+* 💡 Priors Calibrados (Supuestos Iniciales): distribuciones de probabilidad previas expresadas como rangos [mínimo, moda, máximo] que permiten modelar con rigor antes de contar con encuestas cuantitativas cerradas, evitando el sesgo de estimaciones puntuales fijas.
+* 💡 Guardrails (Barandas de Control): umbrales máximos de costo, canibalización o saturación operativa que un escenario debe respetar para ser considerado viable, garantizando que ninguna propuesta de solución comprometa el equilibrio financiero institucional.
+3. Paso a Paso Operativo para Obtener Resultados en IPLACEX
+1. Fijar el horizonte temporal y la cadencia operativa: Configurar el motor de simulación para proyectar el período 2027–2030 estructurado en 24 bimestres académicos regulares (6 bimestres por año académico), alineándolo con el calendario de matrícula y avance de IPLACEX.
+2. Anclar la línea base institucional: Parametrizar el punto de partida con los datos consolidados de IPLACEX: 74,3% de retención al término del primer año y 62,0% acumulada al término del 6.º bimestre, contrastando estos valores con los referentes de retención de primer y segundo año para la educación técnico-profesional reportados por el Servicio de Información de Educación Superior (SIES / SES).
+3. Construir la estructura canónica de segmentación operativa: Parametrizar la población estudiantil cruzando variables estructurales registradas:
+   * Escuela o área de conocimiento (Tecnología, Administración, Salud, Ciencias Sociales).
+   * Rango etario (estudiantes jóvenes vs. adultos trabajadores de 30+ años).
+   * Tramo socioeconómico reportado en el Formulario Único de Acreditación Socioeconómica (FUAS) o caracterización interna.
+   * Carga de cuidado y composición familiar (monoparental, dependientes directos).
+   * Situación laboral activa (jornada completa, turnos, informal, desempleo).
+   * Fricciones tempranas (primer atraso en cuota o primera asignatura reprobada).
+4. Etiquetar la trazabilidad de datos: Clasificar de manera formal cada parámetro ingresado en el esquema de datos según su nivel de certidumbre: institucional (datos empíricos auditados de IPLACEX), referente_SES (benchmarks del sistema de educación técnica), o supuesto_pre_campo (hipótesis de trabajo parametrizadas como distribuciones Beta o Triangular).
+4. Preguntas Clave que nos Hacemos en esta Fase
+* ¿Cuál es la brecha cuantitativa exacta de estudiantes matriculados que el PDEI 2027–2030 debe retener a través de la Iniciativa I09 para mover la aguja institucional frente a la meta fijada?
+* ¿Qué define contractualmente el éxito del Sistema de Beneficios: mitigación del abandono temprano, aceleración de reincorporaciones de estudiantes congelados, incremento de créditos aprobados por bimestre o mayor adhesión a la comunidad formativa?
+* ¿Cuál es el costo máximo permisible de adquisición y mantención de beneficios expresado como porcentaje del arancel neto percibido por cohorte?
+* ¿Qué decisiones operativas y presupuestarias requieren cerrarse indefectiblemente con la información actual pre-20 de diciembre y cuáles quedan supeditadas a los resultados cualitativos de los focus groups?
+5. Solicitudes de Información
+* A. Solicitudes de información interna a IPLACEX:
+   * Documento oficial descriptivo de la Iniciativa I09 del PDEI 2027–2030 con sus metas asociadas de retención bimestral.
+   * Presupuestos históricos y vigentes asignados a retención, bienestar estudiantil y becas de apoyo socioeconómico.
+   * Matriz de aranceles netos y márgenes de contribución por carrera, modalidad (online/semipresencial) y sede.
+   * Catálogo de convenios, descuentos y beneficios institucionales actualmente vigentes, incluyendo su costo por usuario.
+   * Reglamentos académicos y financieros de congelamiento, suspensión voluntaria, abandono reglamentario y morosidad.
+* B. Solicitudes / preguntas a levantar en Focus Groups (cierre 20 de diciembre) y Encuestas futuras:
+   * ¿Cómo conceptualiza el estudiante trabajador la noción de "respaldo institucional" por parte de IPLACEX durante momentos de tensión?
+   * ¿Qué grado de conocimiento y uso efectivo existe de las becas y apoyos institucionales actuales?
+   * ¿Cuáles son las barreras operativas o burocráticas que los estudiantes perciben al intentar acceder a los beneficios vigentes?
+
+
+________________
+
+
+Fase 2: Descubrimiento de Valor, Riesgo y Ventanas de Intervención (Etapa 2 Outside Co.)
+1. Propósito y Lógica Outside Co.
+La propuesta de Outside Co. postula que el valor es previo al artefacto de incentivo y que los comportamientos observables constituyen la raíz de los resultados institucionales. Antes de estructurar una cartera de estímulos o beneficios, esta fase aísla los patrones conductuales que preceden al cese de actividades académicas e identifica con exactitud matemática el instante temporal en que el vínculo del estudiante con la institución se fragmenta.
+2. Conceptos del Motor Estocástico Aplicados
+* 💡 Análisis de Cohortes: método longitudinal que agrupa a los estudiantes según su bimestre o año de ingreso para observar cómo evoluciona su permanencia, avance y abandono a lo largo del tiempo sin mezclar generaciones distintas, aislando factores estacionales de causas estructurales.
+* 💡 Churn Predictivo: modelo estadístico y de aprendizaje automático (como XGBoost con explicabilidad SHAP) que calcula la probabilidad individual o por segmento de que un estudiante abandone en el corto plazo, identificando qué variables pesan más en ese riesgo y clasificándolas según su peso relativo.
+* 💡 Análisis de Supervivencia S(t) y Tasa de Riesgo h(t): técnica que modela el tiempo que transcurre hasta que ocurre el evento de deserción. La curva S(t) muestra qué proporción sigue activa en cada bimestre, mientras que h(t) revela el peligro instantáneo de abandonar en un bimestre específico dado que el estudiante sobrevivió hasta ese momento.
+3. Paso a Paso Operativo para Obtener Resultados en IPLACEX
+1. Reconstrucción longitudinal de cohortes institucionales: Calibrar curvas históricas de retención sobre las cohortes de ingreso 2022 a 2026, asegurando que la trayectoria coincida exactamente con los anclajes empíricos conocidos: 100% en admisión, 74,3% activo al término del Año 1 y 62,0% al cierre del 6.º bimestre. Desagregar estas curvas por combinaciones de área académica, condición laboral y nivel socioeconómico.
+2. Entrenamiento y calibración del modelo de Churn: Integrar en el algoritmo de clasificación supervisada las fuentes de datos estructurales y las variables dinámicas de interacción registradas en la infraestructura digital:
+   * Eventos de morosidad en el pago de cuotas (atraso de 1 a 30 días, 31 a 60 días).
+   * Telemetría del Sistema de Gestión de Aprendizaje (LMS Canvas/Moodle): frecuencia semanal de logueos, tiempo total de navegación por módulo, días de inactividad transcurridos desde la última sesión.
+   * Desempeño evaluativo: atrasos en la entrega de tareas formativas, reprobación de la primera evaluación sumativa del bimestre.
+3. Cálculo de Supervivencia S(t) y Funciones de Riesgo Instantáneo h(t): Aplicar modelos no paramétricos de Kaplan-Meier y modelos de regresión de riesgos proporcionales de Cox para estimar la probabilidad de que un estudiante sobreviva al bimestre $t$ y computar el cociente de riesgo $h(t) = \frac{S(t) - S(t+1)}{S(t)}$ para cada hito de la progresión curricular.
+4. Delimitación de la ventana óptima de intervención: Detectar el bimestre en el que $h(t)$ alcanza su cresta máxima y definir como ventana operativa mandatoria el período de anticipación preventiva $t-1$ (aproximadamente 3 a 4 semanas previas a la manifestación terminal del abandono).
+4. Preguntas Clave que nos Hacemos en esta Fase
+* ¿La pérdida acumulada observada entre el 74,3% del Año 1 y el 62,0% del 6.º bimestre ocurre en forma de desgranamiento homogéneo o se agrupa en un hito de choque puntual (ej. proceso de reinscripción de asignaturas para el segundo año)?
+* ¿Cuál es el factor preponderante en el abandono de cada subsegmento: la pérdida transitoria de liquidez económica familiar, la sobrecarga laboral y falta de tiempo, o la desconexión pedagógica con los contenidos asincrónicos?
+* ¿Con cuántos días o bimestres de anticipación a la solicitud de baja académica emiten las plataformas institucionales las primeras señales conductuales anómalas de interacción?
+* ¿Qué proporción de los estudiantes en riesgo crítico exhibe un perfil con elasticidad de retención recuperable mediante intervenciones focalizadas frente a aquellos con determinantes de deserción exógenos insalvables?
+5. Solicitudes de Información
+* A. Solicitudes de información interna a IPLACEX:
+   * Base longitudinal anonimizada de cohortes 2022–2026 con marcadores bimestrales de estado (Activo, Suspendido, Congelado, Desertor, Titulado).
+   * Tablas de cobranza histórica con fechas de vencimiento, fechas reales de pago y monto adeudado por bimestre y estudiante.
+   * Registros brutos de actividad en el LMS (logs de acceso por hora, entregas fuera de plazo, consumo de recursos).
+   * Consolidado de calificaciones bimestrales con identificación de asignaturas críticas de alta reprobación.
+   * Encuestas y reportes institucionales previos sobre motivos declarados de retiro o congelamiento académico.
+* B. Solicitudes / preguntas a levantar en Focus Groups (cierre 20 de diciembre) y Encuestas futuras:
+   * Reconstrucción del trayecto crítico: ¿cuáles fueron los incidentes concretos y las tensiones ocurridas durante el mes previo a contemplar el abandono de los estudios?
+   * Si hubiese existido un respaldo de emergencia específico en dicho momento, ¿qué naturaleza debía tener (alivio financiero transitorio, extensión de plazo evaluativo o tutoría directa) para evitar la deserción?
+
+
+________________
+
+
+Fase 3: Priorización Estratégica de Palancas y Escenarios (Etapa 3 Outside Co.)
+1. Propósito y Lógica Outside Co.
+La elegancia metodológica consiste en resolver simultáneamente múltiples formas de valor coherente sin multiplicar la complejidad operativa. En esta etapa, el framework Outside Co. evita dispersar recursos en iniciativas desarticuladas y utiliza la modelación estocástica para estructurar carteras integradas de incentivos que protejan la retención, fomenten la progresión académica y aseguren un retorno de inversión nítido para IPLACEX.
+2. Conceptos del Motor Estocástico Aplicados
+* 💡 Cadenas de Markov Absorbibles: modelo matemático que representa la trayectoria del estudiante como transiciones probabilísticas entre estados transitorios (ej. Activo al día, Activo con fricción, En riesgo) y estados absorbentes de los que ya no se sale (Titulado/Continuidad o Deserción definitiva). Permite calcular cuántos bimestres permanece un estudiante en cada estado y cuál es su probabilidad final de titularse.
+* 💡 Simulación de Montecarlo (Preliminar): técnica de simulación computacional que usa muestreo aleatorio repetido para calcular la probabilidad de distintos resultados cuando hay incertidumbre. En vez de dar un solo pronóstico fijo, ejecuta miles de escenarios cambiando variables inciertas dentro de rangos probables para mostrar qué tan probable es cada resultado (percentiles P10, P50 y P90).
+3. Paso a Paso Operativo para Obtener Resultados en IPLACEX
+1. Modelar la Matriz de Transición de Estados ($P$): Construir la estructura de transición estocástica bimestral dividida en submatrices:
+   * Matriz $Q$ de estados transitorios: $S_1$ (Activo regular al día), $S_2$ (Activo con atraso financiero), $S_3$ (Activo con reprobación académica), $S_4$ (Riesgo crítico de abandono), $S_5$ (Congelado/Suspendido temporal).
+   * Matriz $R$ de estados absorbentes: $A_1$ (Egresado/Titulado con continuidad curricular), $A_2$ (Deserción institucional definitiva).
+2. Simular el impacto de palancas de intervención sobre la matriz de transición: Modelar la traslación de probabilidades inducida por diferentes configuraciones de beneficios:
+   * Alivio financiero dirigido (reestructuración de cuotas, bonos de arancel condicionales).
+   * Acompañamiento tutorial intensivo en asignaturas filtro.
+   * Asignación de conectividad e infraestructura básica para la modalidad online.
+   * Esquemas de incentivos por avance curricular sistemático bimestral.
+3. Calcular la Matriz Fundamental ($N$) y Absorción ($B$): Computar analíticamente:
+   * $N = (I - Q)^{-1}$, que cuantifica el número esperado de bimestres que un estudiante permanecerá en cada estado transitorio antes de abandonar o titularse.
+   * $B = N \times R$, que establece la probabilidad exacta de que un estudiante que entra en cualquier estado $S_i$ termine absorbiéndose exitosamente en la titulación en lugar de la deserción.
+4. Ejecutar simulación Montecarlo de 10.000 iteraciones: Simular la variación probabilística de los costos de intervención, las tasas de canibalización y el recupero de aranceles netos proyectados al 2030, clasificando las alternativas en una jerarquía de prioridades:
+   * P1 (Intervención Prioritaria): Alto impacto en retención neta y relación costo-beneficio resiliente ante escenarios conservadores (P10).
+   * P2 (Intervención Condicionada): Impacto medio sujeto a controles estrictos de canibalización.
+   * P3 (Intervención Secundaria): Alto costo unitario o baja elasticidad en la retención global.
+4. Preguntas Clave que nos Hacemos en esta Fase
+* ¿Qué intervención genera un incremento mayor en la probabilidad de absorción positiva hacia la titulación: el subsidio monetario puntual, la flexibilidad pedagógica ante contingencias o el acceso a herramientas tecnológicas de uso diario?
+* ¿Cuál es el porcentaje de canibalización financiera estimado (recursos que se entregarían a estudiantes que habrían permanecido en IPLACEX sin mediar la ayuda)?
+* ¿Cuál es el Valor Actual Neto (VAN) y el flujo de caja incremental que IPLACEX retiene bajo un percentil P10 (conservador), P50 (esperado) y P90 (optimista)?
+* ¿Es preferible implementar un mecanismo de beneficios desbloqueables por metas cumplidas de aprobación bimestral (contrapartida saludable) en lugar de un beneficio universal de entrada que diluya el sentido de esfuerzo y compromiso?
+5. Solicitudes de Información
+* A. Solicitudes de información interna a IPLACEX:
+   * Series históricas de tasas de reactivación y reincorporación de estudiantes en condición de suspensión o abandono temporal.
+   * Costo marginal por estudiante adicional atendido en la plataforma tecnológica y en los servicios institucionales.
+   * Margen neto de contribución institucional promedio por estudiante activo retenido por bimestre.
+   * Evaluaciones y métricas de desempeño de campañas anteriores de retención (cobranza preventiva, call centers de soporte).
+* B. Solicitudes / preguntas a levantar en Focus Groups (cierre 20 de diciembre) y Encuestas futuras:
+   * Prueba de concepto de valor: ¿cómo valoran y ordenan los estudiantes paquetes alternativos de apoyo (financiero directo, tutorías académicas, herramientas de empleabilidad o bienestar/conectividad)?
+   * Percepción de justicia y motivación: ¿cómo reacciona el estudiante ante exigencias de contrapartida (ej. aprobar el 100% de las materias del bimestre para acceder al beneficio del bimestre siguiente)?
+
+
+________________
+
+
+Fase 4: Diseño de Soluciones, Adopción y Capacidad Operativa (Etapa 4 Outside Co.)
+1. Propósito y Lógica Outside Co.
+La filosofía de Outside Co. exige "simpleza hacia afuera y rigor hacia adentro". Hacia el estudiante de IPLACEX, el ecosistema de beneficios debe mostrarse intuitivo, transparente y desprovisto de trabas administrativas. Hacia el interior de la institución, la operación debe blindarse calculando minuciosamente las tasas de adopción, los costos unitarios y el dimensionamiento de las colas de atención para evitar la degradación de la experiencia y el colapso del personal de apoyo.
+2. Conceptos del Motor Estocástico Aplicados
+* 💡 Elección Discreta (Modelo Logit Multinomial): modelo econométrico que predice cómo eligen las personas entre varias alternativas disponibles (incluyendo la opción de no hacer nada) según la utilidad percibida de cada opción, su atractivo y el esfuerzo o fricción que implica activarla.
+* 💡 Teoría de Colas (Modelos M/M/c): herramienta matemática que analiza líneas de espera y capacidad de atención considerando la tasa de llegada de solicitudes, la velocidad de resolución y el número de ejecutivos o canales disponibles, anticipando cuellos de botella, tiempos de espera y abandono por demora.
+* 💡 Simulación de Montecarlo Integrada: consolidación estocástica completa que cruza tasas de adopción del modelo Logit, tiempos de respuesta de Colas y mejoras de permanencia de Markov para proyectar el caso de negocio final al 2030.
+3. Paso a Paso Operativo para Obtener Resultados en IPLACEX
+1. Modelar la probabilidad de adopción por segmento: Especificar una función de utilidad latente $U_{ijk} = \beta X_{ik} - \gamma Friccion_{j} + \epsilon_{ijk}$ para cada beneficio $j$ y estudiante $i$ del segmento $k$. Calcular las probabilidades de adopción efectiva a través de la formulación Logit Multinomial, calibrando el coeficiente $\gamma$ de penalización por trámites presenciales o excesos de documentación.
+2. Cuantificar la demanda volumétrica de solicitudes: Aplicar las cuotas de elección obtenidas sobre la masa estudiantil activa en cada uno de los 24 bimestres proyectados, obteniendo la tasa media de llegada de requerimientos ($\lambda$) por día y semana.
+3. Simular la infraestructura de servicio mediante modelos de colas M/M/c: Modelar los canales de atención de Bienestar Estudiantil y Finanzas como un sistema de múltiples servidores concurrentes ($c$) con tiempos de servicio estocásticos con media de resolución $\mu$. Evaluar los indicadores clave de servicio:
+   * Probabilidad de espera $P_w$.
+   * Tiempo medio en cola $W_q$.
+   * Tasa de utilización del personal $\rho = \frac{\lambda}{c\mu}$.
+   * Ajustar la dotación para garantizar que $\rho$ no supere el 80% en los picos de inicio de bimestre.
+4. Ejecutar Montecarlo Integrado al horizonte 2027–2030: Integrar las distribuciones de Markov, Logit y Colas en una macro-simulación estocástica que proyecte el flujo financiero neto plurianual, los bimestres de permanencia ganados por cohorte y los niveles de estrés operativo en percentiles P10, P50 y P90.
+4. Preguntas Clave que nos Hacemos en esta Fase
+* ¿Cuál es la caída prevista en la tasa de activación de un beneficio si su entrega requiere una postulación manual con documentación anexa versus un mecanismo de activación inmediata desde la plataforma móvil?
+* ¿Cuál es el punto de quiebre donde la demora en la resolución de una solicitud de beneficio provoca una frustración tal que acelera la decisión de abandono del estudiante?
+* ¿Cuántos analistas de bienestar, módulos automatizados de autoservicio o asistentes digitales integrados requiere IPLACEX para responder con un Acuerdo de Nivel de Servicio (SLA) inferior a 48 horas en los períodos más críticos?
+* ¿De qué forma se estructuran los disparadores automatizados para que el sistema active beneficios preventivos en el instante preciso en que un estudiante cruza un umbral de riesgo, sin depender de trámites discrecionales?
+5. Solicitudes de Información
+* A. Solicitudes de información interna a IPLACEX:
+   * Métricas históricas de tráfico de solicitudes: volumen de casos ingresados por mes y por bimestre en las plataformas de atención y helpdesk estudiantil.
+   * Tiempos medios de primera respuesta y tiempo total de resolución (SLA vigentes) clasificados por tipología de caso (académico, financiero, beneficios).
+   * Dotación total actual del personal destinado a la gestión de cobranzas preventivas, retención y bienestar estudiantil.
+   * Disponibilidad tecnológica de interfaces de autoservicio (Portal del Estudiante, integraciones vía API de mensajería, trámites sin intermediación humana).
+   * Estructura de costos fijos y variables asociados al otorgamiento de beneficios de terceros (licencias de software, bolsas de gigas, convenios médicos).
+* B. Solicitudes / preguntas a levantar en Focus Groups (cierre 20 de diciembre) y Encuestas futuras:
+   * Aplicación de un ejercicio estructurado de diseño experimental (Conjoint Analysis simplificado) exponiendo a los estudiantes a combinaciones de atributos (monto de alivio, plazo de tramitación, canal de soporte, requisitos de rendimiento) para derivar empíricamente los ponderadores de utilidad de la función Logit.
+   * Indagar la tolerancia máxima de espera del estudiante trabajador online ante una solicitud urgente de apoyo financiero o académico antes de desistir del proceso.
+
+
+________________
+
+
+Fase 5: Validación Progresiva, Calibración Bayesiana y Escalado (Etapa 5 Outside Co.)
+1. Propósito y Lógica Outside Co.
+El framework Outside Co. reemplaza la pretensión de certeza absoluta por un proceso disciplinado de reducción progresiva de la incertidumbre. El modelo no se asume como una verdad inmutable, sino como una estructura de inferencia que asimila nuevos datos observacionales (focus groups, encuestas, pilotos), actualiza probabilísticamente sus parámetros mediante el Teorema de Bayes y consolida el conocimiento en la organización como un activo estratégico auditable.
+2. Conceptos del Motor Estocástico Aplicados
+* 💡 Modelos Bayesianos Jerárquicos (Partial Pooling): enfoque estadístico que combina nuestras creencias o parámetros iniciales (priors) con la nueva evidencia observada en campo para obtener estimaciones actualizadas (posteriors). Gracias al "partial pooling", permite compartir información estadística entre segmentos similares para lograr estimaciones estables incluso cuando un subgrupo tiene pocos datos en una encuesta o piloto.
+* 💡 Intervalos Creíbles (IC 95%): rango dentro del cual se encuentra el verdadero valor de un parámetro con un 95% de probabilidad dada la evidencia acumulada; a medida que ingresan datos reales, este intervalo se estrecha y reduce el riesgo de decisión.
+3. Paso a Paso Operativo para Obtener Resultados en IPLACEX
+1. Configurar los priors iniciales pre-campo: Parametrizar las distribuciones de probabilidad a priori para cada segmento y beneficio con base en la información previa al 20 de diciembre, reflejando márgenes de dispersión amplios debido a la incertidumbre empírica inicial.
+2. Ingresar la evidencia cuantitativa y cualitativa de campo: Procesar sistemáticamente las codificaciones de los focus groups de diciembre y la matriz de respuestas de la posterior encuesta cuantitativa, incorporándolas como función de verosimilitud (Likelihood).
+3. Calcular la distribución posterior vía inferencia bayesiana: Ejecutar muestreo Markov Chain Monte Carlo (MCMC) para estimar las distribuciones posteriores $P(\theta | D) \propto P(D | \theta) P(\theta)$ de los parámetros clave (sensibilidad a la fricción, elasticidad precio-retención, tasa de redención de beneficios). Aplicar contracción estadística (shrinkage) entre segmentos para robustecer estimaciones en subsegmentos de menor tamaño muestral.
+4. Evaluar el estrechamiento de los Intervalos Creíbles al 95% y emitir el dictamen de escalamiento: Comprobar la reducción de la varianza en los intervalos creíbles de los parámetros directivos. Recorrer los escenarios Montecarlo consolidados al 2030 y contrastar los resultados con las metas de la Iniciativa I09, estableciendo los protocolos de experimentación para el despliegue del Piloto 2027 (grupos de tratamiento vs. grupos de control).
+4. Preguntas Clave que nos Hacemos en esta Fase
+* ¿En cuáles segmentos específicos la evidencia empírica de campo validó de forma concluyente los supuestos iniciales de retención y en cuáles se presentaron divergencias que obligan a reconstruir las reglas de asignación?
+* ¿Se ha reducido la amplitud del intervalo creíble al 95% en los retornos financieros netos a un nivel que autorice el compromiso de presupuesto institucional para el despliegue operativo del Piloto 2027?
+* ¿Cuáles son las métricas de monitoreo diario y bimestral que integrarán el cuadro de control preventivo del piloto para identificar desviaciones y realizar correcciones de parámetros sobre la marcha?
+* ¿Cómo transferir formalmente las relaciones matemáticas y los aprendizajes obtenidos hacia el repositorio de conocimiento institucional y hacia la lógica de asignación del CRM de IPLACEX?
+5. Solicitudes de Información
+* A. Solicitudes de información interna a IPLACEX:
+   * Marco de gobernanza y definición de cohortes candidatas para el Piloto 2027 (selección de escuelas o áreas de formación prioritarias vs. grupos de control estadístico no intervenidos).
+   * Canales de comunicación y permisos institucionales para el despliegue y tabulación de encuestas de pulso bimestrales.
+   * Protocolo de transferencia de datos en tiempo real entre el sistema de registro curricular, el LMS y el motor estocástico para auditorías continuas.
+* B. Solicitudes / preguntas a levantar en Focus Groups (cierre 20 de diciembre) y Encuestas futuras:
+   * Formulación de reactivos estructurados para la encuesta masiva que midan con escala psicométrica estandarizada la intención inequívoca de matrícula, la probabilidad de activación de beneficios específicos y la valoración del sentido de pertenencia a IPLACEX.
+   * Medición de la elasticidad de permanencia ante variaciones en el tiempo de entrega y calidad percibida del acompañamiento institucional.
+Síntesis de Gobernanza y Próximos Hitos
+El encadenamiento del Framework Outside Co. con el Motor Estocástico 46 & 2 demanda una disciplina operativa rigurosa que conecte la captura de evidencia cualitativa con el modelamiento matemático avanzado. A continuación se presentan los hitos de ejecución inmediata y las reglas de higiene de datos para garantizar la interoperabilidad de los resultados con los sistemas corporativos de IPLACEX.
+Cronograma de Hitos Inmediatos de Implementación
+Hito Temporal
+	Alcance Operativo
+	Metodología y Herramientas
+	Entregable Clave
+	Hito 1: Pre-20 de Diciembre
+	Configuración de arquitectura base, anclaje de línea base conocida (74,3% Año 1 / 62,0% Bim. 6), modelado preliminar de Markov y parametrización de priors amplios con datos institucionales y de la Superintendencia de Educación Superior.
+	Frontera Estocástica, Análisis de Cohortes históricas, Cadenas de Markov y Montecarlo Exploratorio (10.000 iteraciones).
+	Ficha del Mandato I09, Esquema JSON Base de Parámetros y Reporte de Priorización Preliminar.
+	Hito 2: Post-20 de Diciembre
+	Ingesta de hallazgos cualitativos de los Focus Groups de estudiantes. Extracción de patrones de fricción, mapeo de momentos críticos de deserción y afinamiento de supuestos de utilidad.
+	Análisis de contenido, codificación de variables conductuales y ajuste cualitativo de la función de elección discreta.
+	Minuta de Validación Cualitativa y Ajuste de Reglas de Intervención en el Modelo Logit.
+	Hito 3: Q1 2027
+	Despliegue de encuesta cuantitativa estructurada, actualización Bayesiana Jerárquica formal (Partial Pooling), contracción de intervalos creíbles y simulación Montecarlo Integrada.
+	Modelos Bayesianos MCMC, Teoría de Colas (M/M/c) para capacidad de servicio y Montecarlo Integrado 2027–2030.
+	Validation & Learning Report, Blueprint Operativo de Soluciones y Lanzamiento del Piloto I09 (Tratamiento vs Control).
+	Reglas de Higiene y Gobernanza de Datos para Interoperabilidad
+Para garantizar que los resultados matemáticos del Motor Estocástico se integren directamente en el CRM institucional, en las herramientas de Business Intelligence y en la mesa de Control de Gestión de IPLACEX, se establecen las siguientes directrices de gobierno:
+
+
+* Estandarización del Identificador Único: Toda entidad estudiantil debe referenciarse exclusivamente mediante un código hash determinístico irreversible derivado del identificador institucional, asegurando anonimización conforme a la normativa legal vigente de protección de datos personales y trazabilidad longitudinal entre cohortes.
+* Tipado y Formato Canónico JSON: Los esquemas de salida del motor estocástico deben exportarse bajo una estructura JSON tipada y validada contra un esquema estricto (JSON Schema), garantizando que los campos de riesgo contengan únicamente valores de punto flotante en el rango [0.0, 1.0], y que las clasificaciones de prioridad correspondan a etiquetas normalizadas (P1, P2, P3).
+* Versionado de Parámetros y Distribuciones: Cada corrida de simulación debe almacenar un registro inmutable con la versión exacta del código del motor, la semilla aleatoria (seed) utilizada para la reproducibilidad de Montecarlo y el diccionario de priors utilizado (institucional, referente_SES, posterior_bayesiano).
+* Monitoreo de Deriva de Datos (Data Drift): Si los parámetros observados en la operación bimestral del LMS o de cobranza varían en más de un 10% respecto a las distribuciones estimadas, el sistema activará una alerta automática de recalibración bayesiana para reajustar las matrices de Markov antes del siguiente ciclo académico.
+* Criterio de Escalabilidad Operativa: Ningún beneficio propuesto podrá ser promovido desde la fase de piloto hacia el despliegue universal si los modelos de Teoría de Colas proyectan una tasa de ocupación de los equipos de soporte superior al 80% ($\rho > 0,80$) o si el límite inferior del Intervalo Creíble al 95% del retorno financiero neto resulta deficitario.

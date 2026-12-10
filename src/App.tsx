@@ -1,5 +1,6 @@
 import { ArrowLeft, ArrowUpRight, ChevronDown, Moon, Sun } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState, type MouseEvent } from 'react';
+import { FooterGlobeCanvas } from './components/FooterGlobeCanvas';
 import { HeroGlobeCanvas } from './components/HeroGlobeCanvas';
 import { NeuralEngineSection } from './components/NeuralEngineSection';
 import { OfficialLogo } from './components/OfficialLogo';
@@ -82,7 +83,7 @@ export default function App() {
   });
   const [selectedAgendaIdx, setSelectedAgendaIdx] = useState<number>(0);
   const [modelsMenuOpen, setModelsMenuOpen] = useState<boolean>(false);
-  const dropdownRef = useRef<HTMLDivElement | null>(null);
+  const dropdownRef = useRef<HTMLElement | null>(null);
   const [tooltip, setTooltip] = useState<TooltipState>({
     visible: false,
     x: 0,
@@ -310,9 +311,6 @@ export default function App() {
 
   return (
     <div>
-      {/* Vertical Architectural Coral-Red Rail Tag */}
-      <div className="vertical-rail-tag">{t.railTag}</div>
-
       {/* Floating Interactive SVG Tooltip */}
       <div
         className="chart-tooltip"
@@ -328,9 +326,9 @@ export default function App() {
       </div>
 
       {/* ====================================================================
-          TOP NAVIGATION BAR (4 CORE LINKS + SCALABLE MODELS DROPDOWN)
+          TOP NAVIGATION BAR (4 CORE LINKS + 2-LINE HORIZONTAL MODELS SUBMENU)
          ==================================================================== */}
-      <header className="navbar">
+      <header className="navbar" ref={dropdownRef}>
         <div className="site-container nav-inner">
           <button
             type="button"
@@ -367,46 +365,22 @@ export default function App() {
               {lang === 'es' ? 'Segmentos' : 'Segments'}
             </button>
 
-            <div className="nav-dropdown-wrap" ref={dropdownRef}>
-              <button
-                type="button"
-                className={`nav-route-btn ${isModelRoute ? 'active' : ''}`}
-                aria-expanded={modelsMenuOpen}
-                aria-haspopup="menu"
-                onClick={() => setModelsMenuOpen((open) => !open)}
-              >
-                <span>{lang === 'es' ? 'Modelos' : 'Models'}</span>
-                <ChevronDown
-                  size={14}
-                  style={{
-                    transform: modelsMenuOpen ? 'rotate(180deg)' : 'rotate(0deg)',
-                    transition: 'transform 0.18s ease',
-                  }}
-                />
-              </button>
-
-              {modelsMenuOpen && (
-                <div className="nav-dropdown-menu" role="menu">
-                  {modelMenuItems.map((item) => (
-                    <button
-                      key={item.route}
-                      type="button"
-                      role="menuitem"
-                      className={`nav-dropdown-item ${activePage === item.route ? 'active' : ''}`}
-                      onClick={() => navigateTo(item.route)}
-                    >
-                      <div className="nav-dropdown-item-title">
-                        <span>{item.label}</span>
-                        {activePage === item.route && (
-                          <span style={{ fontSize: '0.62rem' }}>●</span>
-                        )}
-                      </div>
-                      <span className="nav-dropdown-item-sub">{item.desc}</span>
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
+            <button
+              type="button"
+              className={`nav-route-btn ${isModelRoute || modelsMenuOpen ? 'active' : ''}`}
+              aria-expanded={modelsMenuOpen}
+              aria-haspopup="menu"
+              onClick={() => setModelsMenuOpen((open) => !open)}
+            >
+              <span>{lang === 'es' ? 'Modelos' : 'Models'}</span>
+              <ChevronDown
+                size={14}
+                style={{
+                  transform: modelsMenuOpen ? 'rotate(180deg)' : 'rotate(0deg)',
+                  transition: 'transform 0.18s ease',
+                }}
+              />
+            </button>
           </nav>
 
           <div className="nav-actions">
@@ -449,6 +423,32 @@ export default function App() {
             </div>
           </div>
         </div>
+
+        {modelsMenuOpen && (
+          <div className="nav-models-drawer" role="menu" aria-label={lang === 'es' ? 'Modelos Cuantitativos' : 'Quantitative Models'}>
+            <div className="site-container">
+              <div className="nav-models-grid">
+                {modelMenuItems.map((item, idx) => (
+                  <button
+                    key={item.route}
+                    type="button"
+                    role="menuitem"
+                    className={`nav-models-item ${activePage === item.route ? 'active' : ''}`}
+                    onClick={() => navigateTo(item.route)}
+                    title={`${item.label} — ${item.desc}`}
+                  >
+                    <div className="nav-models-item-top">
+                      <span>{String(idx + 1).padStart(2, '0')}</span>
+                      {activePage === item.route && <span>●</span>}
+                    </div>
+                    <span className="nav-models-item-title">{item.label}</span>
+                    <span className="nav-models-item-sub">{item.desc}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
       </header>
 
       {/* ====================================================================
@@ -480,13 +480,6 @@ export default function App() {
                   >
                     {lang === 'es' ? 'Arquitectura de Proceso (6 Pasos)' : 'Process Architecture (6 Steps)'}
                     <ArrowUpRight size={15} />
-                  </button>
-                  <button
-                    type="button"
-                    className="btn-outline"
-                    onClick={() => navigateTo('montecarlo')}
-                  >
-                    {lang === 'es' ? 'Abrir Simulador Monte Carlo' : 'Open Monte Carlo Simulator'}
                   </button>
                   <button
                     type="button"
@@ -668,78 +661,6 @@ export default function App() {
             activeIndustry={activeClient.industry}
             onNavigate={(route) => navigateTo(route)}
           />
-
-          {/* LANDING SECTION: REFERENCE MANDATES & BENCHMARKS */}
-          <section id="cases" className="section-block">
-            <div className="site-container">
-              <div className="section-header-row">
-                <div>
-                  <div className="eyebrow">{t.sec05Eyebrow}</div>
-                  <h2 className="section-title">
-                    {t.sec05TitlePre}
-                    <span className="coral">{t.sec05TitleHighlight}</span>
-                  </h2>
-                  <p className="section-subtitle">{t.sec05Sub}</p>
-                </div>
-              </div>
-
-              <div className="cases-grid">
-                <article className="case-card">
-                  <div>
-                    <div className="case-region">{t.case1Region}</div>
-                    <h3 className="case-title">{t.case1Title}</h3>
-                    <p className="case-body">{t.case1Body}</p>
-                  </div>
-                  <div className="case-metrics">
-                    <div>
-                      <div className="case-metric-val">+310 bps</div>
-                      <div className="case-metric-lbl">{t.case1M1}</div>
-                    </div>
-                    <div>
-                      <div className="case-metric-val">-24%</div>
-                      <div className="case-metric-lbl">{t.case1M2}</div>
-                    </div>
-                  </div>
-                </article>
-
-                <article className="case-card">
-                  <div>
-                    <div className="case-region">{t.case2Region}</div>
-                    <h3 className="case-title">{t.case2Title}</h3>
-                    <p className="case-body">{t.case2Body}</p>
-                  </div>
-                  <div className="case-metrics">
-                    <div>
-                      <div className="case-metric-val">$46.5M</div>
-                      <div className="case-metric-lbl">{t.case2M1}</div>
-                    </div>
-                    <div>
-                      <div className="case-metric-val">{lang === 'es' ? '-19 días' : '-19 days'}</div>
-                      <div className="case-metric-lbl">{t.case2M2}</div>
-                    </div>
-                  </div>
-                </article>
-
-                <article className="case-card">
-                  <div>
-                    <div className="case-region">{t.case3Region}</div>
-                    <h3 className="case-title">{t.case3Title}</h3>
-                    <p className="case-body">{t.case3Body}</p>
-                  </div>
-                  <div className="case-metrics">
-                    <div>
-                      <div className="case-metric-val">81.4%</div>
-                      <div className="case-metric-lbl">{t.case3M1}</div>
-                    </div>
-                    <div>
-                      <div className="case-metric-val">+14.2%</div>
-                      <div className="case-metric-lbl">{t.case3M2}</div>
-                    </div>
-                  </div>
-                </article>
-              </div>
-            </div>
-          </section>
         </>
       )}
 
@@ -974,22 +895,14 @@ export default function App() {
                   fontSize: '0.72rem',
                   letterSpacing: '0.14em',
                   color: 'var(--text-silver)',
-                  marginBottom: '1rem',
+                  marginBottom: '0.65rem',
                 }}
               >
                 {t.footerOfficesTitle}
               </div>
-              <ul className="office-list">
-                <li>
-                  <strong>SANTIAGO</strong> — Av. Apoquindo 4501, Las Condes
-                </li>
-                <li>
-                  <strong>NEW YORK</strong> — 432 Park Avenue, Suite 2800
-                </li>
-                <li>
-                  <strong>MADRID</strong> — Paseo de la Castellana 95
-                </li>
-              </ul>
+              <div className="footer-globe-wrap">
+                <FooterGlobeCanvas theme={theme} />
+              </div>
             </div>
 
             <div>

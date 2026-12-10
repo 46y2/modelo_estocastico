@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type ChangeEvent } from 'react';
+import { ReportHeader } from '../components/ReportHeader';
 import {
   type ClientDatasetProfile,
   type Language,
@@ -543,82 +544,35 @@ export function BayesianPage({
       )}
 
       {/* TOP INSTITUTIONAL HEADER */}
-      <div
-        className="hud-panel"
-        style={{
-          marginBottom: '1.25rem',
-          display: 'flex',
-          flexWrap: 'wrap',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: '1rem',
-        }}
-      >
-        <div>
-          <div className="font-mono-tech" style={{ fontSize: '0.68rem', color: 'var(--coral)' }}>
-            MODELO 09 · HIERARCHICAL BAYESIAN PARTIAL POOLING
-          </div>
-          <h1
-            className="font-display"
-            style={{
-              fontSize: 'clamp(1.65rem, 2.7vw, 2.25rem)',
-              lineHeight: 1.02,
-              color: 'var(--text-white)',
-              marginTop: '0.2rem',
-            }}
-          >
-            {lang === 'es' ? 'MODELOS BAYESIANOS JERÁRQUICOS · ' : 'HIERARCHICAL BAYESIAN MODELS · '}
-            {activeClient.clientName.split('·')[0].split('—')[0].trim()}
-          </h1>
-          <p style={{ fontSize: '0.82rem', color: 'var(--text-silver)', marginTop: '0.3rem', maxWidth: '840px' }}>
-            {lang === 'es'
-              ? `Actualiza priors institucionales hacia posteriors por segmento usando evidencia de focus groups y encuestas cuantitativas · Encogimiento parcial (partial pooling), IC 95% y reducción de incertidumbre · Muestra N=${records.length}.`
-              : `Updates institutional priors into segment posteriors using focus group and quantitative survey evidence · Partial pooling, 95% credible intervals & uncertainty reduction · Sample N=${records.length}.`}
-          </p>
-        </div>
-
-        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.55rem' }}>
-          <label
-            className="btn-outline"
-            style={{ cursor: 'pointer', padding: '0.48rem 0.85rem', fontSize: '0.68rem' }}
-          >
-            {lang === 'es' ? 'Cargar CSV / JSON' : 'Load CSV / JSON'}
-            <input type="file" accept=".csv,.json" onChange={handleFileUpload} style={{ display: 'none' }} />
-          </label>
-          <button
-            type="button"
-            className="btn-outline"
-            style={{ padding: '0.48rem 0.85rem', fontSize: '0.68rem' }}
-            onClick={handleCalibrateSample}
-          >
-            {lang === 'es' ? 'Calibrar con Muestra' : 'Calibrate Sample'}
-          </button>
-          <button
-            type="button"
-            className="btn-outline"
-            style={{ padding: '0.48rem 0.85rem', fontSize: '0.68rem' }}
-            onClick={handleReset}
-          >
-            {lang === 'es' ? 'Restablecer Base' : 'Reset Base'}
-          </button>
-          <button
-            type="button"
-            className="btn-outline"
-            style={{ padding: '0.48rem 0.85rem', fontSize: '0.68rem' }}
-            onClick={handleCopyJson}
-          >
-            {lang === 'es' ? 'Copiar Payload CRM' : 'Copy CRM Payload'}
-          </button>
-          <button
-            type="button"
-            className="btn-primary"
-            style={{ padding: '0.48rem 0.9rem', fontSize: '0.68rem' }}
-            onClick={handleSendCrm}
-          >
-            {lang === 'es' ? 'Enviar a CRM / Control' : 'Send to CRM / Control'}
-          </button>
-        </div>
-      </div>
+      <ReportHeader
+        eyebrow="MODELO 09 · HIERARCHICAL BAYESIAN PARTIAL POOLING"
+        title={`${lang === 'es' ? 'MODELOS BAYESIANOS JERÁRQUICOS' : 'HIERARCHICAL BAYESIAN MODELS'} · ${activeClient.clientName.split('·')[0].split('—')[0].trim()}`}
+        description={
+          lang === 'es'
+            ? `Actualiza priors institucionales hacia posteriors por segmento usando evidencia de focus groups y encuestas cuantitativas · Encogimiento parcial (partial pooling), IC 95% y reducción de incertidumbre · Muestra N=${records.length}.`
+            : `Updates institutional priors into segment posteriors using focus group and quantitative survey evidence · Partial pooling, 95% credible intervals & uncertainty reduction · Sample N=${records.length}.`
+        }
+        actions={
+          <>
+            <label className="btn-outline" style={{ cursor: 'pointer' }}>
+              {lang === 'es' ? 'Cargar CSV / JSON' : 'Load CSV / JSON'}
+              <input type="file" accept=".csv,.json" onChange={handleFileUpload} style={{ display: 'none' }} />
+            </label>
+            <button type="button" className="btn-outline" onClick={handleCalibrateSample}>
+              {lang === 'es' ? 'Calibrar con Muestra' : 'Calibrate Sample'}
+            </button>
+            <button type="button" className="btn-outline" onClick={handleReset}>
+              {lang === 'es' ? 'Restablecer Base' : 'Reset Base'}
+            </button>
+            <button type="button" className="btn-outline" onClick={handleCopyJson}>
+              {lang === 'es' ? 'Copiar Payload CRM' : 'Copy CRM Payload'}
+            </button>
+            <button type="button" className="btn-primary" onClick={handleSendCrm}>
+              {lang === 'es' ? 'Enviar a CRM / Control' : 'Send to CRM / Control'}
+            </button>
+          </>
+        }
+      />
 
       {/* MAIN ASYMMETRIC GRID */}
       <div className="model-asymmetric-grid">

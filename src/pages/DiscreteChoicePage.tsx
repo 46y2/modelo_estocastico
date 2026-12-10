@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type ChangeEvent } from 'react';
+import { ReportHeader } from '../components/ReportHeader';
 import {
   type ClientDatasetProfile,
   type Language,
@@ -574,74 +575,32 @@ export function DiscreteChoicePage({
       )}
 
       {/* TOP INSTITUTIONAL HEADER */}
-      <div
-        className="hud-panel"
-        style={{
-          marginBottom: '1.25rem',
-          display: 'flex',
-          flexWrap: 'wrap',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: '1rem',
-        }}
-      >
-        <div>
-          <div className="font-mono-tech" style={{ fontSize: '0.68rem', color: 'var(--coral)' }}>
-            MODELO 07 // DISCRETE CHOICE · MULTINOMIAL LOGIT (CONJOINT)
-          </div>
-          <h1
-            className="font-display"
-            style={{
-              fontSize: 'clamp(1.65rem, 2.7vw, 2.25rem)',
-              lineHeight: 1.02,
-              color: 'var(--text-white)',
-              marginTop: '0.2rem',
-            }}
-          >
-            {lang === 'es' ? 'ELECCIÓN DISCRETA (LOGIT) · ' : 'DISCRETE CHOICE (LOGIT) · '}
-            {activeClient.clientName.split('·')[0].split('—')[0].trim()}
-          </h1>
-          <p style={{ fontSize: '0.82rem', color: 'var(--text-silver)', marginTop: '0.3rem', maxWidth: '800px' }}>
-            {lang === 'es'
-              ? `Estima la probabilidad de adopción de cada alternativa de beneficio según utilidad esperada, fricción de activación y elasticidad al esfuerzo · Muestra N=${records.length}.`
-              : `Estimates benefit package choice share via multinomial logit utility, activation friction, and sensitivity parameters · Sample N=${records.length}.`}
-          </p>
-        </div>
-
-        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.55rem' }}>
-          <label
-            className="btn-outline"
-            style={{ cursor: 'pointer', padding: '0.48rem 0.85rem', fontSize: '0.68rem' }}
-          >
-            {lang === 'es' ? 'Cargar CSV / JSON' : 'Load CSV / JSON'}
-            <input type="file" accept=".csv,.json" onChange={handleFileUpload} style={{ display: 'none' }} />
-          </label>
-          <button
-            type="button"
-            className="btn-outline"
-            style={{ padding: '0.48rem 0.85rem', fontSize: '0.68rem' }}
-            onClick={handleReset}
-          >
-            {lang === 'es' ? 'Restablecer Base' : 'Reset Base'}
-          </button>
-          <button
-            type="button"
-            className="btn-outline"
-            style={{ padding: '0.48rem 0.85rem', fontSize: '0.68rem' }}
-            onClick={handleCopyJson}
-          >
-            {lang === 'es' ? 'Copiar Payload CRM' : 'Copy CRM Payload'}
-          </button>
-          <button
-            type="button"
-            className="btn-primary"
-            style={{ padding: '0.48rem 0.9rem', fontSize: '0.68rem' }}
-            onClick={handleSendCrm}
-          >
-            {lang === 'es' ? 'Enviar a CRM / Control' : 'Send to CRM / Control'}
-          </button>
-        </div>
-      </div>
+      <ReportHeader
+        eyebrow="MODELO 07 · DISCRETE CHOICE · MULTINOMIAL LOGIT (CONJOINT)"
+        title={`${lang === 'es' ? 'ELECCIÓN DISCRETA (LOGIT)' : 'DISCRETE CHOICE (LOGIT)'} · ${activeClient.clientName.split('·')[0].split('—')[0].trim()}`}
+        description={
+          lang === 'es'
+            ? `Estima la probabilidad de adopción de cada alternativa de beneficio según utilidad esperada, fricción de activación y elasticidad al esfuerzo · Muestra N=${records.length}.`
+            : `Estimates benefit package choice share via multinomial logit utility, activation friction, and sensitivity parameters · Sample N=${records.length}.`
+        }
+        actions={
+          <>
+            <label className="btn-outline" style={{ cursor: 'pointer' }}>
+              {lang === 'es' ? 'Cargar CSV / JSON' : 'Load CSV / JSON'}
+              <input type="file" accept=".csv,.json" onChange={handleFileUpload} style={{ display: 'none' }} />
+            </label>
+            <button type="button" className="btn-outline" onClick={handleReset}>
+              {lang === 'es' ? 'Restablecer Base' : 'Reset Base'}
+            </button>
+            <button type="button" className="btn-outline" onClick={handleCopyJson}>
+              {lang === 'es' ? 'Copiar Payload CRM' : 'Copy CRM Payload'}
+            </button>
+            <button type="button" className="btn-primary" onClick={handleSendCrm}>
+              {lang === 'es' ? 'Enviar a CRM / Control' : 'Send to CRM / Control'}
+            </button>
+          </>
+        }
+      />
 
       {/* MAIN ASYMMETRIC GRID */}
       <div className="model-asymmetric-grid">
