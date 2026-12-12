@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
+import { ExpandableCard } from '../components/ExpandableCard';
 import { ReportHeader } from '../components/ReportHeader';
 import { SimulationDiagnosis } from '../components/SimulationDiagnosis';
+import { TablePagination, useTablePagination } from '../components/TablePagination';
 import {
   type ClientDatasetProfile,
   type IndustryKey,
@@ -66,6 +68,7 @@ export function ProcessBlueprintPage({
 
   const activeStep = pipelineSteps[selectedStepIdx] || pipelineSteps[0];
   const activeSpec = industryIntakeSpecs[previewIndustry];
+  const intakePag = useTablePagination(activeSpec.requirements, 5, previewIndustry);
   const clientSpec = industryIntakeSpecs[activeClient.industry];
   const checkedForClient = checkedIntakeByClient[activeClient.id] || [];
   const checkedCount = clientSpec.requirements.filter((r) =>
@@ -401,20 +404,24 @@ export function ProcessBlueprintPage({
       </div>
 
       {/* SECTION 02: INDUSTRY DATA INTAKE MATRIX & READINESS CHECKLIST */}
-      <div className="hud-panel" style={{ marginBottom: '1.25rem' }}>
-        <div
-          className="hud-title"
-          style={{ flexWrap: 'wrap', gap: '0.75rem' }}
-        >
-          <span>
+      <ExpandableCard
+        lang={lang}
+        style={{ marginBottom: '1.25rem' }}
+        modalTitle={
+          lang === 'es'
+            ? 'Información Requerida por Cliente e Industria'
+            : 'Required Information by Client & Industry'
+        }
+        title={
+          <>
             <strong style={{ color: 'var(--coral)', marginRight: '0.45rem' }}>02</strong>
             {lang === 'es'
               ? 'QUÉ INFORMACIÓN NECESITAMOS POR CLIENTE E INDUSTRIA'
               : 'REQUIRED INFORMATION BY CLIENT & INDUSTRY'}
-          </span>
-          <span>{lang === 'es' ? 'DATOS DUROS · PROXIES · SUPUESTOS [MÍN, MODA, MÁX]' : 'HARD DATA · PROXIES · PRIORS'}</span>
-        </div>
-
+          </>
+        }
+        badge={lang === 'es' ? 'DATOS DUROS · PROXIES · SUPUESTOS [MÍN, MODA, MÁX]' : 'HARD DATA · PROXIES · PRIORS'}
+      >
         {/* Industry Selector Tabs */}
         <div className="profile-switcher" style={{ marginBottom: '1rem' }} role="tablist">
           {INDUSTRY_TABS.map((tab) => (
@@ -454,7 +461,7 @@ export function ProcessBlueprintPage({
               {lang === 'es' ? 'Foco:' : 'Focus:'} {activeSpec.criticalMetrics[lang]}
             </span>
           </div>
-          <div style={{ display: 'flex', gap: '0.5rem' }}>
+          <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
             <button
               type="button"
               className="btn-outline"
@@ -489,7 +496,7 @@ export function ProcessBlueprintPage({
               </tr>
             </thead>
             <tbody>
-              {activeSpec.requirements.map((req) => {
+              {intakePag.pageItems.map((req) => {
                 const isSameIndustry = previewIndustry === activeClient.industry;
                 const isChecked = isSameIndustry && checkedForClient.includes(req.id);
                 const tierColor =
@@ -505,6 +512,7 @@ export function ProcessBlueprintPage({
                         type="checkbox"
                         checked={isChecked}
                         disabled={!isSameIndustry}
+                        aria-label={req.fieldName[lang]}
                         title={
                           isSameIndustry
                             ? lang === 'es'
@@ -535,7 +543,20 @@ export function ProcessBlueprintPage({
             </tbody>
           </table>
         </div>
-      </div>
+        <TablePagination
+          lang={lang}
+          page={intakePag.page}
+          pageSize={intakePag.pageSize}
+          totalItems={intakePag.totalItems}
+          totalPages={intakePag.totalPages}
+          startIndex={intakePag.startIndex}
+          endIndex={intakePag.endIndex}
+          onPageChange={intakePag.setPage}
+          onPageSizeChange={intakePag.setPageSize}
+          pageSizeOptions={[5, 10]}
+          itemLabel={{ es: 'insumos', en: 'inputs' }}
+        />
+      </ExpandableCard>
 
       {/* SECTION 03: 7-SECTION EXECUTIVE REPORT STRUCTURE + CRM BRIDGE */}
       <div
@@ -545,14 +566,23 @@ export function ProcessBlueprintPage({
           gap: '1.25rem',
         }}
       >
-        <div className="hud-panel col-span-12 lg:col-span-7">
-          <div className="hud-title">
-            <span>
+        <ExpandableCard
+          lang={lang}
+          className="col-span-12 lg:col-span-7"
+          modalTitle={
+            lang === 'es'
+              ? 'Estructura del Informe Detallado de Resultados (7 Secciones)'
+              : 'Executive Results Report Structure (7 Sections)'
+          }
+          title={
+            <>
               <strong style={{ color: 'var(--coral)', marginRight: '0.45rem' }}>03</strong>
               {lang === 'es'
                 ? 'ESTRUCTURA DEL INFORME DETALLADO DE RESULTADOS (7 SECCIONES)'
                 : 'EXECUTIVE RESULTS REPORT STRUCTURE (7 SECTIONS)'}
-            </span>
+            </>
+          }
+          badge={
             <button
               type="button"
               className="btn-outline"
@@ -561,8 +591,8 @@ export function ProcessBlueprintPage({
             >
               {lang === 'es' ? 'Descargar .MD' : 'Download .MD'}
             </button>
-          </div>
-
+          }
+        >
           <div
             style={{
               display: 'grid',
@@ -619,18 +649,21 @@ export function ProcessBlueprintPage({
               </ul>
             </div>
           )}
-        </div>
+        </ExpandableCard>
 
         {/* 04 CRM / CONTROL DE GESTIÓN CONTRACT */}
-        <div className="hud-panel col-span-12 lg:col-span-5">
-          <div className="hud-title">
-            <span>
+        <ExpandableCard
+          lang={lang}
+          className="col-span-12 lg:col-span-5"
+          modalTitle={lang === 'es' ? 'Contrato CRM y Gobernanza' : 'CRM & Governance Contract'}
+          title={
+            <>
               <strong style={{ color: 'var(--coral)', marginRight: '0.45rem' }}>04</strong>
               {lang === 'es' ? 'CONTRATO CRM Y GOBERNANZA' : 'CRM & GOVERNANCE CONTRACT'}
-            </span>
-            <span>46y2/control_de_proyectos</span>
-          </div>
-
+            </>
+          }
+          badge="46y2/control_de_proyectos"
+        >
           <div
             className="font-mono-tech"
             style={{
@@ -675,7 +708,7 @@ export function ProcessBlueprintPage({
           >
             {JSON.stringify(latestCrmPayload, null, 2)}
           </pre>
-        </div>
+        </ExpandableCard>
       </div>
 
       <SimulationDiagnosis

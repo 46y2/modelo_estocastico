@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
+import { ExpandableCard } from '../components/ExpandableCard';
 import { ReportHeader } from '../components/ReportHeader';
 import { ScopeFilterBar } from '../components/ScopeFilterBar';
 import { SimulationDiagnosis } from '../components/SimulationDiagnosis';
@@ -1198,19 +1199,26 @@ export function MonteCarloPage({
           </div>
 
           {/* Card 1: Stochastic Valuation Cone */}
-          <div className="hud-panel">
-            <div className="hud-title" style={{ flexWrap: 'wrap' }}>
-              <span>
-                {lang === 'es'
-                  ? 'CONO ESTOCÁSTICO DE VALORACIÓN ACUMULADA (2027–2030)'
-                  : 'CUMULATIVE STOCHASTIC VALUATION CONE (2027–2030)'}
-              </span>
-              <div style={{ display: 'flex', gap: '1rem', fontSize: '0.68rem' }}>
+          <ExpandableCard
+            lang={lang}
+            modalTitle={
+              lang === 'es'
+                ? 'Cono Estocástico de Valoración Acumulada (2027–2030)'
+                : 'Cumulative Stochastic Valuation Cone (2027–2030)'
+            }
+            title={
+              lang === 'es'
+                ? 'CONO ESTOCÁSTICO DE VALORACIÓN ACUMULADA (2027–2030)'
+                : 'CUMULATIVE STOCHASTIC VALUATION CONE (2027–2030)'
+            }
+            badge={
+              <div style={{ display: 'flex', gap: '0.8rem', fontSize: '0.68rem', flexWrap: 'wrap' }}>
                 <span style={{ color: 'var(--slate-6)' }}>■ P10–P90</span>
                 <span style={{ color: 'var(--text-white)' }}>— P50 MEDIAN</span>
                 <span style={{ color: 'var(--coral)' }}>— P10 DOWNSIDE</span>
               </div>
-            </div>
+            }
+          >
             <div style={{ position: 'relative', width: '100%', height: '270px' }}>
               <canvas
                 ref={coneCanvasRef}
@@ -1257,20 +1265,27 @@ export function MonteCarloPage({
                 </div>
               )}
             </div>
-          </div>
+          </ExpandableCard>
 
           {/* Card 2: Terminal VAN Histogram (24 Bins) */}
-          <div className="hud-panel">
-            <div className="hud-title">
-              <span>
-                {lang === 'es'
-                  ? 'DISTRIBUCIÓN DE PROBABILIDAD VAN TERMINAL 2030 (24 BINS)'
-                  : '2030 TERMINAL NPV PROBABILITY DISTRIBUTION (24 BINS)'}
-              </span>
+          <ExpandableCard
+            lang={lang}
+            modalTitle={
+              lang === 'es'
+                ? 'Distribución de Probabilidad VAN Terminal 2030 (24 Bins)'
+                : '2030 Terminal NPV Probability Distribution (24 Bins)'
+            }
+            title={
+              lang === 'es'
+                ? 'DISTRIBUCIÓN DE PROBABILIDAD VAN TERMINAL 2030 (24 BINS)'
+                : '2030 TERMINAL NPV PROBABILITY DISTRIBUTION (24 BINS)'
+            }
+            badge={
               <span style={{ color: 'var(--slate-6)' }}>
                 N = {sim.runs.toLocaleString(isClp ? 'es-CL' : 'en-US')} ITERACIONES
               </span>
-            </div>
+            }
+          >
             <div style={{ position: 'relative', width: '100%', height: '240px' }}>
               <canvas
                 ref={histCanvasRef}
@@ -1316,7 +1331,7 @@ export function MonteCarloPage({
                 </div>
               )}
             </div>
-          </div>
+          </ExpandableCard>
         </div>
       </div>
 

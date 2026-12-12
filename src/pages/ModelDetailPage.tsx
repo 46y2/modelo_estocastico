@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useState, type ChangeEvent, type MouseEvent } from 'react';
+import { ExpandableCard } from '../components/ExpandableCard';
 import { ReportHeader } from '../components/ReportHeader';
 import { ScopeFilterBar } from '../components/ScopeFilterBar';
 import { SimulationDiagnosis } from '../components/SimulationDiagnosis';
+import { TablePagination, useTablePagination } from '../components/TablePagination';
 import {
   type ClientDatasetProfile,
   type Language,
@@ -432,6 +434,22 @@ export function ModelDetailPage({
     focusedBenefitGroupId,
     lang,
   ]);
+
+  const benefitMatrixPag = useTablePagination(
+    activeClient.benefits,
+    5,
+    `${activeClient.id}-${benefitDimension}-mat`
+  );
+  const benefitRoiPag = useTablePagination(
+    benefitModel.current.perGroup,
+    10,
+    `${activeClient.id}-${benefitDimension}-roi`
+  );
+  const segProfilesPag = useTablePagination(
+    segGroups,
+    10,
+    `${activeClient.id}-${segDimension}-seg`
+  );
 
   const toggleBenefitGlobal = (id: string) => {
     if (benefitTargetMode === 'aggregate') {
@@ -934,24 +952,28 @@ export function ModelDetailPage({
               </div>
 
               {/* INTERACTIVE ASSIGNMENT MATRIX: BENEFIT x SEGMENT/COHORT */}
-              <div className="hud-panel">
-                <div className="hud-title">
-                  <span>
-                    {lang === 'es'
-                      ? `MATRIZ DE ASIGNACIÓN DIFERENCIAL (BENEFICIO × ${dimensionTabs.find((d) => d.key === benefitDimension)?.shortLabel.toUpperCase()})`
-                      : `TARGETING MATRIX (BENEFIT × ${dimensionTabs.find((d) => d.key === benefitDimension)?.shortLabel.toUpperCase()})`}
-                  </span>
-                  <span>
-                    {benefitTargetMode === 'targeted'
-                      ? lang === 'es'
-                        ? 'CLIC EN CELDA PARA ASIGNAR / QUITAR'
-                        : 'CLICK CELL TO TOGGLE'
-                      : lang === 'es'
-                      ? 'MODO AGREGADO 100% (CLIC PARA FOCALIZAR)'
-                      : '100% AGGREGATE MODE'}
-                  </span>
-                </div>
-
+              <ExpandableCard
+                lang={lang}
+                modalTitle={
+                  lang === 'es'
+                    ? `Matriz de Asignación Diferencial (Beneficio × ${dimensionTabs.find((d) => d.key === benefitDimension)?.shortLabel})`
+                    : `Targeting Matrix (Benefit × ${dimensionTabs.find((d) => d.key === benefitDimension)?.shortLabel})`
+                }
+                title={
+                  lang === 'es'
+                    ? `MATRIZ DE ASIGNACIÓN DIFERENCIAL (BENEFICIO × ${dimensionTabs.find((d) => d.key === benefitDimension)?.shortLabel.toUpperCase()})`
+                    : `TARGETING MATRIX (BENEFIT × ${dimensionTabs.find((d) => d.key === benefitDimension)?.shortLabel.toUpperCase()})`
+                }
+                badge={
+                  benefitTargetMode === 'targeted'
+                    ? lang === 'es'
+                      ? 'CLIC EN CELDA PARA ASIGNAR / QUITAR'
+                      : 'CLICK CELL TO TOGGLE'
+                    : lang === 'es'
+                    ? 'MODO AGREGADO 100% (CLIC PARA FOCALIZAR)'
+                    : '100% AGGREGATE MODE'
+                }
+              >
                 <div className="tech-table-wrap">
                   <table className="tech-table" style={{ minWidth: '640px' }}>
                     <thead>
@@ -975,7 +997,7 @@ export function ModelDetailPage({
                       </tr>
                     </thead>
                     <tbody>
-                      {activeClient.benefits.map((b) => {
+                      {benefitMatrixPag.pageItems.map((b) => {
                         const assignedIds = getEffectiveMap[b.id] || [];
                         const covPct = benefitGroups
                           .filter((g) => assignedIds.includes(g.id))
@@ -1011,7 +1033,7 @@ export function ModelDetailPage({
                                         : '1px solid var(--border-hairline)',
                                       background: isAssigned
                                         ? isHighAff
-                                          ? 'rgba(16,185,129,0.14)'
+                                          ? 'rgba(16,185,129,0.16)'
                                           : 'var(--coral-soft)'
                                         : 'var(--bg-inset)',
                                       color: isAssigned
@@ -1044,6 +1066,20 @@ export function ModelDetailPage({
                     </tbody>
                   </table>
                 </div>
+
+                <TablePagination
+                  lang={lang}
+                  page={benefitMatrixPag.page}
+                  pageSize={benefitMatrixPag.pageSize}
+                  totalItems={benefitMatrixPag.totalItems}
+                  totalPages={benefitMatrixPag.totalPages}
+                  startIndex={benefitMatrixPag.startIndex}
+                  endIndex={benefitMatrixPag.endIndex}
+                  onPageChange={benefitMatrixPag.setPage}
+                  onPageSizeChange={benefitMatrixPag.setPageSize}
+                  pageSizeOptions={[5, 10]}
+                  itemLabel={{ es: 'beneficios', en: 'benefits' }}
+                />
 
                 {/* Comparison Strip: Targeted vs 100% Aggregate */}
                 <div
@@ -1092,7 +1128,7 @@ export function ModelDetailPage({
                     </span>
                   )}
                 </div>
-              </div>
+              </ExpandableCard>
 
               {/* Base vs Projected SVG Chart (updates with Portfolio or Focused Segment/Cohort) */}
               <div className="hud-panel">
@@ -1198,15 +1234,20 @@ export function ModelDetailPage({
               </div>
 
               {/* Per Segment / Cohort ROI & Impact Breakdown Table */}
-              <div className="hud-panel">
-                <div className="hud-title">
-                  <span>
-                    {lang === 'es'
-                      ? `IMPACTO DIFERENCIAL & ROI POR ${dimensionTabs.find((d) => d.key === benefitDimension)?.shortLabel.toUpperCase()}`
-                      : `DIFFERENTIAL IMPACT & ROI BY ${dimensionTabs.find((d) => d.key === benefitDimension)?.shortLabel.toUpperCase()}`}
-                  </span>
-                  <span>{benefitGroups.length} GRUPOS</span>
-                </div>
+              <ExpandableCard
+                lang={lang}
+                modalTitle={
+                  lang === 'es'
+                    ? `Impacto Diferencial & ROI por ${dimensionTabs.find((d) => d.key === benefitDimension)?.shortLabel}`
+                    : `Differential Impact & ROI by ${dimensionTabs.find((d) => d.key === benefitDimension)?.shortLabel}`
+                }
+                title={
+                  lang === 'es'
+                    ? `IMPACTO DIFERENCIAL & ROI POR ${dimensionTabs.find((d) => d.key === benefitDimension)?.shortLabel.toUpperCase()}`
+                    : `DIFFERENTIAL IMPACT & ROI BY ${dimensionTabs.find((d) => d.key === benefitDimension)?.shortLabel.toUpperCase()}`
+                }
+                badge={`${benefitGroups.length} GRUPOS`}
+              >
                 <div className="tech-table-wrap">
                   <table className="tech-table">
                     <thead>
@@ -1222,7 +1263,7 @@ export function ModelDetailPage({
                       </tr>
                     </thead>
                     <tbody>
-                      {benefitModel.current.perGroup.map((row) => {
+                      {benefitRoiPag.pageItems.map((row) => {
                         const isFocused = focusedBenefitGroupId === row.group.id;
                         return (
                           <tr
@@ -1276,7 +1317,19 @@ export function ModelDetailPage({
                     </tbody>
                   </table>
                 </div>
-              </div>
+                <TablePagination
+                  lang={lang}
+                  page={benefitRoiPag.page}
+                  pageSize={benefitRoiPag.pageSize}
+                  totalItems={benefitRoiPag.totalItems}
+                  totalPages={benefitRoiPag.totalPages}
+                  startIndex={benefitRoiPag.startIndex}
+                  endIndex={benefitRoiPag.endIndex}
+                  onPageChange={benefitRoiPag.setPage}
+                  onPageSizeChange={benefitRoiPag.setPageSize}
+                  itemLabel={{ es: 'grupos', en: 'groups' }}
+                />
+              </ExpandableCard>
             </div>
           </div>
         </>
@@ -1549,19 +1602,28 @@ export function ModelDetailPage({
                 </div>
               </div>
 
-              <div className="hud-panel">
-                <div className="hud-title">
-                  <span>
-                    {segDimension === 'segment'
-                      ? lang === 'es'
-                        ? 'PERFILAMIENTO DE SEGMENTOS & COMPOSICIÓN POR COHORTES'
-                        : 'SEGMENT PROFILES & COHORT COMPOSITION'
-                      : lang === 'es'
-                      ? `PERFILAMIENTO POR COHORTE (${dimensionTabs.find((d) => d.key === segDimension)?.shortLabel.toUpperCase()}) & MIX DE SEGMENTOS`
-                      : `COHORT PROFILES & LATENT SEGMENT MIX`}
-                  </span>
-                  <span>{segDimension === 'segment' ? 'K-MEANS + COHORTES' : 'COHORTE + K-MEANS'}</span>
-                </div>
+              <ExpandableCard
+                lang={lang}
+                modalTitle={
+                  segDimension === 'segment'
+                    ? lang === 'es'
+                      ? 'Perfilamiento de Segmentos & Composición por Cohortes'
+                      : 'Segment Profiles & Cohort Composition'
+                    : lang === 'es'
+                    ? `Perfilamiento por Cohorte (${dimensionTabs.find((d) => d.key === segDimension)?.shortLabel})`
+                    : 'Cohort Profiles & Latent Segment Mix'
+                }
+                title={
+                  segDimension === 'segment'
+                    ? lang === 'es'
+                      ? 'PERFILAMIENTO DE SEGMENTOS & COMPOSICIÓN POR COHORTES'
+                      : 'SEGMENT PROFILES & COHORT COMPOSITION'
+                    : lang === 'es'
+                    ? `PERFILAMIENTO POR COHORTE (${dimensionTabs.find((d) => d.key === segDimension)?.shortLabel.toUpperCase()}) & MIX DE SEGMENTOS`
+                    : `COHORT PROFILES & LATENT SEGMENT MIX`
+                }
+                badge={segDimension === 'segment' ? 'K-MEANS + COHORTES' : 'COHORTE + K-MEANS'}
+              >
                 <div className="tech-table-wrap">
                   <table className="tech-table">
                     <thead>
@@ -1590,7 +1652,7 @@ export function ModelDetailPage({
                       </tr>
                     </thead>
                     <tbody>
-                      {segGroups.map((grp) => (
+                      {segProfilesPag.pageItems.map((grp) => (
                         <tr key={grp.id}>
                           <td>
                             <div style={{ fontWeight: 700 }}>{grp.name}</div>
@@ -1639,7 +1701,19 @@ export function ModelDetailPage({
                     </tbody>
                   </table>
                 </div>
-              </div>
+                <TablePagination
+                  lang={lang}
+                  page={segProfilesPag.page}
+                  pageSize={segProfilesPag.pageSize}
+                  totalItems={segProfilesPag.totalItems}
+                  totalPages={segProfilesPag.totalPages}
+                  startIndex={segProfilesPag.startIndex}
+                  endIndex={segProfilesPag.endIndex}
+                  onPageChange={segProfilesPag.setPage}
+                  onPageSizeChange={segProfilesPag.setPageSize}
+                  itemLabel={{ es: 'grupos', en: 'groups' }}
+                />
+              </ExpandableCard>
             </div>
           </div>
         </>
@@ -1895,14 +1969,17 @@ export function ModelDetailPage({
                 </div>
               </div>
 
-              <div className="hud-panel">
-                <div className="hud-title">
-                  <span>
+              <ExpandableCard
+                lang={lang}
+                modalTitle={t.wfTitle}
+                title={
+                  <>
                     {t.wfTitle}
                     {selectedEbitdaGroup ? ` · ${selectedEbitdaGroup.name.toUpperCase()}` : ''}
-                  </span>
-                  <span>{activeClient.exitMultiple}x EV/EBITDA</span>
-                </div>
+                  </>
+                }
+                badge={`${activeClient.exitMultiple}x EV/EBITDA`}
+              >
 
                 {(() => {
                   const w = 640;
@@ -2036,7 +2113,7 @@ export function ModelDetailPage({
                     })}
                   </div>
                 </div>
-              </div>
+              </ExpandableCard>
             </div>
           </div>
         </>

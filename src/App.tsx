@@ -1,6 +1,16 @@
 import { onAuthStateChanged, type User } from 'firebase/auth';
-import { ArrowLeft, ArrowUpRight, ChevronDown, LogOut, Moon, ShieldCheck, Sun } from 'lucide-react';
-import { useCallback, useEffect, useRef, useState, type MouseEvent } from 'react';
+import {
+  ArrowLeft,
+  ArrowUpRight,
+  ChevronDown,
+  LogOut,
+  Menu,
+  Moon,
+  ShieldCheck,
+  Sun,
+  X,
+} from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
 import { AccessControlModal } from './components/AccessControlModal';
 import { AuthGate } from './components/AuthGate';
 import { FooterGlobeCanvas } from './components/FooterGlobeCanvas';
@@ -81,8 +91,12 @@ const pillarToRoute: Record<string, PageRoute> = {
 export default function App() {
   const [lang, setLang] = useState<Language>('es');
   const [theme, setTheme] = useState<ThemeMode>(() => {
-    const saved = localStorage.getItem('462_theme');
-    return saved === 'light' ? 'light' : 'dark';
+    try {
+      const saved = localStorage.getItem('462_theme');
+      return saved === 'light' ? 'light' : 'dark';
+    } catch {
+      return 'dark';
+    }
   });
   const [activePage, setActivePage] = useState<PageRoute>('landing');
   const [clients, setClients] = useState<ClientDatasetProfile[]>(clientPresets);
@@ -103,6 +117,7 @@ export default function App() {
   });
   const [selectedAgendaIdx, setSelectedAgendaIdx] = useState<number>(0);
   const [modelsMenuOpen, setModelsMenuOpen] = useState<boolean>(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState<boolean>(false);
   const [authReady, setAuthReady] = useState<boolean>(false);
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [accessStatus, setAccessStatus] = useState<AuthAccessStatus | null>(null);
@@ -122,8 +137,10 @@ export default function App() {
 
   const t = translations[lang];
   const activeClient = clients.find((c) => c.id === activeClientId) || clients[0];
-  const activeRecords =
-    recordsByClient[activeClient.id] || generateSyntheticDataset(activeClient, 40);
+  const activeRecords = useMemo(
+    () => recordsByClient[activeClient.id] || generateSyntheticDataset(activeClient, 40),
+    [recordsByClient, activeClient]
+  );
   const activePillar = agendaPillars[selectedAgendaIdx];
   const canEditWorkspaces =
     Boolean(currentUser) &&
@@ -142,7 +159,11 @@ export default function App() {
     const root = document.documentElement;
     root.classList.remove('dark', 'light');
     root.classList.add(theme);
-    localStorage.setItem('462_theme', theme);
+    try {
+      localStorage.setItem('462_theme', theme);
+    } catch {
+      // ignore storage errors
+    }
   }, [theme]);
 
   const refreshAccessForUser = useCallback(async (user: User) => {
@@ -239,6 +260,7 @@ export default function App() {
     const handleOutside = (evt: globalThis.MouseEvent) => {
       if (dropdownRef.current && !dropdownRef.current.contains(evt.target as Node)) {
         setModelsMenuOpen(false);
+        setMobileMenuOpen(false);
       }
       if (userMenuRef.current && !userMenuRef.current.contains(evt.target as Node)) {
         setUserMenuOpen(false);
@@ -247,6 +269,7 @@ export default function App() {
     const handleKey = (evt: KeyboardEvent) => {
       if (evt.key === 'Escape') {
         setModelsMenuOpen(false);
+        setMobileMenuOpen(false);
         setUserMenuOpen(false);
       }
     };
@@ -261,6 +284,7 @@ export default function App() {
   const navigateTo = useCallback((route: PageRoute) => {
     setActivePage(route);
     setModelsMenuOpen(false);
+    setMobileMenuOpen(false);
     window.scrollTo({ top: 0, behavior: 'auto' });
   }, []);
 
@@ -643,7 +667,7 @@ export default function App() {
                 title={t.themeDark}
               >
                 <Moon size={13} />
-                <span>{t.themeDark}</span>
+                <span className="nav-theme-label">{t.themeDark}</span>
               </button>
               <button
                 type="button"
@@ -652,7 +676,7 @@ export default function App() {
                 title={t.themeLight}
               >
                 <Sun size={13} />
-                <span>{t.themeLight}</span>
+                <span className="nav-theme-label">{t.themeLight}</span>
               </button>
             </div>
 
@@ -722,7 +746,7 @@ export default function App() {
                   </span>
                 )}
                 <span
-                  className="font-mono-tech"
+                  className="font-mono-tech nav-theme-label"
                   style={{
                     fontSize: '0.7rem',
                     fontWeight: 700,
@@ -742,7 +766,7 @@ export default function App() {
                     position: 'absolute',
                     right: 0,
                     top: 'calc(100% + 8px)',
-                    width: '260px',
+                    width: 'min(260px, calc(100vw - 1.5rem))',
                     background: 'var(--bg-card)',
                     border: '1px solid var(--border-strong)',
                     borderRadius: '10px',
@@ -841,8 +865,78 @@ export default function App() {
                 </div>
               )}
             </div>
+
+            <button
+              type="button"
+              className="mobile-menu-btn"
+              aria-label={lang === 'es' ? 'Menú de navegación' : 'Navigation menu'}
+              aria-expanded={mobileMenuOpen}
+              onClick={() => {
+                setMobileMenuOpen((open) => !open);
+                setModelsMenuOpen(false);
+              }}
+            >
+              {mobileMenuOpen ? <X size={18} /> : <Menu size={18} />}
+            </button>
           </div>
         </div>
+
+        {mobileMenuOpen && (
+          <div className="mobile-nav-drawer" role="navigation" aria-label={lang === 'es' ? 'Navegación móvil' : 'Mobile navigation'}>
+            <div className="site-container">
+              <div className="mobile-nav-links">
+                <button
+                  type="button"
+                  className={`nav-route-btn ${activePage === 'landing' ? 'active' : ''}`}
+                  onClick={() => navigateTo('landing')}
+                >
+                  {lang === 'es' ? 'Inicio' : 'Home'}
+                </button>
+                <button
+                  type="button"
+                  className={`nav-route-btn ${activePage === 'data' ? 'active' : ''}`}
+                  onClick={() => navigateTo('data')}
+                >
+                  {lang === 'es' ? 'Datos Clientes' : 'Clients & Data'}
+                </button>
+                <button
+                  type="button"
+                  className={`nav-route-btn ${activePage === 'segmentation' ? 'active' : ''}`}
+                  onClick={() => navigateTo('segmentation')}
+                >
+                  {lang === 'es' ? 'Segmentos' : 'Segments'}
+                </button>
+                <button
+                  type="button"
+                  className={`nav-route-btn ${activePage === 'general' ? 'active' : ''}`}
+                  onClick={() => navigateTo('general')}
+                >
+                  {lang === 'es' ? 'Análisis General' : 'General Analysis'}
+                </button>
+              </div>
+              <div className="font-mono-tech" style={{ fontSize: '0.65rem', color: 'var(--text-muted)', marginBottom: '0.5rem', letterSpacing: '0.09em' }}>
+                {lang === 'es' ? 'MODELOS CUANTITATIVOS' : 'QUANTITATIVE MODELS'}
+              </div>
+              <div className="nav-models-grid">
+                {modelMenuItems.map((item, idx) => (
+                  <button
+                    key={item.route}
+                    type="button"
+                    className={`nav-models-item ${activePage === item.route ? 'active' : ''}`}
+                    onClick={() => navigateTo(item.route)}
+                  >
+                    <div className="nav-models-item-top">
+                      <span>{String(idx + 1).padStart(2, '0')}</span>
+                      {activePage === item.route && <span>●</span>}
+                    </div>
+                    <span className="nav-models-item-title">{item.label}</span>
+                    <span className="nav-models-item-sub">{item.desc}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
 
         {modelsMenuOpen && (
           <div className="nav-models-drawer" role="menu" aria-label={lang === 'es' ? 'Modelos Cuantitativos' : 'Quantitative Models'}>

@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useState, type ChangeEvent } from 'react';
+import { ExpandableCard } from '../components/ExpandableCard';
 import { ReportHeader } from '../components/ReportHeader';
 import { ScopeFilterBar } from '../components/ScopeFilterBar';
 import { SimulationDiagnosis } from '../components/SimulationDiagnosis';
+import { TablePagination, useTablePagination } from '../components/TablePagination';
 import {
   type ClientDatasetProfile,
   type Language,
@@ -438,6 +440,8 @@ export function DiscreteChoicePage({
     targetPop,
     retainedValue,
   ]);
+
+  const altPag = useTablePagination(choiceResults.withProbs, 5, `${activeClient.id}-${segmentKey}`);
 
   const latestCrmPayload = useMemo(
     () => ({
@@ -905,15 +909,18 @@ export function DiscreteChoicePage({
             }}
           >
             {/* 02 HORIZONTAL BAR CHART: CHOICE SHARE */}
-            <div className="hud-panel col-span-12 lg:col-span-7">
-              <div className="hud-title">
-                <span>
+            <ExpandableCard
+              lang={lang}
+              className="col-span-12 lg:col-span-7"
+              modalTitle={lang === 'es' ? 'Cuota de Elección por Alternativa (%)' : 'Choice Share by Alternative (%)'}
+              title={
+                <>
                   <strong style={{ color: 'var(--coral)', marginRight: '0.4rem' }}>02</strong>
                   {lang === 'es' ? 'CUOTA DE ELECCIÓN POR ALTERNATIVA (%)' : 'CHOICE SHARE BY ALTERNATIVE (%)'}
-                </span>
-                <span>MULTINOMIAL LOGIT</span>
-              </div>
-
+                </>
+              }
+              badge="MULTINOMIAL LOGIT"
+            >
               <svg viewBox="0 0 560 250" style={{ width: '100%', height: '255px', display: 'block' }}>
                 {[0, 0.25, 0.5, 0.75, 1].map((frac) => {
                   const tickVal = Math.round(frac * maxProbPct);
@@ -968,18 +975,21 @@ export function DiscreteChoicePage({
                   );
                 })}
               </svg>
-            </div>
+            </ExpandableCard>
 
             {/* 03 UTILITY VS FRICTION PENALTY */}
-            <div className="hud-panel col-span-12 lg:col-span-5">
-              <div className="hud-title">
-                <span>
+            <ExpandableCard
+              lang={lang}
+              className="col-span-12 lg:col-span-5"
+              modalTitle={lang === 'es' ? 'Utilidad vs. Fricción' : 'Utility vs. Friction'}
+              title={
+                <>
                   <strong style={{ color: 'var(--coral)', marginRight: '0.4rem' }}>03</strong>
                   {lang === 'es' ? 'UTILIDAD VS. FRICCIÓN' : 'UTILITY VS. FRICTION'}
-                </span>
-                <span>{lang === 'es' ? 'POR ALTERNATIVA' : 'BY OPTION'}</span>
-              </div>
-
+                </>
+              }
+              badge={lang === 'es' ? 'POR ALTERNATIVA' : 'BY OPTION'}
+            >
               <svg viewBox="0 0 380 250" style={{ width: '100%', height: '235px', display: 'block' }}>
                 {[0, 0.25, 0.5, 0.75, 1].map((frac) => {
                   const tickVal = (frac * maxUtilAxis).toFixed(1);
@@ -1050,21 +1060,27 @@ export function DiscreteChoicePage({
                   ■ {lang === 'es' ? 'Penalización Fricción' : 'Friction Penalty'}
                 </span>
               </div>
-            </div>
+            </ExpandableCard>
           </div>
 
           {/* 04 ALTERNATIVES TABLE */}
-          <div className="hud-panel">
-            <div className="hud-title">
-              <span>
+          <ExpandableCard
+            lang={lang}
+            modalTitle={
+              lang === 'es'
+                ? `Matriz de Alternativas de Beneficios (${activeClient.clientName.split('·')[0].split('—')[0].trim()})`
+                : `Benefit Alternatives Matrix (${activeClient.clientName.split('·')[0].split('—')[0].trim()})`
+            }
+            title={
+              <>
                 <strong style={{ color: 'var(--coral)', marginRight: '0.4rem' }}>04</strong>
                 {lang === 'es'
                   ? `MATRIZ DE ALTERNATIVAS DE BENEFICIOS (${activeClient.clientName.split('·')[0].split('—')[0].trim()})`
                   : `BENEFIT ALTERNATIVES MATRIX (${activeClient.clientName.split('·')[0].split('—')[0].trim()})`}
-              </span>
-              <span>Vj · Pj · DEMANDA · COSTO</span>
-            </div>
-
+              </>
+            }
+            badge="Vj · Pj · DEMANDA · COSTO"
+          >
             <div className="tech-table-wrap">
               <table className="tech-table">
                 <thead>
@@ -1078,7 +1094,7 @@ export function DiscreteChoicePage({
                   </tr>
                 </thead>
                 <tbody>
-                  {choiceResults.withProbs.map((item) => {
+                  {altPag.pageItems.map((item) => {
                     const isTop = item.id === choiceResults.topOpt.id;
                     const isNoAct = item.id === 'no_activar';
                     return (
@@ -1105,26 +1121,41 @@ export function DiscreteChoicePage({
                 </tbody>
               </table>
             </div>
+            <TablePagination
+              lang={lang}
+              page={altPag.page}
+              pageSize={altPag.pageSize}
+              totalItems={altPag.totalItems}
+              totalPages={altPag.totalPages}
+              startIndex={altPag.startIndex}
+              endIndex={altPag.endIndex}
+              onPageChange={altPag.setPage}
+              onPageSizeChange={altPag.setPageSize}
+              pageSizeOptions={[5, 10]}
+              itemLabel={{ es: 'alternativas', en: 'alternatives' }}
+            />
 
             <p style={{ fontSize: '0.74rem', color: 'var(--text-silver)', marginTop: '0.65rem', lineHeight: 1.45 }}>
               {lang === 'es'
                 ? 'Aplicación en encuestas y focus groups: Estos parámetros iniciales sirven para diseñar las tarjetas de elección discreta (choice cards) en campo y calibrar βv, βc y la penalización por fricción.'
                 : 'Survey & focus group application: Use these priors to construct field choice cards and calibrate βv, βc, and activation friction penalties.'}
             </p>
-          </div>
+          </ExpandableCard>
 
           {/* 05 CRM INTEGRATION PAYLOAD */}
-          <div className="hud-panel">
-            <div className="hud-title">
-              <span>
+          <ExpandableCard
+            lang={lang}
+            modalTitle={lang === 'es' ? 'Integración CRM / Control de Gestión' : 'CRM / Control Module Integration Payload'}
+            title={
+              <>
                 <strong style={{ color: 'var(--coral)', marginRight: '0.4rem' }}>05</strong>
                 {lang === 'es'
                   ? 'INTEGRACIÓN CRM / CONTROL DE GESTIÓN (MÓDULO PREDICTIVO)'
                   : 'CRM / CONTROL MODULE INTEGRATION PAYLOAD'}
-              </span>
-              <span>JSON · 46y2/control_de_proyectos</span>
-            </div>
-
+              </>
+            }
+            badge="JSON · 46y2/control_de_proyectos"
+          >
             <div
               className="font-mono-tech"
               style={{
@@ -1171,7 +1202,7 @@ export function DiscreteChoicePage({
             >
               {JSON.stringify(latestCrmPayload, null, 2)}
             </pre>
-          </div>
+          </ExpandableCard>
         </div>
       </div>
 

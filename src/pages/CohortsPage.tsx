@@ -1,6 +1,8 @@
 import { Fragment, useEffect, useMemo, useState, type ChangeEvent, type MouseEvent } from 'react';
+import { ExpandableCard } from '../components/ExpandableCard';
 import { ReportHeader } from '../components/ReportHeader';
 import { SimulationDiagnosis } from '../components/SimulationDiagnosis';
+import { TablePagination, useTablePagination } from '../components/TablePagination';
 import {
   type ClientDatasetProfile,
   type Language,
@@ -754,6 +756,17 @@ export function CohortsPage({
       })
       .filter((g): g is ComputedCohortGroup => g !== null);
   }, [isTwoLevelView, computedGroups, normalizedQuery]);
+
+  const groupsPag = useTablePagination(
+    filteredGroups,
+    5,
+    `${activeClient.id}-${view}-${normalizedQuery}`
+  );
+  const leavesPag = useTablePagination(
+    computedLeaves,
+    10,
+    `${activeClient.id}-${view}`
+  );
 
   // Determine active leaves for KPI & Survival Curve (NEVER double-counting parents + children)
   const activeLeaves = useMemo<ComputedCohortLeaf[]>(() => {
@@ -1688,9 +1701,25 @@ export function CohortsPage({
         }}
       >
         {/* LEFT PANEL: 7/12 ON WIDE SCREENS */}
-        <section
-          className="hud-panel col-span-12 xl:col-span-7"
+        <ExpandableCard
+          lang={lang}
+          className="col-span-12 xl:col-span-7"
           style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}
+          modalTitle={
+            lang === 'es'
+              ? 'Matriz de Retención por Cohortes (2 Niveles · M1–M12)'
+              : '2-Level Cohort Retention Heatmap (M1–M12)'
+          }
+          title={
+            lang === 'es'
+              ? 'MATRIZ DE RETENCIÓN POR COHORTES (2 NIVELES · M1–M12)'
+              : '2-LEVEL COHORT RETENTION HEATMAP (M1–M12)'
+          }
+          badge={
+            isTwoLevelView
+              ? `${filteredGroups.length} ${lang === 'es' ? 'GRUPOS' : 'GROUPS'}`
+              : `${computedLeaves.length} ${lang === 'es' ? 'COHORTES' : 'COHORTS'}`
+          }
         >
           <div>
             <div
@@ -1704,15 +1733,7 @@ export function CohortsPage({
               }}
             >
               <div>
-                <h2
-                  className="font-display"
-                  style={{ fontSize: '1.35rem', color: 'var(--text-white)', lineHeight: 1.05 }}
-                >
-                  {lang === 'es'
-                    ? 'MATRIZ DE RETENCIÓN POR COHORTES (2 NIVELES · M1–M12)'
-                    : '2-LEVEL COHORT RETENTION HEATMAP (M1–M12)'}
-                </h2>
-                <p style={{ fontSize: '0.76rem', color: 'var(--text-muted)', marginTop: '0.2rem' }}>
+                <p style={{ fontSize: '0.76rem', color: 'var(--text-muted)', margin: 0 }}>
                   {isTwoLevelView
                     ? lang === 'es'
                       ? 'Nivel 1 (Agrupador) expandible a Nivel 2 (Carreras) · Clic en fila para aislar en KPIs y curva'
@@ -1853,7 +1874,7 @@ export function CohortsPage({
                 </thead>
                 <tbody>
                   {isTwoLevelView
-                    ? filteredGroups.map((grp) => {
+                    ? groupsPag.pageItems.map((grp) => {
                         const expanded = isGroupExpanded(grp.id);
                         const isGrpSelected = selectedCohortId === grp.id;
                         const isGrpDimmed =
@@ -2175,7 +2196,7 @@ export function CohortsPage({
                           </Fragment>
                         );
                       })
-                    : computedLeaves.map((row) => {
+                    : leavesPag.pageItems.map((row) => {
                         const isSelected = selectedCohortId === row.id;
                         const isDimmed = selectedCohortId !== null && !isSelected;
                         return (
@@ -2304,6 +2325,35 @@ export function CohortsPage({
                 </tbody>
               </table>
             </div>
+            {isTwoLevelView ? (
+              <TablePagination
+                lang={lang}
+                page={groupsPag.page}
+                pageSize={groupsPag.pageSize}
+                totalItems={groupsPag.totalItems}
+                totalPages={groupsPag.totalPages}
+                startIndex={groupsPag.startIndex}
+                endIndex={groupsPag.endIndex}
+                onPageChange={groupsPag.setPage}
+                onPageSizeChange={groupsPag.setPageSize}
+                pageSizeOptions={[5, 10, 25]}
+                itemLabel={{ es: 'grupos', en: 'groups' }}
+              />
+            ) : (
+              <TablePagination
+                lang={lang}
+                page={leavesPag.page}
+                pageSize={leavesPag.pageSize}
+                totalItems={leavesPag.totalItems}
+                totalPages={leavesPag.totalPages}
+                startIndex={leavesPag.startIndex}
+                endIndex={leavesPag.endIndex}
+                onPageChange={leavesPag.setPage}
+                onPageSizeChange={leavesPag.setPageSize}
+                pageSizeOptions={[5, 10, 25]}
+                itemLabel={{ es: 'cohortes', en: 'cohorts' }}
+              />
+            )}
           </div>
 
           <div
@@ -2352,30 +2402,30 @@ export function CohortsPage({
               ({lang === 'es' ? '1er Año' : 'Year 1'})
             </div>
           </div>
-        </section>
+        </ExpandableCard>
 
         {/* RIGHT PANEL: 5/12 ON WIDE SCREENS (05 2x2 CHURN SUB-CHARTS) */}
-        <section
-          className="hud-panel col-span-12 xl:col-span-5"
+        <ExpandableCard
+          lang={lang}
+          className="col-span-12 xl:col-span-5"
           style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}
+          modalTitle={
+            lang === 'es'
+              ? 'Segmentación y Simulación de Churn (M0–M24)'
+              : 'Churn Segmentation & Simulation (M0–M24)'
+          }
+          title={
+            <>
+              <strong style={{ color: 'var(--coral)', marginRight: '0.45rem' }}>05</strong>
+              {lang === 'es' ? 'SEGMENTACIÓN Y SIMULACIÓN DE CHURN' : 'CHURN SEGMENTATION & SIMULATION'}
+            </>
+          }
+          badge="M0–M24"
         >
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem', marginBottom: '0.9rem' }}>
-            <span className="font-display" style={{ fontSize: '2.25rem', lineHeight: 0.9, color: 'var(--coral)' }}>
-              05
-            </span>
-            <div>
-              <h2
-                className="font-display"
-                style={{ fontSize: '1.3rem', color: 'var(--text-white)', lineHeight: 1.02 }}
-              >
-                {lang === 'es' ? 'SEGMENTACIÓN Y SIMULACIÓN DE CHURN' : 'CHURN SEGMENTATION & SIMULATION'}
-              </h2>
-              <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)' }}>
-                {lang === 'es'
-                  ? 'Desglose multidimensional & proyección Montecarlo M0–M24'
-                  : 'Multidimensional split & Monte Carlo projection M0–M24'}
-              </div>
-            </div>
+          <div style={{ fontSize: '0.74rem', color: 'var(--text-muted)', marginBottom: '0.85rem' }}>
+            {lang === 'es'
+              ? 'Desglose multidimensional & proyección Montecarlo M0–M24'
+              : 'Multidimensional split & Monte Carlo projection M0–M24'}
           </div>
 
           <div
@@ -2715,7 +2765,7 @@ export function CohortsPage({
               </svg>
             </div>
           </div>
-        </section>
+        </ExpandableCard>
       </div>
 
       <SimulationDiagnosis

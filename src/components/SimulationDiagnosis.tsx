@@ -1,4 +1,5 @@
 import type { Language } from '../data/advisoryData';
+import { ExpandableCard } from './ExpandableCard';
 
 export type DiagnosticTone = 'emerald' | 'coral' | 'neutral';
 
@@ -62,28 +63,18 @@ export function SimulationDiagnosis({
     return 'var(--slate-6)';
   };
 
+  const titleText =
+    lang === 'es'
+      ? `Diagnóstico Ejecutivo de la Simulación · ${modelName}`
+      : `Executive Simulation Diagnosis · ${modelName}`;
+
   return (
-    <section
-      className="hud-panel exec-diag-panel"
-      aria-label={
-        lang === 'es'
-          ? `Diagnóstico ejecutivo · ${modelName}`
-          : `Executive diagnosis · ${modelName}`
-      }
-    >
-      <div
-        className="hud-title"
-        style={{
-          borderBottom: '1px solid var(--border-hairline)',
-          paddingBottom: '0.7rem',
-          flexWrap: 'wrap',
-        }}
-      >
-        <span style={{ color: 'var(--text-white)' }}>
-          {lang === 'es'
-            ? `Diagnóstico Ejecutivo de la Simulación · ${modelName}`
-            : `Executive Simulation Diagnosis · ${modelName}`}
-        </span>
+    <ExpandableCard
+      lang={lang}
+      className="exec-diag-panel"
+      modalTitle={titleText}
+      title={<span style={{ color: 'var(--text-white)' }}>{titleText}</span>}
+      badge={
         <span
           className="font-mono-tech"
           style={{
@@ -95,14 +86,15 @@ export function SimulationDiagnosis({
         >
           {verdictLabel}
         </span>
-      </div>
-
+      }
+    >
       <p
         style={{
           fontSize: '0.84rem',
           color: 'var(--text-silver)',
           lineHeight: 1.58,
           margin: '0 0 1rem 0',
+          paddingTop: '0.25rem',
         }}
       >
         {executiveSummary}
@@ -213,6 +205,6 @@ export function SimulationDiagnosis({
           </button>
         </div>
       )}
-    </section>
+    </ExpandableCard>
   );
 }

@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
+import { ExpandableCard } from '../components/ExpandableCard';
 import { ReportHeader } from '../components/ReportHeader';
 import { ScopeFilterBar } from '../components/ScopeFilterBar';
+import { TablePagination, useTablePagination } from '../components/TablePagination';
 import type { ClientDatasetProfile, Language, SyntheticRecord, ThemeMode } from '../data/advisoryData';
 import type { PageRoute } from '../App';
 import {
@@ -67,6 +69,11 @@ export function GeneralAnalysisPage({
   const report = useMemo(
     () => computeCrossModelSynthesis(scopedClient, scopedRecords, checkedIds, lang),
     [scopedClient, scopedRecords, checkedIds, lang]
+  );
+  const matrixPag = useTablePagination(
+    report.matrixRows,
+    10,
+    `${activeClient.id}-${scopeDim}-${scopeGroupId}`
   );
 
   const isLight = theme === 'light';
@@ -348,17 +355,24 @@ export function GeneralAnalysisPage({
       </div>
 
       {/* 10-Model Consolidated Consistency Table */}
-      <div className="hud-panel" style={{ marginBottom: '1.25rem' }}>
-        <div className="hud-title">
+      <ExpandableCard
+        lang={lang}
+        style={{ marginBottom: '1.25rem' }}
+        modalTitle={
+          lang === 'es'
+            ? 'Tablero Integrado de Resultados (10 Modelos Estocásticos)'
+            : 'Consolidated Model Results Matrix (10 Models)'
+        }
+        title={
           <span style={{ color: 'var(--text-white)' }}>
             <strong style={{ color: 'var(--coral)', marginRight: '0.45rem' }}>02</strong>
             {lang === 'es'
               ? 'TABLERO INTEGRADO DE RESULTADOS (10 MODELOS ESTOCÁSTICOS)'
               : 'CONSOLIDATED MODEL RESULTS MATRIX (10 MODELS)'}
           </span>
-          <span>{activeClient.currency} · LIVE ENGINE</span>
-        </div>
-
+        }
+        badge={`${activeClient.currency} · LIVE ENGINE`}
+      >
         <div className="tech-table-wrap">
           <table className="tech-table">
             <thead>
@@ -374,7 +388,7 @@ export function GeneralAnalysisPage({
               </tr>
             </thead>
             <tbody>
-              {report.matrixRows.map((row) => (
+              {matrixPag.pageItems.map((row) => (
                 <tr key={row.id}>
                   <td className="font-mono-tech" style={{ color: 'var(--coral)', fontWeight: 700 }}>
                     {row.code}
@@ -416,7 +430,20 @@ export function GeneralAnalysisPage({
             </tbody>
           </table>
         </div>
-      </div>
+        <TablePagination
+          lang={lang}
+          page={matrixPag.page}
+          pageSize={matrixPag.pageSize}
+          totalItems={matrixPag.totalItems}
+          totalPages={matrixPag.totalPages}
+          startIndex={matrixPag.startIndex}
+          endIndex={matrixPag.endIndex}
+          onPageChange={matrixPag.setPage}
+          onPageSizeChange={matrixPag.setPageSize}
+          pageSizeOptions={[5, 10]}
+          itemLabel={{ es: 'modelos', en: 'models' }}
+        />
+      </ExpandableCard>
 
       {/* Cross-Model Coupling: Adoption x Operations AND Trajectory x Uncertainty */}
       <div
@@ -548,15 +575,18 @@ export function GeneralAnalysisPage({
           marginBottom: '1.25rem',
         }}
       >
-        <div className="hud-panel col-span-12 lg:col-span-6">
-          <div className="hud-title">
+        <ExpandableCard
+          lang={lang}
+          className="col-span-12 lg:col-span-6"
+          modalTitle={lang === 'es' ? 'Riesgos Sistémicos Integrados' : 'Integrated Systemic Risks'}
+          title={
             <span style={{ color: 'var(--text-white)' }}>
               <strong style={{ color: 'var(--coral)', marginRight: '0.45rem' }}>05</strong>
               {lang === 'es' ? 'RIESGOS SISTÉMICOS INTEGRADOS' : 'INTEGRATED SYSTEMIC RISKS'}
             </span>
-            <span>CROSS-MODEL GUARDRAILS</span>
-          </div>
-
+          }
+          badge="CROSS-MODEL GUARDRAILS"
+        >
           <div className="exec-diag-item-list">
             {report.risks.map((rk) => (
               <div key={rk.title} className="exec-diag-item">
@@ -581,17 +611,20 @@ export function GeneralAnalysisPage({
               </div>
             ))}
           </div>
-        </div>
+        </ExpandableCard>
 
-        <div className="hud-panel col-span-12 lg:col-span-6">
-          <div className="hud-title">
+        <ExpandableCard
+          lang={lang}
+          className="col-span-12 lg:col-span-6"
+          modalTitle={lang === 'es' ? 'Propuestas de Valor Priorizadas' : 'Prioritized Value Proposals'}
+          title={
             <span style={{ color: 'var(--text-white)' }}>
               <strong style={{ color: 'var(--coral)', marginRight: '0.45rem' }}>06</strong>
               {lang === 'es' ? 'PROPUESTAS DE VALOR PRIORIZADAS' : 'PRIORITIZED VALUE PROPOSALS'}
             </span>
-            <span>ROADMAP P1 → P3</span>
-          </div>
-
+          }
+          badge="ROADMAP P1 → P3"
+        >
           <div className="exec-diag-item-list">
             {report.proposals.map((prop) => (
               <div key={prop.priority} className="exec-diag-item">
@@ -614,19 +647,21 @@ export function GeneralAnalysisPage({
               </div>
             ))}
           </div>
-        </div>
+        </ExpandableCard>
       </div>
 
       {/* CRM Payload Block */}
-      <div className="hud-panel">
-        <div className="hud-title">
+      <ExpandableCard
+        lang={lang}
+        modalTitle={lang === 'es' ? 'Contrato Consolidado CRM / Control' : 'Consolidated CRM / Control Contract'}
+        title={
           <span style={{ color: 'var(--text-white)' }}>
             <strong style={{ color: 'var(--coral)', marginRight: '0.45rem' }}>07</strong>
             {lang === 'es' ? 'CONTRATO CONSOLIDADO CRM / CONTROL' : 'CONSOLIDATED CRM / CONTROL CONTRACT'}
           </span>
-          <span>46y2/control_de_proyectos</span>
-        </div>
-
+        }
+        badge="46y2/control_de_proyectos"
+      >
         <div
           className="font-mono-tech"
           style={{
@@ -671,7 +706,7 @@ export function GeneralAnalysisPage({
         >
           {JSON.stringify(crmPayload, null, 2)}
         </pre>
-      </div>
+      </ExpandableCard>
     </div>
   );
 }

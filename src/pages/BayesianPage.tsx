@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useState, type ChangeEvent } from 'react';
+import { ExpandableCard } from '../components/ExpandableCard';
 import { ReportHeader } from '../components/ReportHeader';
 import { ScopeFilterBar } from '../components/ScopeFilterBar';
 import { SimulationDiagnosis } from '../components/SimulationDiagnosis';
+import { TablePagination, useTablePagination } from '../components/TablePagination';
 import {
   type ClientDatasetProfile,
   type Language,
@@ -362,6 +364,8 @@ export function BayesianPage({
       uncertaintyCurve,
     };
   }, [metricDefaults, metricKey, sampleN, priorStrength, tauHetero, segmentsMeta, priorMean, obsMean, focusGroupId]);
+
+  const segRowsPag = useTablePagination(bayesianStats.segRows, 5, `${activeClient.id}-${metricKey}`);
 
   const latestCrmPayload = useMemo(
     () => ({
@@ -884,136 +888,145 @@ export function BayesianPage({
             }}
           >
             {/* 02 PRIOR VS POSTERIOR BY SEGMENT / COHORT */}
-            <div className="hud-panel col-span-12 lg:col-span-7" style={{ position: 'relative' }}>
-              <div className="hud-title">
-                <span>
+            <ExpandableCard
+              lang={lang}
+              className="col-span-12 lg:col-span-7"
+              modalTitle={
+                lang === 'es'
+                  ? `Prior vs. Posterior por ${activeDimLabel}`
+                  : `Prior vs. Posterior by ${activeDimLabel}`
+              }
+              title={
+                <>
                   <strong style={{ color: 'var(--coral)', marginRight: '0.4rem' }}>02</strong>
                   {lang === 'es'
                     ? `PRIOR VS. POSTERIOR POR ${activeDimLabel.toUpperCase()}`
                     : `PRIOR VS. POSTERIOR BY ${activeDimLabel.toUpperCase()}`}
-                </span>
-                <span>{lang === 'es' ? 'ESTIMACIÓN PUNTUAL' : 'POINT ESTIMATE'}</span>
+                </>
+              }
+              badge={lang === 'es' ? 'ESTIMACIÓN PUNTUAL' : 'POINT ESTIMATE'}
+            >
+              <div style={{ position: 'relative' }}>
+                <svg viewBox="0 0 560 250" style={{ width: '100%', height: '245px', display: 'block' }}>
+                  {[0, 0.25, 0.5, 0.75, 1].map((frac) => {
+                    const tickVal = Math.round(frac * maxBarVal);
+                    const y = 18 + 185 - frac * 185;
+                    return (
+                      <g key={frac}>
+                        <line x1="42" y1={y} x2="544" y2={y} stroke={svgGrid} strokeWidth="1" />
+                        <text x="36" y={y + 3} textAnchor="end" fill={svgMuted} fontFamily="JetBrains Mono" fontSize="9">
+                          {tickVal}
+                          {metricKey === 'uplift_ret' ? '' : '%'}
+                        </text>
+                      </g>
+                    );
+                  })}
+
+                  {bayesianStats.segRows.map((row, idx) => {
+                    const groupW = 502 / bayesianStats.segRows.length;
+                    const cx = 42 + idx * groupW + groupW / 2;
+                    const barW = Math.min(26, groupW * 0.28);
+                    const hPrior = Math.max(2, (row.segPrior / maxBarVal) * 185);
+                    const hPost = Math.max(2, (row.segPost / maxBarVal) * 185);
+                    const isHovered = hoverSegIdx === idx;
+                    return (
+                      <g
+                        key={row.id}
+                        style={{
+                          cursor: 'pointer',
+                          opacity: hoverSegIdx !== null && !isHovered ? 0.55 : 1,
+                        }}
+                        onMouseEnter={() => setHoverSegIdx(idx)}
+                        onMouseLeave={() => setHoverSegIdx(null)}
+                      >
+                        <rect
+                          x={cx - barW - 3}
+                          y={203 - hPrior}
+                          width={barW}
+                          height={hPrior}
+                          rx="3"
+                          fill={isLight ? 'rgba(255,84,62,0.75)' : 'rgba(255,84,62,0.55)'}
+                          stroke="#FF543E"
+                          strokeWidth="1"
+                        />
+                        <rect
+                          x={cx + 3}
+                          y={203 - hPost}
+                          width={barW}
+                          height={hPost}
+                          rx="3"
+                          fill={emeraldColor}
+                        />
+                        <text
+                          x={cx - barW / 2 - 3}
+                          y={198 - hPrior}
+                          textAnchor="middle"
+                          fill="#FF543E"
+                          fontFamily="JetBrains Mono"
+                          fontSize="8.5"
+                          fontWeight="700"
+                        >
+                          {row.segPrior.toFixed(1)}
+                        </text>
+                        <text
+                          x={cx + barW / 2 + 3}
+                          y={198 - hPost}
+                          textAnchor="middle"
+                          fill={emeraldColor}
+                          fontFamily="JetBrains Mono"
+                          fontSize="8.5"
+                          fontWeight="700"
+                        >
+                          {row.segPost.toFixed(1)}
+                        </text>
+                        <text
+                          x={cx}
+                          y="222"
+                          textAnchor="middle"
+                          fill={svgText}
+                          fontFamily="Plus Jakarta Sans"
+                          fontSize="9.5"
+                          fontWeight="600"
+                        >
+                          {row.shortLabel.slice(0, 15)}
+                        </text>
+                      </g>
+                    );
+                  })}
+                </svg>
+
+                {hoverSegIdx !== null && bayesianStats.segRows[hoverSegIdx] && (
+                  <div
+                    className="font-mono-tech"
+                    style={{
+                      position: 'absolute',
+                      top: '8px',
+                      right: '12px',
+                      background: tooltipBg,
+                      border: `1px solid ${tooltipBorder}`,
+                      padding: '0.45rem 0.65rem',
+                      borderRadius: '6px',
+                      fontSize: '0.68rem',
+                      color: svgText,
+                      pointerEvents: 'none',
+                    }}
+                  >
+                    <div>
+                      <strong>{bayesianStats.segRows[hoverSegIdx].name}</strong>
+                    </div>
+                    <div>
+                      Prior: {bayesianStats.segRows[hoverSegIdx].segPrior.toFixed(1)}
+                      {unitSuffix} · Campo: {bayesianStats.segRows[hoverSegIdx].segObs.toFixed(1)}
+                      {unitSuffix}
+                    </div>
+                    <div style={{ color: emeraldColor }}>
+                      Posterior: {bayesianStats.segRows[hoverSegIdx].segPost.toFixed(1)}
+                      {unitSuffix} (IC95: {bayesianStats.segRows[hoverSegIdx].icLow.toFixed(1)}–
+                      {bayesianStats.segRows[hoverSegIdx].icHigh.toFixed(1)})
+                    </div>
+                  </div>
+                )}
               </div>
-
-              <svg viewBox="0 0 560 250" style={{ width: '100%', height: '245px', display: 'block' }}>
-                {[0, 0.25, 0.5, 0.75, 1].map((frac) => {
-                  const tickVal = Math.round(frac * maxBarVal);
-                  const y = 18 + 185 - frac * 185;
-                  return (
-                    <g key={frac}>
-                      <line x1="42" y1={y} x2="544" y2={y} stroke={svgGrid} strokeWidth="1" />
-                      <text x="36" y={y + 3} textAnchor="end" fill={svgMuted} fontFamily="JetBrains Mono" fontSize="9">
-                        {tickVal}
-                        {metricKey === 'uplift_ret' ? '' : '%'}
-                      </text>
-                    </g>
-                  );
-                })}
-
-                {bayesianStats.segRows.map((row, idx) => {
-                  const groupW = 502 / bayesianStats.segRows.length;
-                  const cx = 42 + idx * groupW + groupW / 2;
-                  const barW = Math.min(26, groupW * 0.28);
-                  const hPrior = Math.max(2, (row.segPrior / maxBarVal) * 185);
-                  const hPost = Math.max(2, (row.segPost / maxBarVal) * 185);
-                  const isHovered = hoverSegIdx === idx;
-                  return (
-                    <g
-                      key={row.id}
-                      style={{
-                        cursor: 'pointer',
-                        opacity: hoverSegIdx !== null && !isHovered ? 0.55 : 1,
-                      }}
-                      onMouseEnter={() => setHoverSegIdx(idx)}
-                      onMouseLeave={() => setHoverSegIdx(null)}
-                    >
-                      <rect
-                        x={cx - barW - 3}
-                        y={203 - hPrior}
-                        width={barW}
-                        height={hPrior}
-                        rx="3"
-                        fill={isLight ? 'rgba(255,84,62,0.75)' : 'rgba(255,84,62,0.55)'}
-                        stroke="#FF543E"
-                        strokeWidth="1"
-                      />
-                      <rect
-                        x={cx + 3}
-                        y={203 - hPost}
-                        width={barW}
-                        height={hPost}
-                        rx="3"
-                        fill={emeraldColor}
-                      />
-                      <text
-                        x={cx - barW / 2 - 3}
-                        y={198 - hPrior}
-                        textAnchor="middle"
-                        fill="#FF543E"
-                        fontFamily="JetBrains Mono"
-                        fontSize="8.5"
-                        fontWeight="700"
-                      >
-                        {row.segPrior.toFixed(1)}
-                      </text>
-                      <text
-                        x={cx + barW / 2 + 3}
-                        y={198 - hPost}
-                        textAnchor="middle"
-                        fill={emeraldColor}
-                        fontFamily="JetBrains Mono"
-                        fontSize="8.5"
-                        fontWeight="700"
-                      >
-                        {row.segPost.toFixed(1)}
-                      </text>
-                      <text
-                        x={cx}
-                        y="222"
-                        textAnchor="middle"
-                        fill={svgText}
-                        fontFamily="Plus Jakarta Sans"
-                        fontSize="9.5"
-                        fontWeight="600"
-                      >
-                        {row.shortLabel.slice(0, 15)}
-                      </text>
-                    </g>
-                  );
-                })}
-              </svg>
-
-              {hoverSegIdx !== null && bayesianStats.segRows[hoverSegIdx] && (
-                <div
-                  className="font-mono-tech"
-                  style={{
-                    position: 'absolute',
-                    top: '46px',
-                    right: '20px',
-                    background: tooltipBg,
-                    border: `1px solid ${tooltipBorder}`,
-                    padding: '0.45rem 0.65rem',
-                    borderRadius: '6px',
-                    fontSize: '0.68rem',
-                    color: svgText,
-                    pointerEvents: 'none',
-                  }}
-                >
-                  <div>
-                    <strong>{bayesianStats.segRows[hoverSegIdx].name}</strong>
-                  </div>
-                  <div>
-                    Prior: {bayesianStats.segRows[hoverSegIdx].segPrior.toFixed(1)}
-                    {unitSuffix} · Campo: {bayesianStats.segRows[hoverSegIdx].segObs.toFixed(1)}
-                    {unitSuffix}
-                  </div>
-                  <div style={{ color: emeraldColor }}>
-                    Posterior: {bayesianStats.segRows[hoverSegIdx].segPost.toFixed(1)}
-                    {unitSuffix} (IC95: {bayesianStats.segRows[hoverSegIdx].icLow.toFixed(1)}–
-                    {bayesianStats.segRows[hoverSegIdx].icHigh.toFixed(1)})
-                  </div>
-                </div>
-              )}
 
               <div
                 className="font-mono-tech"
@@ -1032,116 +1045,121 @@ export function BayesianPage({
                   ■ {lang === 'es' ? 'Posterior Actualizado' : 'Updated Posterior'}
                 </span>
               </div>
-            </div>
+            </ExpandableCard>
 
             {/* 03 UNCERTAINTY REDUCTION VS SAMPLE SIZE */}
-            <div className="hud-panel col-span-12 lg:col-span-5" style={{ position: 'relative' }}>
-              <div className="hud-title">
-                <span>
+            <ExpandableCard
+              lang={lang}
+              className="col-span-12 lg:col-span-5"
+              modalTitle={lang === 'es' ? 'Reducción de Incertidumbre (SE Posterior vs n)' : 'Uncertainty Reduction (Posterior SE vs n)'}
+              title={
+                <>
                   <strong style={{ color: 'var(--coral)', marginRight: '0.4rem' }}>03</strong>
                   {lang === 'es' ? 'REDUCCIÓN DE INCERTIDUMBRE' : 'UNCERTAINTY REDUCTION'}
-                </span>
-                <span>{lang === 'es' ? 'SE POSTERIOR VS n' : 'POSTERIOR SE VS n'}</span>
-              </div>
+                </>
+              }
+              badge={lang === 'es' ? 'SE POSTERIOR VS n' : 'POSTERIOR SE VS n'}
+            >
+              <div style={{ position: 'relative' }}>
+                <svg viewBox="0 0 390 245" style={{ width: '100%', height: '245px', display: 'block' }}>
+                  <defs>
+                    <linearGradient id="bayesUncFill" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor={lineColor} stopOpacity="0.22" />
+                      <stop offset="100%" stopColor={lineColor} stopOpacity="0.02" />
+                    </linearGradient>
+                  </defs>
 
-              <svg viewBox="0 0 390 245" style={{ width: '100%', height: '245px', display: 'block' }}>
-                <defs>
-                  <linearGradient id="bayesUncFill" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor={lineColor} stopOpacity="0.22" />
-                    <stop offset="100%" stopColor={lineColor} stopOpacity="0.02" />
-                  </linearGradient>
-                </defs>
+                  {[0, 0.25, 0.5, 0.75, 1].map((frac) => {
+                    const tickVal = (frac * maxSeVal).toFixed(1);
+                    const y = padT + plotH - frac * plotH;
+                    return (
+                      <g key={frac}>
+                        <line x1={padL} y1={y} x2={chartW - padR} y2={y} stroke={svgGrid} strokeWidth="1" />
+                        <text x={padL - 6} y={y + 3} textAnchor="end" fill={svgMuted} fontFamily="JetBrains Mono" fontSize="8.8">
+                          {tickVal}
+                        </text>
+                      </g>
+                    );
+                  })}
 
-                {[0, 0.25, 0.5, 0.75, 1].map((frac) => {
-                  const tickVal = (frac * maxSeVal).toFixed(1);
-                  const y = padT + plotH - frac * plotH;
-                  return (
-                    <g key={frac}>
-                      <line x1={padL} y1={y} x2={chartW - padR} y2={y} stroke={svgGrid} strokeWidth="1" />
-                      <text x={padL - 6} y={y + 3} textAnchor="end" fill={svgMuted} fontFamily="JetBrains Mono" fontSize="8.8">
-                        {tickVal}
+                  <path d={uncAreaPath} fill="url(#bayesUncFill)" />
+                  <polyline
+                    points={uncPolyline}
+                    fill="none"
+                    stroke={lineColor}
+                    strokeWidth="2.4"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+
+                  {/* Active n marker */}
+                  <line
+                    x1={activeMarkerX}
+                    y1={padT}
+                    x2={activeMarkerX}
+                    y2={padT + plotH}
+                    stroke="#FF543E"
+                    strokeDasharray="4 3"
+                    strokeWidth="1.4"
+                  />
+                  <circle
+                    cx={activeMarkerX}
+                    cy={activeMarkerY}
+                    r="4.5"
+                    fill="#FF543E"
+                    stroke={tooltipBg}
+                    strokeWidth="1.5"
+                  />
+
+                  {uncPoints.map((pt, idx) => (
+                    <g
+                      key={pt.n}
+                      style={{ cursor: 'pointer' }}
+                      onMouseEnter={() => setHoverNIdx(idx)}
+                      onMouseLeave={() => setHoverNIdx(null)}
+                    >
+                      <circle
+                        cx={pt.x}
+                        cy={pt.y}
+                        r={hoverNIdx === idx ? 5 : 3.4}
+                        fill={lineColor}
+                        stroke={tooltipBg}
+                        strokeWidth="1.4"
+                      />
+                      <text
+                        x={pt.x}
+                        y={padT + plotH + 16}
+                        textAnchor="middle"
+                        fill={svgMuted}
+                        fontFamily="JetBrains Mono"
+                        fontSize="8.5"
+                      >
+                        n={pt.n}
                       </text>
                     </g>
-                  );
-                })}
+                  ))}
+                </svg>
 
-                <path d={uncAreaPath} fill="url(#bayesUncFill)" />
-                <polyline
-                  points={uncPolyline}
-                  fill="none"
-                  stroke={lineColor}
-                  strokeWidth="2.4"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-
-                {/* Active n marker */}
-                <line
-                  x1={activeMarkerX}
-                  y1={padT}
-                  x2={activeMarkerX}
-                  y2={padT + plotH}
-                  stroke="#FF543E"
-                  strokeDasharray="4 3"
-                  strokeWidth="1.4"
-                />
-                <circle
-                  cx={activeMarkerX}
-                  cy={activeMarkerY}
-                  r="4.5"
-                  fill="#FF543E"
-                  stroke={tooltipBg}
-                  strokeWidth="1.5"
-                />
-
-                {uncPoints.map((pt, idx) => (
-                  <g
-                    key={pt.n}
-                    style={{ cursor: 'pointer' }}
-                    onMouseEnter={() => setHoverNIdx(idx)}
-                    onMouseLeave={() => setHoverNIdx(null)}
+                {hoverNIdx !== null && uncPoints[hoverNIdx] && (
+                  <div
+                    className="font-mono-tech"
+                    style={{
+                      position: 'absolute',
+                      top: '8px',
+                      right: '10px',
+                      background: tooltipBg,
+                      border: `1px solid ${tooltipBorder}`,
+                      padding: '0.4rem 0.6rem',
+                      borderRadius: '6px',
+                      fontSize: '0.68rem',
+                      color: svgText,
+                      pointerEvents: 'none',
+                    }}
                   >
-                    <circle
-                      cx={pt.x}
-                      cy={pt.y}
-                      r={hoverNIdx === idx ? 5 : 3.4}
-                      fill={lineColor}
-                      stroke={tooltipBg}
-                      strokeWidth="1.4"
-                    />
-                    <text
-                      x={pt.x}
-                      y={padT + plotH + 16}
-                      textAnchor="middle"
-                      fill={svgMuted}
-                      fontFamily="JetBrains Mono"
-                      fontSize="8.5"
-                    >
-                      n={pt.n}
-                    </text>
-                  </g>
-                ))}
-              </svg>
-
-              {hoverNIdx !== null && uncPoints[hoverNIdx] && (
-                <div
-                  className="font-mono-tech"
-                  style={{
-                    position: 'absolute',
-                    top: '46px',
-                    right: '18px',
-                    background: tooltipBg,
-                    border: `1px solid ${tooltipBorder}`,
-                    padding: '0.4rem 0.6rem',
-                    borderRadius: '6px',
-                    fontSize: '0.68rem',
-                    color: svgText,
-                    pointerEvents: 'none',
-                  }}
-                >
-                  n = {uncPoints[hoverNIdx].n} · SE = {uncPoints[hoverNIdx].se.toFixed(2)} pp
-                </div>
-              )}
+                    n = {uncPoints[hoverNIdx].n} · SE = {uncPoints[hoverNIdx].se.toFixed(2)} pp
+                  </div>
+                )}
+              </div>
 
               <div
                 className="font-mono-tech"
@@ -1160,21 +1178,27 @@ export function BayesianPage({
                   ┆ n={sampleN} ({bayesianStats.postSd.toFixed(2)} pp)
                 </span>
               </div>
-            </div>
+            </ExpandableCard>
           </div>
 
           {/* 04 HIERARCHICAL SEGMENT TABLE */}
-          <div className="hud-panel">
-            <div className="hud-title">
-              <span>
+          <ExpandableCard
+            lang={lang}
+            modalTitle={
+              lang === 'es'
+                ? `Tabla Jerárquica por Segmento (${activeClient.clientName.split('·')[0].split('—')[0].trim()})`
+                : `Hierarchical Segment Table (${activeClient.clientName.split('·')[0].split('—')[0].trim()})`
+            }
+            title={
+              <>
                 <strong style={{ color: 'var(--coral)', marginRight: '0.4rem' }}>04</strong>
                 {lang === 'es'
                   ? `TABLA JERÁRQUICA POR SEGMENTO (${activeClient.clientName.split('·')[0].split('—')[0].trim()})`
                   : `HIERARCHICAL SEGMENT TABLE (${activeClient.clientName.split('·')[0].split('—')[0].trim()})`}
-              </span>
-              <span>PRIOR · CAMPO · POSTERIOR · IC 95%</span>
-            </div>
-
+              </>
+            }
+            badge="PRIOR · CAMPO · POSTERIOR · IC 95%"
+          >
             <div className="tech-table-wrap">
               <table className="tech-table">
                 <thead>
@@ -1188,7 +1212,7 @@ export function BayesianPage({
                   </tr>
                 </thead>
                 <tbody>
-                  {bayesianStats.segRows.map((row) => (
+                  {segRowsPag.pageItems.map((row) => (
                     <tr key={row.id}>
                       <td style={{ fontWeight: 700 }}>{row.name}</td>
                       <td className="num-cell" style={{ color: 'var(--coral)', fontWeight: 700 }}>
@@ -1214,26 +1238,41 @@ export function BayesianPage({
                 </tbody>
               </table>
             </div>
+            <TablePagination
+              lang={lang}
+              page={segRowsPag.page}
+              pageSize={segRowsPag.pageSize}
+              totalItems={segRowsPag.totalItems}
+              totalPages={segRowsPag.totalPages}
+              startIndex={segRowsPag.startIndex}
+              endIndex={segRowsPag.endIndex}
+              onPageChange={segRowsPag.setPage}
+              onPageSizeChange={segRowsPag.setPageSize}
+              pageSizeOptions={[5, 10, 25]}
+              itemLabel={{ es: 'segmentos', en: 'segments' }}
+            />
 
             <p style={{ fontSize: '0.74rem', color: 'var(--text-silver)', marginTop: '0.65rem', lineHeight: 1.45 }}>
               {lang === 'es'
                 ? 'Uso práctico: Cuando un segmento tiene pocos casos en focus groups o encuestas piloto, el modelo aplica encogimiento parcial (partial pooling) hacia el promedio institucional en lugar de sobre-reaccionar al ruido muestral.'
                 : 'Practical use: When a segment has small sample counts in focus groups or pilot surveys, partial pooling shrinks extreme noise toward the institutional hyperprior.'}
             </p>
-          </div>
+          </ExpandableCard>
 
           {/* 05 CRM INTEGRATION PAYLOAD */}
-          <div className="hud-panel">
-            <div className="hud-title">
-              <span>
+          <ExpandableCard
+            lang={lang}
+            modalTitle={lang === 'es' ? 'Integración CRM / Control de Gestión' : 'CRM / Control Module Integration Payload'}
+            title={
+              <>
                 <strong style={{ color: 'var(--coral)', marginRight: '0.4rem' }}>05</strong>
                 {lang === 'es'
                   ? 'INTEGRACIÓN CRM / CONTROL DE GESTIÓN (MÓDULO PREDICTIVO)'
                   : 'CRM / CONTROL MODULE INTEGRATION PAYLOAD'}
-              </span>
-              <span>JSON · 46y2/control_de_proyectos</span>
-            </div>
-
+              </>
+            }
+            badge="JSON · 46y2/control_de_proyectos"
+          >
             <div
               className="font-mono-tech"
               style={{
@@ -1280,7 +1319,7 @@ export function BayesianPage({
             >
               {JSON.stringify(latestCrmPayload, null, 2)}
             </pre>
-          </div>
+          </ExpandableCard>
         </div>
       </div>
 

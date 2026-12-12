@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
+import { ExpandableCard } from '../components/ExpandableCard';
 import { ReportHeader } from '../components/ReportHeader';
 import { ScopeFilterBar } from '../components/ScopeFilterBar';
 import { SimulationDiagnosis } from '../components/SimulationDiagnosis';
+import { TablePagination, useTablePagination } from '../components/TablePagination';
 import {
   type ClientDatasetProfile,
   type Language,
@@ -910,6 +912,8 @@ export function ChurnPage({
     },
   ];
 
+  const dictPag = useTablePagination(dictionaryRows, 5, activeClient.id);
+
   return (
     <div className="site-container">
       {/* Institutional Context Header Bar */}
@@ -1278,18 +1282,25 @@ export function ChurnPage({
           </div>
 
           {/* Primary Chart: Survival Trajectory B1–B6 */}
-          <div className="hud-panel">
-            <div className="hud-title" style={{ flexWrap: 'wrap' }}>
-              <span>
-                {lang === 'es'
-                  ? 'CURVA DE SUPERVIVENCIA Y TRAYECTORIA DE PERMANENCIA (B1 – B6)'
-                  : 'SURVIVAL & RETENTION TRAJECTORY (TERM 1 – TERM 6)'}
-              </span>
-              <div style={{ display: 'flex', gap: '1rem', fontSize: '0.68rem' }}>
+          <ExpandableCard
+            lang={lang}
+            modalTitle={
+              lang === 'es'
+                ? 'Curva de Supervivencia y Trayectoria de Permanencia (B1 – B6)'
+                : 'Survival & Retention Trajectory (Term 1 – Term 6)'
+            }
+            title={
+              lang === 'es'
+                ? 'CURVA DE SUPERVIVENCIA Y TRAYECTORIA DE PERMANENCIA (B1 – B6)'
+                : 'SURVIVAL & RETENTION TRAJECTORY (TERM 1 – TERM 6)'
+            }
+            badge={
+              <div style={{ display: 'flex', gap: '0.8rem', fontSize: '0.68rem', flexWrap: 'wrap' }}>
                 <span style={{ color: 'var(--slate-6)' }}>┄ BASELINE ({baselineCurve[4].toFixed(1)}% Y1 · {baselineCurve[5].toFixed(1)}% B6)</span>
                 <span style={{ color: 'var(--coral)' }}>— ESCENARIO SIMULADO</span>
               </div>
-            </div>
+            }
+          >
             <div style={{ position: 'relative', width: '100%', height: '270px' }}>
               <canvas
                 ref={survCanvasRef}
@@ -1336,18 +1347,17 @@ export function ChurnPage({
                 </div>
               )}
             </div>
-          </div>
+          </ExpandableCard>
 
           {/* Secondary Charts Row (Distribution + Global SHAP) */}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '1.2rem' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(290px, 1fr))', gap: '1.2rem' }}>
             {/* Distribution Histogram */}
-            <div className="hud-panel">
-              <div className="hud-title">
-                <span>
-                  {lang === 'es' ? 'DISTRIBUCIÓN PROBABILIDAD CHURN' : 'CHURN PROBABILITY DISTRIBUTION'}
-                </span>
-                <span>DECILES 0% – 100%</span>
-              </div>
+            <ExpandableCard
+              lang={lang}
+              modalTitle={lang === 'es' ? 'Distribución Probabilidad Churn' : 'Churn Probability Distribution'}
+              title={lang === 'es' ? 'DISTRIBUCIÓN PROBABILIDAD CHURN' : 'CHURN PROBABILITY DISTRIBUTION'}
+              badge="DECILES 0% – 100%"
+            >
               <div style={{ position: 'relative', width: '100%', height: '235px' }}>
                 <canvas
                   ref={distCanvasRef}
@@ -1394,7 +1404,7 @@ export function ChurnPage({
                 className="font-mono-tech"
                 style={{
                   display: 'grid',
-                  gridTemplateColumns: 'repeat(3, 1fr)',
+                  gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
                   gap: '0.5rem',
                   marginTop: '0.75rem',
                   paddingTop: '0.7rem',
@@ -1421,16 +1431,15 @@ export function ChurnPage({
                   </div>
                 </div>
               </div>
-            </div>
+            </ExpandableCard>
 
             {/* Global SHAP Importance */}
-            <div className="hud-panel">
-              <div className="hud-title">
-                <span>
-                  {lang === 'es' ? 'IMPORTANCIA GLOBAL SHAP (|SHAP| MEDIO)' : 'GLOBAL SHAP IMPORTANCE'}
-                </span>
-                <span>TREE EXPLAINER</span>
-              </div>
+            <ExpandableCard
+              lang={lang}
+              modalTitle={lang === 'es' ? 'Importancia Global SHAP' : 'Global SHAP Importance'}
+              title={lang === 'es' ? 'IMPORTANCIA GLOBAL SHAP (|SHAP| MEDIO)' : 'GLOBAL SHAP IMPORTANCE'}
+              badge="TREE EXPLAINER"
+            >
               <div style={{ position: 'relative', width: '100%', height: '235px' }}>
                 <canvas
                   ref={shapCanvasRef}
@@ -1489,19 +1498,24 @@ export function ChurnPage({
                 <span>{lang === 'es' ? 'Driver dominante actual:' : 'Dominant feature:'}</span>
                 <strong style={{ color: 'var(--coral)' }}>{sim.shapItems[0]?.label}</strong>
               </div>
-            </div>
+            </ExpandableCard>
           </div>
 
           {/* 10 Exact Calibrated Variables Technical Dictionary Table */}
-          <div className="hud-panel">
-            <div className="hud-title">
-              <span>
-                {lang === 'es'
-                  ? 'ESPECIFICACIÓN TÉCNICA DE 10 VARIABLES — COHORTE CALIBRADA (N = 12.000)'
-                  : '10-FEATURE SPECIFICATION — CALIBRATED COHORT (N = 12,000)'}
-              </span>
-              <span>TARGET: CHURN ∈ &#123;0, 1&#125;</span>
-            </div>
+          <ExpandableCard
+            lang={lang}
+            modalTitle={
+              lang === 'es'
+                ? 'Especificación Técnica de 10 Variables — Cohorte Calibrada'
+                : '10-Feature Specification — Calibrated Cohort'
+            }
+            title={
+              lang === 'es'
+                ? 'ESPECIFICACIÓN TÉCNICA DE 10 VARIABLES — COHORTE CALIBRADA (N = 12.000)'
+                : '10-FEATURE SPECIFICATION — CALIBRATED COHORT (N = 12,000)'
+            }
+            badge="TARGET: CHURN ∈ {0, 1}"
+          >
             <div className="tech-table-wrap">
               <table className="tech-table">
                 <thead>
@@ -1514,7 +1528,7 @@ export function ChurnPage({
                   </tr>
                 </thead>
                 <tbody>
-                  {dictionaryRows.map((row) => (
+                  {dictPag.pageItems.map((row) => (
                     <tr key={row.name}>
                       <td className="font-mono-tech" style={{ fontWeight: 700 }}>
                         {row.name}
@@ -1544,7 +1558,20 @@ export function ChurnPage({
                 </tbody>
               </table>
             </div>
-          </div>
+            <TablePagination
+              lang={lang}
+              page={dictPag.page}
+              pageSize={dictPag.pageSize}
+              totalItems={dictPag.totalItems}
+              totalPages={dictPag.totalPages}
+              startIndex={dictPag.startIndex}
+              endIndex={dictPag.endIndex}
+              onPageChange={dictPag.setPage}
+              onPageSizeChange={dictPag.setPageSize}
+              pageSizeOptions={[5, 10]}
+              itemLabel={{ es: 'variables', en: 'features' }}
+            />
+          </ExpandableCard>
         </div>
       </div>
 

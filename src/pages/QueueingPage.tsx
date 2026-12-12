@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useState, type ChangeEvent } from 'react';
+import { ExpandableCard } from '../components/ExpandableCard';
 import { ReportHeader } from '../components/ReportHeader';
 import { ScopeFilterBar } from '../components/ScopeFilterBar';
 import { SimulationDiagnosis } from '../components/SimulationDiagnosis';
+import { TablePagination, useTablePagination } from '../components/TablePagination';
 import {
   type ClientDatasetProfile,
   type Language,
@@ -398,6 +400,8 @@ export function QueueingPage({
       capacityRows,
     };
   }, [lambda, mu, servers, patience, abandonCost, serverCost]);
+
+  const capPag = useTablePagination(qMetrics.capacityRows, 5, `${activeClient.id}-${processKey}`);
 
   const latestCrmPayload = useMemo(
     () => ({
@@ -897,15 +901,18 @@ export function QueueingPage({
             }}
           >
             {/* 02 WAIT CURVE VS LOAD */}
-            <div className="hud-panel col-span-12 lg:col-span-7">
-              <div className="hud-title">
-                <span>
+            <ExpandableCard
+              lang={lang}
+              className="col-span-12 lg:col-span-7"
+              modalTitle={lang === 'es' ? 'Espera Media Wq según Carga (ρ)' : 'Mean Wait Wq vs Load (ρ)'}
+              title={
+                <>
                   <strong style={{ color: 'var(--coral)', marginRight: '0.4rem' }}>02</strong>
                   {lang === 'es' ? 'ESPERA MEDIA Wq SEGÚN CARGA (ρ)' : 'MEAN WAIT Wq VS LOAD (ρ)'}
-                </span>
-                <span>{lang === 'es' ? 'NO LINEALIDAD' : 'CONGESTION CURVE'}</span>
-              </div>
-
+                </>
+              }
+              badge={lang === 'es' ? 'NO LINEALIDAD' : 'CONGESTION CURVE'}
+            >
               <div style={{ position: 'relative' }}>
                 <svg
                   viewBox={`0 0 ${wW} ${wH}`}
@@ -980,18 +987,21 @@ export function QueueingPage({
                   </div>
                 )}
               </div>
-            </div>
+            </ExpandableCard>
 
             {/* 03 SERVER SENSITIVITY CHART */}
-            <div className="hud-panel col-span-12 lg:col-span-5">
-              <div className="hud-title">
-                <span>
+            <ExpandableCard
+              lang={lang}
+              className="col-span-12 lg:col-span-5"
+              modalTitle={lang === 'es' ? 'Sensibilidad de Servidores (c)' : 'Server Sensitivity (c)'}
+              title={
+                <>
                   <strong style={{ color: 'var(--coral)', marginRight: '0.4rem' }}>03</strong>
                   {lang === 'es' ? 'SENSIBILIDAD DE SERVIDORES (c)' : 'SERVER SENSITIVITY (c)'}
-                </span>
-                <span>Wq (h) vs ABANDONO (%)</span>
-              </div>
-
+                </>
+              }
+              badge="Wq (h) vs ABANDONO (%)"
+            >
               <svg viewBox="0 0 380 238" style={{ width: '100%', height: '228px', display: 'block' }}>
                 {[0, 0.25, 0.5, 0.75, 1].map((frac) => {
                   const y = 20 + 178 - frac * 178;
@@ -1068,7 +1078,7 @@ export function QueueingPage({
                   ■ {lang === 'es' ? 'Abandono por Espera (%)' : 'Abandonment (%)'}
                 </span>
               </div>
-            </div>
+            </ExpandableCard>
           </div>
 
           {/* BOTTOM GRID: CAPACITY TABLE + DIAGNOSTICS */}
@@ -1080,15 +1090,18 @@ export function QueueingPage({
             }}
           >
             {/* 04 CAPACITY SCENARIOS TABLE */}
-            <div className="hud-panel col-span-12 lg:col-span-7">
-              <div className="hud-title">
-                <span>
+            <ExpandableCard
+              lang={lang}
+              className="col-span-12 lg:col-span-7"
+              modalTitle={lang === 'es' ? 'Escenarios de Capacidad (c)' : 'Capacity Scenarios (c)'}
+              title={
+                <>
                   <strong style={{ color: 'var(--coral)', marginRight: '0.4rem' }}>04</strong>
                   {lang === 'es' ? 'ESCENARIOS DE CAPACIDAD (c)' : 'CAPACITY SCENARIOS (c)'}
-                </span>
-                <span>{lang === 'es' ? 'COMPARATIVA OPERATIVA' : 'OPERATIONAL MATRIX'}</span>
-              </div>
-
+                </>
+              }
+              badge={lang === 'es' ? 'COMPARATIVA OPERATIVA' : 'OPERATIONAL MATRIX'}
+            >
               <div className="tech-table-wrap">
                 <table className="tech-table">
                   <thead>
@@ -1101,7 +1114,7 @@ export function QueueingPage({
                     </tr>
                   </thead>
                   <tbody>
-                    {qMetrics.capacityRows.map((row) => {
+                    {capPag.pageItems.map((row) => {
                       const rhoClr =
                         row.rhoPct > 95 ? 'var(--coral)' : row.rhoPct > 82 ? amberColor : emeraldColor;
                       return (
@@ -1137,7 +1150,20 @@ export function QueueingPage({
                   </tbody>
                 </table>
               </div>
-            </div>
+              <TablePagination
+                lang={lang}
+                page={capPag.page}
+                pageSize={capPag.pageSize}
+                totalItems={capPag.totalItems}
+                totalPages={capPag.totalPages}
+                startIndex={capPag.startIndex}
+                endIndex={capPag.endIndex}
+                onPageChange={capPag.setPage}
+                onPageSizeChange={capPag.setPageSize}
+                pageSizeOptions={[5, 10]}
+                itemLabel={{ es: 'escenarios', en: 'scenarios' }}
+              />
+            </ExpandableCard>
 
             {/* 05 DIAGNOSTICS */}
             <div className="hud-panel col-span-12 lg:col-span-5" style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
@@ -1222,17 +1248,19 @@ export function QueueingPage({
           </div>
 
           {/* 06 CRM INTEGRATION PAYLOAD */}
-          <div className="hud-panel">
-            <div className="hud-title">
-              <span>
+          <ExpandableCard
+            lang={lang}
+            modalTitle={lang === 'es' ? 'Integración CRM / Control de Gestión' : 'CRM / Control Module Integration Payload'}
+            title={
+              <>
                 <strong style={{ color: 'var(--coral)', marginRight: '0.4rem' }}>06</strong>
                 {lang === 'es'
                   ? 'INTEGRACIÓN CRM / CONTROL DE GESTIÓN (MÓDULO PREDICTIVO)'
                   : 'CRM / CONTROL MODULE INTEGRATION PAYLOAD'}
-              </span>
-              <span>JSON · 46y2/control_de_proyectos</span>
-            </div>
-
+              </>
+            }
+            badge="JSON · 46y2/control_de_proyectos"
+          >
             <div
               className="font-mono-tech"
               style={{
@@ -1279,7 +1307,7 @@ export function QueueingPage({
             >
               {JSON.stringify(latestCrmPayload, null, 2)}
             </pre>
-          </div>
+          </ExpandableCard>
         </div>
       </div>
 

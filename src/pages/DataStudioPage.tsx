@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useState, type ChangeEvent } from 'react';
+import { ExpandableCard } from '../components/ExpandableCard';
 import { ReportHeader } from '../components/ReportHeader';
 import { ScopeFilterBar } from '../components/ScopeFilterBar';
 import { SimulationDiagnosis } from '../components/SimulationDiagnosis';
+import { TablePagination, useTablePagination } from '../components/TablePagination';
 import {
   type ClientDatasetProfile,
   clientPresets,
@@ -81,6 +83,14 @@ export function DataStudioPage({
     () => filterRecordsByGroup(records, selectedScopeGroup, activeClient),
     [records, selectedScopeGroup, activeClient]
   );
+
+  const recordsPag = useTablePagination(
+    filteredRecords,
+    10,
+    `${activeClient.id}-${scopeDim}-${scopeGroupId}-${filteredRecords.length}`
+  );
+  const activeSpec = industryIntakeSpecs[activeClient.industry];
+  const intakePag = useTablePagination(activeSpec.requirements, 5, activeClient.industry);
 
   const handleGenerate = () => {
     const generated = generateSyntheticDataset(activeClient, sampleSize);
@@ -578,112 +588,127 @@ export function DataStudioPage({
             </div>
           </div>
 
-          <div className="hud-panel">
-            {(() => {
-              const hasAcademic = filteredRecords.some((r) => Boolean(r.carrera || r.area));
-              const schoolCount = new Set(filteredRecords.map((r) => r.area).filter(Boolean)).size;
-              const careerCount = new Set(filteredRecords.map((r) => r.carreraId || r.carrera).filter(Boolean)).size;
-              return (
-                <>
-                  <div className="hud-title">
-                    <span>
-                      {lang === 'es' ? 'VISTA PREVIA DE DATASET ACTIVO' : 'ACTIVE DATASET PREVIEW'}
-                      {selectedScopeGroup ? ` · ${selectedScopeGroup.name.toUpperCase()}` : ''}
-                    </span>
-                    <span>
-                      {filteredRecords.length} {lang === 'es' ? 'FILAS' : 'ROWS'}
-                      {hasAcademic ? ` · ${schoolCount} ESCUELAS · ${careerCount} CARRERAS` : ''}
-                    </span>
-                  </div>
-                  <div className="tech-table-wrap">
-                    <table className="tech-table">
-                      <thead>
-                        <tr>
-                          <th>ID</th>
-                          <th>{lang === 'es' ? 'Segmento' : 'Segment'}</th>
+          {(() => {
+            const hasAcademic = filteredRecords.some((r) => Boolean(r.carrera || r.area));
+            const schoolCount = new Set(filteredRecords.map((r) => r.area).filter(Boolean)).size;
+            const careerCount = new Set(filteredRecords.map((r) => r.carreraId || r.carrera).filter(Boolean)).size;
+            return (
+              <ExpandableCard
+                lang={lang}
+                modalTitle={lang === 'es' ? 'Vista Previa de Dataset Activo' : 'Active Dataset Preview'}
+                title={
+                  <>
+                    {lang === 'es' ? 'VISTA PREVIA DE DATASET ACTIVO' : 'ACTIVE DATASET PREVIEW'}
+                    {selectedScopeGroup ? ` · ${selectedScopeGroup.name.toUpperCase()}` : ''}
+                  </>
+                }
+                badge={
+                  <>
+                    {filteredRecords.length} {lang === 'es' ? 'FILAS' : 'ROWS'}
+                    {hasAcademic ? ` · ${schoolCount} ESCUELAS · ${careerCount} CARRERAS` : ''}
+                  </>
+                }
+              >
+                <div className="tech-table-wrap">
+                  <table className="tech-table">
+                    <thead>
+                      <tr>
+                        <th>ID</th>
+                        <th>{lang === 'es' ? 'Segmento' : 'Segment'}</th>
+                        {hasAcademic && (
+                          <>
+                            <th>{lang === 'es' ? 'Escuela / Carrera' : 'School / Program'}</th>
+                            <th>{lang === 'es' ? 'Nivel / Modalidad / Dur.' : 'Level / Modality / Dur.'}</th>
+                          </>
+                        )}
+                        <th style={{ textAlign: 'right' }}>{lang === 'es' ? 'Meses' : 'Tenure'}</th>
+                        <th style={{ textAlign: 'right' }}>{lang === 'es' ? 'ARPU/Mes' : 'Mo. Spend'}</th>
+                        <th style={{ textAlign: 'right' }}>Eng.</th>
+                        <th style={{ textAlign: 'right' }}>{lang === 'es' ? 'Pert.' : 'Belong.'}</th>
+                        <th style={{ textAlign: 'right' }}>{lang === 'es' ? 'Riesgo Churn' : 'Churn Risk'}</th>
+                        <th>{lang === 'es' ? 'Estado' : 'Status'}</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {recordsPag.pageItems.map((row, idx) => (
+                        <tr key={`${row.recordId}-${recordsPag.startIndex + idx}`}>
+                          <td className="font-mono-tech">{row.recordId}</td>
+                          <td>{row.segment}</td>
                           {hasAcademic && (
                             <>
-                              <th>{lang === 'es' ? 'Escuela / Carrera' : 'School / Program'}</th>
-                              <th>{lang === 'es' ? 'Nivel / Modalidad / Dur.' : 'Level / Modality / Dur.'}</th>
+                              <td>
+                                <div style={{ fontWeight: 600, fontSize: '0.75rem', color: 'var(--text-white)' }}>
+                                  {row.carreraId ? `${row.carreraId} · ` : ''}{row.carrera || '—'}
+                                </div>
+                                <div style={{ fontSize: '0.67rem', color: 'var(--text-muted)' }}>
+                                  {row.area || '—'}
+                                </div>
+                              </td>
+                              <td className="font-mono-tech" style={{ fontSize: '0.68rem', color: 'var(--text-silver)' }}>
+                                <div>{row.nivel?.split(' (')[0] || '—'}</div>
+                                <div style={{ color: 'var(--text-muted)' }}>
+                                  {row.modalidad || '—'} · {row.duracionBimestres ? `${row.duracionBimestres}b (${row.duracionAnos || ''}a)` : '—'}
+                                </div>
+                              </td>
                             </>
                           )}
-                          <th style={{ textAlign: 'right' }}>{lang === 'es' ? 'Meses' : 'Tenure'}</th>
-                          <th style={{ textAlign: 'right' }}>{lang === 'es' ? 'ARPU/Mes' : 'Mo. Spend'}</th>
-                          <th style={{ textAlign: 'right' }}>Eng.</th>
-                          <th style={{ textAlign: 'right' }}>{lang === 'es' ? 'Pert.' : 'Belong.'}</th>
-                          <th style={{ textAlign: 'right' }}>{lang === 'es' ? 'Riesgo Churn' : 'Churn Risk'}</th>
-                          <th>{lang === 'es' ? 'Estado' : 'Status'}</th>
+                          <td className="num-cell">{row.tenureMonths}m</td>
+                          <td className="num-cell">${row.monthlySpendUsd}</td>
+                          <td className="num-cell">{row.engagementIdx}</td>
+                          <td className="num-cell">{row.belongingIdx}</td>
+                          <td
+                            className="num-cell"
+                            style={{
+                              color: row.churnRiskPct >= 38 ? 'var(--coral)' : 'var(--text-white)',
+                              fontWeight: 700,
+                            }}
+                          >
+                            {row.churnRiskPct}%
+                          </td>
+                          <td
+                            className="font-mono-tech"
+                            style={{
+                              fontSize: '0.72rem',
+                              color:
+                                row.status === 'At Risk' || row.status === 'Churned'
+                                  ? 'var(--coral)'
+                                  : 'var(--slate-6)',
+                            }}
+                          >
+                            {row.status}
+                          </td>
                         </tr>
-                      </thead>
-                      <tbody>
-                        {filteredRecords.slice(0, 10).map((row) => (
-                          <tr key={row.recordId}>
-                            <td className="font-mono-tech">{row.recordId}</td>
-                            <td>{row.segment}</td>
-                            {hasAcademic && (
-                              <>
-                                <td>
-                                  <div style={{ fontWeight: 600, fontSize: '0.75rem', color: 'var(--text-white)' }}>
-                                    {row.carreraId ? `${row.carreraId} · ` : ''}{row.carrera || '—'}
-                                  </div>
-                                  <div style={{ fontSize: '0.67rem', color: 'var(--text-muted)' }}>
-                                    {row.area || '—'}
-                                  </div>
-                                </td>
-                                <td className="font-mono-tech" style={{ fontSize: '0.68rem', color: 'var(--text-silver)' }}>
-                                  <div>{row.nivel?.split(' (')[0] || '—'}</div>
-                                  <div style={{ color: 'var(--text-muted)' }}>
-                                    {row.modalidad || '—'} · {row.duracionBimestres ? `${row.duracionBimestres}b (${row.duracionAnos || ''}a)` : '—'}
-                                  </div>
-                                </td>
-                              </>
-                            )}
-                            <td className="num-cell">{row.tenureMonths}m</td>
-                            <td className="num-cell">${row.monthlySpendUsd}</td>
-                            <td className="num-cell">{row.engagementIdx}</td>
-                            <td className="num-cell">{row.belongingIdx}</td>
-                            <td
-                              className="num-cell"
-                              style={{
-                                color: row.churnRiskPct >= 38 ? 'var(--coral)' : 'var(--text-white)',
-                                fontWeight: 700,
-                              }}
-                            >
-                              {row.churnRiskPct}%
-                            </td>
-                            <td
-                              className="font-mono-tech"
-                              style={{
-                                fontSize: '0.72rem',
-                                color:
-                                  row.status === 'At Risk' || row.status === 'Churned'
-                                    ? 'var(--coral)'
-                                    : 'var(--slate-6)',
-                              }}
-                            >
-                              {row.status}
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                  <p
-                    className="font-mono-tech"
-                    style={{ fontSize: '0.7rem', color: 'var(--text-muted)', marginTop: '0.75rem' }}
-                  >
-                    {lang === 'es'
-                      ? `Mostrando ${Math.min(10, filteredRecords.length)} de ${filteredRecords.length} registros${selectedScopeGroup ? ` filtrados (${records.length} totales)` : ''}. Al subir datos de focus groups o encuestas cuantitativas en CSV/JSON, todos los módulos se recalibran en vivo.`
-                      : `Showing ${Math.min(10, filteredRecords.length)} of ${filteredRecords.length} records${selectedScopeGroup ? ` filtered (${records.length} total)` : ''}. Upload CSV/JSON focus-group or survey outputs anytime to calibrate all models live.`}
-                  </p>
-                </>
-              );
-            })()}
-          </div>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+                <TablePagination
+                  lang={lang}
+                  page={recordsPag.page}
+                  pageSize={recordsPag.pageSize}
+                  totalItems={recordsPag.totalItems}
+                  totalPages={recordsPag.totalPages}
+                  startIndex={recordsPag.startIndex}
+                  endIndex={recordsPag.endIndex}
+                  onPageChange={recordsPag.setPage}
+                  onPageSizeChange={recordsPag.setPageSize}
+                  itemLabel={{ es: 'registros', en: 'records' }}
+                />
+                <p
+                  className="font-mono-tech"
+                  style={{ fontSize: '0.7rem', color: 'var(--text-muted)', marginTop: '0.65rem' }}
+                >
+                  {lang === 'es'
+                    ? `Total activo: ${filteredRecords.length} registros${selectedScopeGroup ? ` filtrados (${records.length} totales)` : ''}. Al subir datos de focus groups o encuestas cuantitativas en CSV/JSON, todos los módulos se recalibran en vivo.`
+                    : `Active total: ${filteredRecords.length} records${selectedScopeGroup ? ` filtered (${records.length} total)` : ''}. Upload CSV/JSON focus-group or survey outputs anytime to calibrate all models live.`}
+                </p>
+              </ExpandableCard>
+            );
+          })()}
 
           {/* Industry-Specific Required Information Checklist */}
           {(() => {
-            const spec = industryIntakeSpecs[activeClient.industry];
+            const spec = activeSpec;
             const checkedIds = checkedIntakeByClient[activeClient.id] || [];
             const readyCount = spec.requirements.filter((r) => checkedIds.includes(r.id)).length;
             const handleDownloadIndustryCsv = () => {
@@ -697,19 +722,26 @@ export function DataStudioPage({
               URL.revokeObjectURL(url);
             };
             return (
-              <div className="hud-panel" style={{ marginTop: '1.25rem' }}>
-                <div className="hud-title" style={{ flexWrap: 'wrap', gap: '0.5rem' }}>
-                  <span>
-                    {lang === 'es'
-                      ? `INSUMOS REQUERIDOS · ${spec.title.es.toUpperCase()}`
-                      : `REQUIRED CLIENT INTAKE · ${spec.title.en.toUpperCase()}`}
-                  </span>
-                  <span>
+              <ExpandableCard
+                lang={lang}
+                style={{ marginTop: '1.25rem' }}
+                modalTitle={
+                  lang === 'es'
+                    ? `Insumos Requeridos · ${spec.title.es}`
+                    : `Required Client Intake · ${spec.title.en}`
+                }
+                title={
+                  lang === 'es'
+                    ? `INSUMOS REQUERIDOS · ${spec.title.es.toUpperCase()}`
+                    : `REQUIRED CLIENT INTAKE · ${spec.title.en.toUpperCase()}`
+                }
+                badge={
+                  <>
                     {readyCount}/{spec.requirements.length}{' '}
                     {lang === 'es' ? 'BLOQUES LISTOS' : 'BLOCKS READY'}
-                  </span>
-                </div>
-
+                  </>
+                }
+              >
                 <div
                   style={{
                     display: 'flex',
@@ -765,7 +797,7 @@ export function DataStudioPage({
                       </tr>
                     </thead>
                     <tbody>
-                      {spec.requirements.map((req) => {
+                      {intakePag.pageItems.map((req) => {
                         const isChecked = checkedIds.includes(req.id);
                         return (
                           <tr key={req.id}>
@@ -773,6 +805,7 @@ export function DataStudioPage({
                               <input
                                 type="checkbox"
                                 checked={isChecked}
+                                aria-label={req.fieldName[lang]}
                                 onChange={() => onToggleIntakeItem(activeClient.id, req.id)}
                                 style={{ accentColor: 'var(--coral)', cursor: 'pointer' }}
                               />
@@ -801,7 +834,20 @@ export function DataStudioPage({
                     </tbody>
                   </table>
                 </div>
-              </div>
+                <TablePagination
+                  lang={lang}
+                  page={intakePag.page}
+                  pageSize={intakePag.pageSize}
+                  totalItems={intakePag.totalItems}
+                  totalPages={intakePag.totalPages}
+                  startIndex={intakePag.startIndex}
+                  endIndex={intakePag.endIndex}
+                  onPageChange={intakePag.setPage}
+                  onPageSizeChange={intakePag.setPageSize}
+                  pageSizeOptions={[5, 10]}
+                  itemLabel={{ es: 'insumos', en: 'inputs' }}
+                />
+              </ExpandableCard>
             );
           })()}
         </div>

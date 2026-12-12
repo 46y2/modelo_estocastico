@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useState, type ChangeEvent } from 'react';
+import { ExpandableCard } from '../components/ExpandableCard';
 import { ReportHeader } from '../components/ReportHeader';
 import { ScopeFilterBar } from '../components/ScopeFilterBar';
 import { SimulationDiagnosis } from '../components/SimulationDiagnosis';
+import { TablePagination, useTablePagination } from '../components/TablePagination';
 import {
   type ClientDatasetProfile,
   type Language,
@@ -478,6 +480,12 @@ export function MarkovPage({
       roiPct,
     };
   }, [activeSegment, adoptionRate, churnReduction, gradBoost, horizonSteps, cohortSize, marginPerStudent, costPerStudent]);
+
+  const transitionRows = useMemo(
+    () => sim.ben.P.map((row, idx) => ({ idx, row })),
+    [sim.ben.P]
+  );
+  const transitionPag = useTablePagination(transitionRows, 5, activeClient.id);
 
   const latestCrmPayload = useMemo(
     () => ({
@@ -994,15 +1002,18 @@ export function MarkovPage({
             }}
           >
             {/* 02 TRAJECTORY CHART */}
-            <div className="hud-panel col-span-12 lg:col-span-7">
-              <div className="hud-title">
-                <span>
+            <ExpandableCard
+              lang={lang}
+              className="col-span-12 lg:col-span-7"
+              modalTitle={lang === 'es' ? 'Trayectoria de Estados por Bimestre' : 'Bimonthly State Trajectory'}
+              title={
+                <>
                   <strong style={{ color: 'var(--coral)', marginRight: '0.4rem' }}>02</strong>
                   {lang === 'es' ? 'TRAYECTORIA DE ESTADOS POR BIMESTRE' : 'BIMONTHLY STATE TRAJECTORY'}
-                </span>
-                <span>B0 – B{horizonSteps}</span>
-              </div>
-
+                </>
+              }
+              badge={`B0 – B${horizonSteps}`}
+            >
               <div style={{ position: 'relative' }}>
                 <svg
                   viewBox={`0 0 ${tW} ${tH}`}
@@ -1168,18 +1179,21 @@ export function MarkovPage({
                 <span style={{ color: '#FF4B3E' }}>━ A1 Desertor (Benef.)</span>
                 <span style={{ color: emeraldColor }}>━ A2 Egresado (Benef.)</span>
               </div>
-            </div>
+            </ExpandableCard>
 
             {/* 03 FINAL ABSORPTION BAR CHART */}
-            <div className="hud-panel col-span-12 lg:col-span-5">
-              <div className="hud-title">
-                <span>
+            <ExpandableCard
+              lang={lang}
+              className="col-span-12 lg:col-span-5"
+              modalTitle={lang === 'es' ? 'Absorción Final: Base vs Beneficios' : 'Final Absorption: Base vs Perks'}
+              title={
+                <>
                   <strong style={{ color: 'var(--coral)', marginRight: '0.4rem' }}>03</strong>
                   {lang === 'es' ? 'ABSORCIÓN FINAL: BASE VS BENEF.' : 'FINAL ABSORPTION: BASE VS PERKS'}
-                </span>
-                <span>B{horizonSteps}</span>
-              </div>
-
+                </>
+              }
+              badge={`B${horizonSteps}`}
+            >
               <svg viewBox="0 0 380 270" style={{ width: '100%', height: '275px', display: 'block' }}>
                 {[0, 25, 50, 75, 100].map((tick) => {
                   const y = 24 + 200 - (tick / 100) * 200;
@@ -1276,7 +1290,7 @@ export function MarkovPage({
                   ■ {lang === 'es' ? 'Con Programa Beneficios' : 'With Benefit Program'}
                 </span>
               </div>
-            </div>
+            </ExpandableCard>
           </div>
 
           {/* MATRICES GRID: P (5x5) & N/B (3x5) */}
@@ -1288,15 +1302,18 @@ export function MarkovPage({
             }}
           >
             {/* 04 TRANSITION MATRIX P */}
-            <div className="hud-panel col-span-12 lg:col-span-7">
-              <div className="hud-title">
-                <span>
+            <ExpandableCard
+              lang={lang}
+              className="col-span-12 lg:col-span-7"
+              modalTitle={lang === 'es' ? 'Matriz de Transición Bimestral P' : 'Bimonthly Transition Matrix P'}
+              title={
+                <>
                   <strong style={{ color: 'var(--coral)', marginRight: '0.4rem' }}>04</strong>
                   {lang === 'es' ? 'MATRIZ DE TRANSICIÓN BIMESTRAL P' : 'BIMONTHLY TRANSITION MATRIX P'}
-                </span>
-                <span>{lang === 'es' ? '3 TRANSITORIOS + 2 ABSORBENTES' : '3 TRANSIENT + 2 ABSORBING'}</span>
-              </div>
-
+                </>
+              }
+              badge={lang === 'es' ? '3 TRANSITORIOS + 2 ABSORBENTES' : '3 TRANSIENT + 2 ABSORBING'}
+            >
               <div className="tech-table-wrap">
                 <table className="tech-table">
                   <thead>
@@ -1310,7 +1327,7 @@ export function MarkovPage({
                     </tr>
                   </thead>
                   <tbody>
-                    {sim.ben.P.map((row, i) => (
+                    {transitionPag.pageItems.map(({ idx: i, row }) => (
                       <tr key={i}>
                         <td style={{ fontWeight: 700 }}>{stateLabels[i]}</td>
                         {row.map((val, j) => (
@@ -1335,24 +1352,40 @@ export function MarkovPage({
                   </tbody>
                 </table>
               </div>
+              <TablePagination
+                lang={lang}
+                page={transitionPag.page}
+                pageSize={transitionPag.pageSize}
+                totalItems={transitionPag.totalItems}
+                totalPages={transitionPag.totalPages}
+                startIndex={transitionPag.startIndex}
+                endIndex={transitionPag.endIndex}
+                onPageChange={transitionPag.setPage}
+                onPageSizeChange={transitionPag.setPageSize}
+                pageSizeOptions={[5, 10]}
+                itemLabel={{ es: 'estados', en: 'states' }}
+              />
 
               <p style={{ fontSize: '0.74rem', color: 'var(--text-silver)', marginTop: '0.65rem', lineHeight: 1.45 }}>
                 {lang === 'es'
                   ? 'Estados: S0 Activo al día · S1 En riesgo · S2 Congelado/Moroso · A1 Desertor (absorbible) · A2 Egresado/Titulado (absorbible).'
                   : 'States: S0 Active · S1 At Risk · S2 Frozen · A1 Churned (absorbing) · A2 Graduated/Retained (absorbing).'}
               </p>
-            </div>
+            </ExpandableCard>
 
             {/* 05 FUNDAMENTAL N=(I-Q)^-1 & ABSORPTION B=NR */}
-            <div className="hud-panel col-span-12 lg:col-span-5">
-              <div className="hud-title">
-                <span>
+            <ExpandableCard
+              lang={lang}
+              className="col-span-12 lg:col-span-5"
+              modalTitle={lang === 'es' ? 'Matriz Fundamental N y Absorción B=NR' : 'Fundamental Matrix N & Absorption B=NR'}
+              title={
+                <>
                   <strong style={{ color: 'var(--coral)', marginRight: '0.4rem' }}>05</strong>
                   N=(I−Q)⁻¹ &amp; {lang === 'es' ? 'ABSORCIÓN B=NR' : 'ABSORPTION B=NR'}
-                </span>
-                <span>{lang === 'es' ? 'ESPERANZA Y DESTINO' : 'EXPECTED STEPS'}</span>
-              </div>
-
+                </>
+              }
+              badge={lang === 'es' ? 'ESPERANZA Y DESTINO' : 'EXPECTED STEPS'}
+            >
               <div className="tech-table-wrap">
                 <table className="tech-table">
                   <thead>
@@ -1389,21 +1422,23 @@ export function MarkovPage({
                   ? 'Lectura ejecutiva: Cada fila de B indica la probabilidad límite de terminar en Desertor (A1) o Egresado (A2) partiendo desde cada estado transitorio.'
                   : 'Executive read: Each row of B reports the long-run probability of absorption into Churned (A1) or Graduated (A2) starting from each transient state.'}
               </p>
-            </div>
+            </ExpandableCard>
           </div>
 
           {/* 06 CRM / CONTROL DE GESTIÓN INTEGRATION PAYLOAD */}
-          <div className="hud-panel">
-            <div className="hud-title">
-              <span>
+          <ExpandableCard
+            lang={lang}
+            modalTitle={lang === 'es' ? 'Integración CRM / Control de Gestión' : 'CRM / Control Module Integration Payload'}
+            title={
+              <>
                 <strong style={{ color: 'var(--coral)', marginRight: '0.4rem' }}>06</strong>
                 {lang === 'es'
                   ? 'INTEGRACIÓN CRM / CONTROL DE GESTIÓN (MÓDULO PREDICTIVO)'
                   : 'CRM / CONTROL MODULE INTEGRATION PAYLOAD'}
-              </span>
-              <span>JSON · 46y2/control_de_proyectos</span>
-            </div>
-
+              </>
+            }
+            badge="JSON · 46y2/control_de_proyectos"
+          >
             <div
               className="font-mono-tech"
               style={{
@@ -1450,7 +1485,7 @@ export function MarkovPage({
             >
               {JSON.stringify(latestCrmPayload, null, 2)}
             </pre>
-          </div>
+          </ExpandableCard>
         </div>
       </div>
 

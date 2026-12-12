@@ -1,6 +1,7 @@
 import type { User } from 'firebase/auth';
 import { Check, RefreshCw, ShieldCheck, Trash2, UserPlus, X } from 'lucide-react';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { TablePagination, useTablePagination } from './TablePagination';
 import type { Language } from '../data/advisoryData';
 import {
   SUPER_ADMIN_EMAIL,
@@ -37,6 +38,7 @@ export function AccessControlModal({
   const [inviteEmail, setInviteEmail] = useState('');
   const [inviteName, setInviteName] = useState('');
   const [inviteRole, setInviteRole] = useState<UserRole>('analyst');
+  const usersPag = useTablePagination(users, 10, users.length);
 
   const loadData = useCallback(async () => {
     setLoading(true);
@@ -352,14 +354,7 @@ export function AccessControlModal({
               </span>
             </div>
 
-            <div
-              style={{
-                display: 'grid',
-                gridTemplateColumns: 'minmax(200px, 1.4fr) minmax(150px, 1fr) minmax(160px, 0.9fr) auto',
-                gap: '0.65rem',
-                alignItems: 'end',
-              }}
-            >
+            <div className="access-invite-grid">
               <div className="form-field" style={{ marginBottom: 0 }}>
                 <label htmlFor="invite-google-email">
                   {lang === 'es' ? 'Correo Google' : 'Google Email'}
@@ -550,7 +545,7 @@ export function AccessControlModal({
                       </td>
                     </tr>
                   ) : (
-                    users.map((u) => {
+                    usersPag.pageItems.map((u) => {
                       const isSuper = u.email.toLowerCase() === SUPER_ADMIN_EMAIL;
                       const isSelf =
                         u.email.toLowerCase() === (currentUser.email || '').toLowerCase();
@@ -644,6 +639,17 @@ export function AccessControlModal({
                 </tbody>
               </table>
             </div>
+            <TablePagination
+              lang={lang}
+              totalItems={usersPag.totalItems}
+              page={usersPag.page}
+              totalPages={usersPag.totalPages}
+              pageSize={usersPag.pageSize}
+              startIndex={usersPag.startIndex}
+              endIndex={usersPag.endIndex}
+              onPageChange={usersPag.setPage}
+              onPageSizeChange={usersPag.setPageSize}
+            />
           </div>
         </div>
       </div>
