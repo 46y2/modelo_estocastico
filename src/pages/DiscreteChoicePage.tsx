@@ -75,7 +75,7 @@ const IPLACEX_ALTERNATIVES: AlternativeItem[] = [
     name: 'No Activar / Mantener Status Quo',
     shortLabel: 'No Activar',
     baseValue: 1.65,
-    frictionFactor: 0.2,
+    frictionFactor: 0,
     unitCost: 0,
   },
 ];
@@ -141,7 +141,7 @@ export function DiscreteChoicePage({
           name: lang === 'es' ? 'No Activar / Mantener Status Quo' : 'Do Not Activate / Status Quo',
           shortLabel: lang === 'es' ? 'No Activar' : 'Status Quo',
           baseValue: 1.65,
-          frictionFactor: 0.2,
+          frictionFactor: 0,
           unitCost: 0,
         });
       }
@@ -174,7 +174,7 @@ export function DiscreteChoicePage({
       name: lang === 'es' ? 'No Activar / Mantener Status Quo' : 'Do Not Activate / Status Quo',
       shortLabel: lang === 'es' ? 'No Activar' : 'Status Quo',
       baseValue: 1.65,
-      frictionFactor: 0.2,
+      frictionFactor: 0,
       unitCost: 0,
     });
     return mapped;
@@ -375,30 +375,37 @@ export function DiscreteChoicePage({
   const choiceResults = useMemo(() => {
     const segMod = buildChoiceModifiersFromGroup(selectedScopeGroup, alternativesCatalog);
 
-    const evaluated = alternativesCatalog.map((alt) => {
+    const safeScale = Math.max(1e-6, logitScale);
+    const utilities = alternativesCatalog.map((alt) => {
       const mod = (segMod[alt.id] || 0) + (activeShift[alt.id] || 0);
       const perceivedValue = betaValue * (alt.baseValue + mod);
       const frictionPenalty = betaFriction * (activationFriction / 10) * alt.frictionFactor;
       const V = perceivedValue + frictionPenalty;
-      const expUtil = Math.exp(logitScale * V);
+      const scaledV = safeScale * V;
       return {
         ...alt,
         V,
+        scaledV,
         perceivedValue,
         frictionPenalty,
-        expUtil,
       };
     });
 
+    const maxScaledV = utilities.reduce((m, item) => Math.max(m, item.scaledV), -Infinity);
+    const evaluated = utilities.map((item) => ({
+      ...item,
+      expUtil: Math.exp(item.scaledV - maxScaledV),
+    }));
+
     const sumExp = evaluated.reduce((acc, item) => acc + item.expUtil, 0);
-    const logSum = Math.log(sumExp) / logitScale;
+    const logSum = (maxScaledV + Math.log(Math.max(1e-12, sumExp))) / safeScale;
 
     let totalCost = 0;
     let totalAdopted = 0;
     let noAdoptShare = 0;
 
     const withProbs = evaluated.map((item) => {
-      const prob = item.expUtil / sumExp;
+      const prob = sumExp > 0 ? item.expUtil / sumExp : 1 / Math.max(1, evaluated.length);
       const users = Math.round(prob * targetPop);
       const cost = item.id === 'no_activar' ? 0 : users * item.unitCost;
       totalCost += cost;

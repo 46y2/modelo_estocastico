@@ -37,7 +37,7 @@ interface MarkovSegmentConfig {
   costDefault: number;
 }
 
-type BenefitPresetKey = 'baseline' | 'retencion' | 'pertenencia' | 'integral';
+type BenefitPresetKey = 'custom' | 'baseline' | 'retencion' | 'pertenencia' | 'integral';
 
 const IPLACEX_GENERAL_BASE: MarkovSegmentConfig = {
   key: 'general',
@@ -218,7 +218,7 @@ export function MarkovPage({
 
   const [scopeDim, setScopeDim] = useState<ScopeDimensionKey>('all');
   const [scopeGroupId, setScopeGroupId] = useState<string>('ALL');
-  const [activePreset, setActivePreset] = useState<BenefitPresetKey>('baseline');
+  const [activePreset, setActivePreset] = useState<BenefitPresetKey>('custom');
   const [cohortSize, setCohortSize] = useState<number>(10000);
   const [adoptionRate, setAdoptionRate] = useState<number>(38);
   const [churnReduction, setChurnReduction] = useState<number>(22);
@@ -230,6 +230,11 @@ export function MarkovPage({
   const [crmStatusMsg, setCrmStatusMsg] = useState<string>('');
   const [crmTimestamp, setCrmTimestamp] = useState<string>('');
   const [toastMsg, setToastMsg] = useState<string>('');
+
+  const baseUnitCost = useMemo(
+    () => (isClp ? 14500 : Math.max(4, Math.round(activeClient.annualArpuUsd * 0.04))),
+    [isClp, activeClient.annualArpuUsd]
+  );
 
   const scopeGroups = useMemo<AnalysisGroupItem[]>(() => {
     if (scopeDim === 'all') return [];
@@ -243,7 +248,6 @@ export function MarkovPage({
 
   const generalSegmentConfig = useMemo<MarkovSegmentConfig>(() => {
     const impTm = activeClient.importedModels?.markov?.transition_matrix;
-    const baseUnitCost = isClp ? 14500 : Math.max(4, Math.round(activeClient.annualArpuUsd * 0.04));
 
     if (isIplacex) {
       if (impTm?.Q && impTm.Q.length === 3 && impTm?.R && impTm.R.length === 3) {
@@ -290,13 +294,12 @@ export function MarkovPage({
       gradBoostDefault: 14,
       costDefault: baseUnitCost,
     };
-  }, [activeClient, isIplacex, isClp, lang]);
+  }, [activeClient, isIplacex, baseUnitCost, lang]);
 
   const activeSegment = useMemo<MarkovSegmentConfig>(() => {
     if (!selectedScopeGroup) return generalSegmentConfig;
-    const baseUnitCost = isClp ? 14500 : Math.max(4, Math.round(activeClient.annualArpuUsd * 0.04));
     return buildMarkovConfigFromGroup(selectedScopeGroup, baseUnitCost);
-  }, [selectedScopeGroup, generalSegmentConfig, isClp, activeClient.annualArpuUsd]);
+  }, [selectedScopeGroup, generalSegmentConfig, baseUnitCost]);
 
   const segmentKey = selectedScopeGroup ? selectedScopeGroup.id : 'general';
 
@@ -332,7 +335,7 @@ export function MarkovPage({
     const imp = activeClient.importedModels?.markov;
     setScopeDim('all');
     setScopeGroupId('ALL');
-    setActivePreset('baseline');
+    setActivePreset('custom');
     if (isIplacex) {
       setCohortSize(imp?.cohort_size ?? 10000);
       setAdoptionRate(imp?.adoption_rate_pct ?? 38);
@@ -343,7 +346,6 @@ export function MarkovPage({
       setHorizonSteps(imp?.horizon_bimesters ?? 24);
     } else {
       const scaledCohort = Math.max(1000, Math.min(50000, Math.round(activeClient.activeUsers / 5) * 5));
-      const bCost = isClp ? 14500 : Math.max(4, Math.round(activeClient.annualArpuUsd * 0.04));
       const bMargin = isClp
         ? 95000
         : Math.max(15, Math.round((activeClient.annualArpuUsd / 6) * (activeClient.baseMarginPct / 100) * 1.4));
@@ -351,13 +353,13 @@ export function MarkovPage({
       setAdoptionRate(imp?.adoption_rate_pct ?? 38);
       setChurnReduction(imp?.churn_reduction_pct ?? 22);
       setGradBoost(imp?.graduation_boost_pct ?? 14);
-      setCostPerStudent(bCost);
+      setCostPerStudent(baseUnitCost);
       setMarginPerStudent(bMargin);
       setHorizonSteps(imp?.horizon_bimesters ?? 24);
     }
     setCrmStatusMsg('');
     setCrmTimestamp('');
-  }, [activeClient, isIplacex, isClp]);
+  }, [activeClient, isIplacex, isClp, baseUnitCost]);
 
   const showToast = (msg: string) => {
     setToastMsg(msg);
@@ -368,7 +370,7 @@ export function MarkovPage({
     {
       key: 'baseline',
       label: lang === 'es' ? 'Sin Beneficio (Base)' : 'No Benefit (Baseline)',
-      adoption: 5,
+      adoption: 0,
       churnRed: 0,
       gradBoost: 0,
       cost: 0,
@@ -379,7 +381,7 @@ export function MarkovPage({
       adoption: 44,
       churnRed: 28,
       gradBoost: 12,
-      cost: isClp ? 18500 : Math.max(5, Math.round(costPerStudent * 1.25)),
+      cost: isClp ? 18500 : Math.max(5, Math.round(baseUnitCost * 1.25)),
     },
     {
       key: 'pertenencia',
@@ -387,7 +389,7 @@ export function MarkovPage({
       adoption: 46,
       churnRed: 18,
       gradBoost: 20,
-      cost: isClp ? 11500 : Math.max(4, Math.round(costPerStudent * 0.8)),
+      cost: isClp ? 11500 : Math.max(4, Math.round(baseUnitCost * 0.8)),
     },
     {
       key: 'integral',
@@ -395,7 +397,7 @@ export function MarkovPage({
       adoption: 52,
       churnRed: 32,
       gradBoost: 24,
-      cost: isClp ? 24000 : Math.max(8, Math.round(costPerStudent * 1.65)),
+      cost: isClp ? 24000 : Math.max(8, Math.round(baseUnitCost * 1.65)),
     },
   ];
 
@@ -404,18 +406,18 @@ export function MarkovPage({
     setAdoptionRate(p.adoption);
     setChurnReduction(p.churnRed);
     setGradBoost(p.gradBoost);
-    if (p.cost > 0) setCostPerStudent(p.cost);
+    setCostPerStudent(p.cost);
   };
 
   const handleReset = () => {
     setScopeDim('all');
     setScopeGroupId('ALL');
-    setActivePreset('baseline');
+    setActivePreset('custom');
     setCohortSize(isIplacex ? 10000 : Math.max(1000, Math.min(50000, Math.round(activeClient.activeUsers / 5) * 5)));
     setAdoptionRate(38);
     setChurnReduction(22);
     setGradBoost(14);
-    setCostPerStudent(isClp ? 14500 : Math.max(4, Math.round(activeClient.annualArpuUsd * 0.04)));
+    setCostPerStudent(baseUnitCost);
     setMarginPerStudent(
       isClp
         ? 95000
@@ -453,7 +455,10 @@ export function MarkovPage({
 
     const benefitUsersBim = benHist
       .slice(1)
-      .reduce((acc, row) => acc + (row.dist[0] + row.dist[1]) * cohortSize * (adoptionRate / 100), 0);
+      .reduce(
+        (acc, row) => acc + (row.dist[0] + row.dist[1] + row.dist[2]) * cohortSize * (adoptionRate / 100),
+        0
+      );
 
     const incrementalGrossMargin = incrementalBim * marginPerStudent;
     const totalBenefitCost = benefitUsersBim * costPerStudent;

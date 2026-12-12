@@ -438,7 +438,7 @@ export const clientPresets: ClientDatasetProfile[] = [
       wacc: 10.0,
       targetRetPct: 83.5,
       unitLabel: 'usuarios',
-      currencyUnit: '$M USD',
+      currencyUnit: '$K USD',
       horizonLabels: ['T0 (2026)', '2027 (Y1)', '2028 (Y2)', '2029 (Y3)', '2030 (Y4)'],
       horizonShort: ['T0', 'Y1', 'Y2', 'Y3', 'Y4'],
       programBadge: {
@@ -588,7 +588,7 @@ export const clientPresets: ClientDatasetProfile[] = [
       wacc: 10.5,
       targetRetPct: 78.5,
       unitLabel: 'pasajeros',
-      currencyUnit: '$M USD',
+      currencyUnit: '$K USD',
       horizonLabels: ['T0 (2026)', '2027 (Y1)', '2028 (Y2)', '2029 (Y3)', '2030 (Y4)'],
       horizonShort: ['T0', 'Y1', 'Y2', 'Y3', 'Y4'],
       programBadge: {
@@ -738,7 +738,7 @@ export const clientPresets: ClientDatasetProfile[] = [
       wacc: 9.0,
       targetRetPct: 86.0,
       unitLabel: 'afiliados',
-      currencyUnit: '$M USD',
+      currencyUnit: '$K USD',
       horizonLabels: ['T0 (2026)', '2027 (Y1)', '2028 (Y2)', '2029 (Y3)', '2030 (Y4)'],
       horizonShort: ['T0', 'Y1', 'Y2', 'Y3', 'Y4'],
       programBadge: {
@@ -877,7 +877,7 @@ export const clientPresets: ClientDatasetProfile[] = [
       wacc: 11.5,
       targetRetPct: 70.0,
       unitLabel: 'socios',
-      currencyUnit: '$M USD',
+      currencyUnit: '$K USD',
       horizonLabels: ['T0 (Apertura)', '2027 (Y1)', '2028 (Y2)', '2029 (Y3)', '2030 (Y4)'],
       horizonShort: ['T0', 'Y1', 'Y2', 'Y3', 'Y4'],
       programBadge: {
@@ -1016,7 +1016,7 @@ export const clientPresets: ClientDatasetProfile[] = [
       wacc: 10.0,
       targetRetPct: 81.5,
       unitLabel: 'socios',
-      currencyUnit: '$M USD',
+      currencyUnit: '$K USD',
       horizonLabels: ['T0 (2026)', '2027 (Y1)', '2028 (Y2)', '2029 (Y3)', '2030 (Y4)'],
       horizonShort: ['T0', 'Y1', 'Y2', 'Y3', 'Y4'],
       programBadge: {
@@ -1190,84 +1190,257 @@ export function generateSyntheticDataset(profile: ClientDatasetProfile, rowCount
   return rows;
 }
 
+const DEFAULT_CLP_PER_USD = 900;
+
+export function computeArancelFromAnnualArpu(
+  annualArpuUsd: number,
+  currency: 'USD' | 'CLP',
+  currencyUnit: string
+): number {
+  const safeArpu = Math.max(0, Number.isFinite(annualArpuUsd) ? annualArpuUsd : 0);
+  const unitUpper = (currencyUnit || '').toUpperCase();
+  if (currency === 'CLP' && unitUpper.includes('M')) {
+    return +Math.max(0.05, (safeArpu * DEFAULT_CLP_PER_USD) / 1_000_000).toFixed(2);
+  }
+  if (unitUpper.includes('K')) {
+    return +Math.max(0.02, safeArpu / 1000).toFixed(3);
+  }
+  if (unitUpper.includes('M')) {
+    return +Math.max(0.001, safeArpu / 1_000_000).toFixed(4);
+  }
+  return +Math.max(0.02, safeArpu / 1000).toFixed(3);
+}
+
+export function formatMonteCarloMoney(
+  val: number,
+  currencyUnit: string,
+  isClp: boolean,
+  compactAxis = false
+): string {
+  const unitUpper = (currencyUnit || '').toUpperCase();
+  const isThousandsUnit = unitUpper.includes('K') && !unitUpper.includes('M');
+  const absVal = Math.abs(val);
+  const sign = val < 0 ? '-' : '';
+  const locale = isClp ? 'es-CL' : 'en-US';
+  const decimals = compactAxis ? 1 : 2;
+
+  if (isThousandsUnit) {
+    if (absVal === 0) return '$0K';
+    if (absVal >= 1_000_000) {
+      return `${sign}$${(absVal / 1_000_000).toFixed(decimals)}B`;
+    }
+    if (absVal >= 1_000) {
+      return `${sign}$${(absVal / 1_000).toFixed(decimals)}M`;
+    }
+    return `${sign}$${Math.round(absVal).toLocaleString(locale)}K`;
+  }
+
+  if (absVal === 0) return '$0M';
+  if (absVal >= 1_000) {
+    return `${sign}$${(absVal / 1_000).toFixed(decimals)}B`;
+  }
+  return `${sign}$${Math.round(absVal).toLocaleString(locale)}M`;
+}
+
+function escapeCsvCell(value?: string | number | null): string {
+  const str = value === undefined || value === null ? '' : String(value);
+  if (/[",\r\n;]/.test(str)) {
+    return `"${str.replace(/"/g, '""')}"`;
+  }
+  return str;
+}
+
+function parseCsvLine(line: string, delimiter: string): string[] {
+  const fields: string[] = [];
+  let current = '';
+  let inQuotes = false;
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i];
+    if (inQuotes) {
+      if (ch === '"') {
+        if (line[i + 1] === '"') {
+          current += '"';
+          i++;
+        } else {
+          inQuotes = false;
+        }
+      } else {
+        current += ch;
+      }
+    } else if (ch === '"') {
+      inQuotes = true;
+    } else if (ch === delimiter) {
+      fields.push(current.trim());
+      current = '';
+    } else {
+      current += ch;
+    }
+  }
+  fields.push(current.trim());
+  return fields;
+}
+
+function parseFiniteNum(raw: string | undefined, fallback: number): number {
+  if (raw === undefined) return fallback;
+  const cleaned = raw.trim().replace(/,/g, '.');
+  if (!cleaned) return fallback;
+  const n = Number(cleaned);
+  return Number.isFinite(n) ? n : fallback;
+}
+
+function parseOptionalNum(raw: string | undefined): number | undefined {
+  if (raw === undefined) return undefined;
+  const cleaned = raw.trim().replace(/,/g, '.');
+  if (!cleaned) return undefined;
+  const n = Number(cleaned);
+  return Number.isFinite(n) ? n : undefined;
+}
+
+function normalizeStatusValue(raw: string | undefined): SyntheticRecord['status'] {
+  const low = (raw || '').trim().toLowerCase();
+  if (low === 'at risk' || low === 'at_risk' || low === 'en riesgo') return 'At Risk';
+  if (low === 'promoter' || low === 'promotor') return 'Promoter';
+  if (low === 'churned' || low === 'desertor' || low === 'fuga') return 'Churned';
+  return 'Active';
+}
+
 export function recordsToCsv(records: SyntheticRecord[]): string {
   const hasAcademic = records.some((r) => r.carrera || r.area);
   if (!hasAcademic) {
     const header =
       'recordId,segment,tenureMonths,monthlySpendUsd,engagementIdx,belongingIdx,benefitAdoption,churnRiskPct,status';
-    const lines = records.map(
-      (r) =>
-        `${r.recordId},"${r.segment.replace(/"/g, '""')}",${r.tenureMonths},${r.monthlySpendUsd},${r.engagementIdx},${r.belongingIdx},${r.benefitAdoption},${r.churnRiskPct},${r.status}`
+    const lines = records.map((r) =>
+      [
+        escapeCsvCell(r.recordId),
+        escapeCsvCell(r.segment),
+        r.tenureMonths,
+        r.monthlySpendUsd,
+        r.engagementIdx,
+        r.belongingIdx,
+        r.benefitAdoption,
+        r.churnRiskPct,
+        escapeCsvCell(r.status),
+      ].join(',')
     );
     return [header, ...lines].join('\n');
   }
   const header =
     'recordId,segment,area,carreraId,carrera,nivel,modalidad,duracionBimestres,duracionAnos,arancelAnualPromedioClp,tenureMonths,monthlySpendUsd,engagementIdx,belongingIdx,benefitAdoption,churnRiskPct,status';
-  const esc = (v?: string) => `"${String(v || '').replace(/"/g, '""')}"`;
-  const lines = records.map(
-    (r) =>
-      `${r.recordId},${esc(r.segment)},${esc(r.area)},${esc(r.carreraId)},${esc(r.carrera)},${esc(r.nivel)},${esc(r.modalidad)},${r.duracionBimestres ?? ''},${r.duracionAnos ?? ''},${r.arancelAnualPromedioClp ?? ''},${r.tenureMonths},${r.monthlySpendUsd},${r.engagementIdx},${r.belongingIdx},${r.benefitAdoption},${r.churnRiskPct},${r.status}`
+  const lines = records.map((r) =>
+    [
+      escapeCsvCell(r.recordId),
+      escapeCsvCell(r.segment),
+      escapeCsvCell(r.area),
+      escapeCsvCell(r.carreraId),
+      escapeCsvCell(r.carrera),
+      escapeCsvCell(r.nivel),
+      escapeCsvCell(r.modalidad),
+      r.duracionBimestres ?? '',
+      r.duracionAnos ?? '',
+      r.arancelAnualPromedioClp ?? '',
+      r.tenureMonths,
+      r.monthlySpendUsd,
+      r.engagementIdx,
+      r.belongingIdx,
+      r.benefitAdoption,
+      r.churnRiskPct,
+      escapeCsvCell(r.status),
+    ].join(',')
   );
   return [header, ...lines].join('\n');
 }
 
 export function parseCsvToRecords(csvText: string): SyntheticRecord[] {
-  const lines = csvText
+  const cleanText = csvText.replace(/^\uFEFF/, '');
+  const lines = cleanText
     .split(/\r?\n/)
     .map((l) => l.trim())
     .filter(Boolean);
   if (lines.length < 2) return [];
-  const parseLine = (line: string) =>
-    (line.match(/("([^"]|"")*"|[^",]*)(?=,|$)/g) || []).map((s) =>
-      s.replace(/^"|"$/g, '').replace(/""/g, '"').trim()
-    );
-  const headers = parseLine(lines[0]).map((h) => h.toLowerCase());
-  const hasNamedAcademic = headers.includes('carrera') || headers.includes('area') || headers.includes('escuela');
+
+  const headerLine = lines[0];
+  const commaCount = (headerLine.match(/,/g) || []).length;
+  const semiCount = (headerLine.match(/;/g) || []).length;
+  const delimiter = semiCount > commaCount ? ';' : ',';
+
+  const headers = parseCsvLine(headerLine, delimiter).map((h) =>
+    h.toLowerCase().replace(/[\s_-]+/g, '')
+  );
+  const hasKnownHeader =
+    headers.includes('recordid') ||
+    headers.includes('segment') ||
+    headers.includes('segmento') ||
+    headers.includes('tenuremonths') ||
+    headers.includes('monthlyspendusd') ||
+    headers.includes('churnriskpct');
+  const hasNamedAcademic =
+    headers.includes('carrera') || headers.includes('area') || headers.includes('escuela');
+
   const parsed: SyntheticRecord[] = [];
   for (let i = 1; i < lines.length; i++) {
-    const raw = parseLine(lines[i]);
-    if (raw.length < 8) continue;
-    if (hasNamedAcademic) {
+    const raw = parseCsvLine(lines[i], delimiter);
+    if (raw.length < 7) continue;
+
+    if (hasKnownHeader) {
       const getVal = (keys: string[]) => {
         for (const k of keys) {
           const idx = headers.indexOf(k);
           if (idx >= 0 && raw[idx] !== undefined && raw[idx] !== '') return raw[idx];
         }
-        return '';
+        return undefined;
       };
-      const st = (getVal(['status', 'estado']) || 'Active') as SyntheticRecord['status'];
       const rec: SyntheticRecord = {
-        recordId: getVal(['recordid', 'id']) || `REC-${1000 + i}`,
+        recordId: getVal(['recordid', 'id', 'userid', 'studentid']) || `REC-${1000 + i}`,
         segment: getVal(['segment', 'segmento']) || 'General',
-        area: getVal(['area', 'escuela', 'school']) || undefined,
-        carreraId: getVal(['carreraid']) || undefined,
-        carrera: getVal(['carrera', 'program', 'programa']) || undefined,
-        nivel: getVal(['nivel', 'level']) || undefined,
-        modalidad: getVal(['modalidad', 'modality']) || undefined,
-        duracionBimestres: Number(getVal(['duracionbimestres'])) || undefined,
-        duracionAnos: Number(getVal(['duracionanos'])) || undefined,
-        arancelAnualPromedioClp: Number(getVal(['arancelanualpromedioclp', 'arancel'])) || undefined,
-        tenureMonths: Number(getVal(['tenuremonths', 'tenure'])) || 6,
-        monthlySpendUsd: Number(getVal(['monthlyspendusd', 'monthlyspend'])) || 100,
-        engagementIdx: Number(getVal(['engagementidx', 'engagement'])) || 65,
-        belongingIdx: Number(getVal(['belongingidx', 'belonging'])) || 60,
-        benefitAdoption: Number(getVal(['benefitadoption', 'adoption'])) || 1,
-        churnRiskPct: Number(getVal(['churnriskpct', 'churnrisk'])) || 20,
-        status: ['Active', 'At Risk', 'Promoter', 'Churned'].includes(st) ? st : 'Active',
+        ...(hasNamedAcademic
+          ? {
+              area: getVal(['area', 'escuela', 'school']),
+              carreraId: getVal(['carreraid']),
+              carrera: getVal(['carrera', 'program', 'programa']),
+              nivel: getVal(['nivel', 'level']),
+              modalidad: getVal(['modalidad', 'modality']),
+              duracionBimestres: parseOptionalNum(getVal(['duracionbimestres'])),
+              duracionAnos: parseOptionalNum(getVal(['duracionanos'])),
+              arancelAnualPromedioClp: parseOptionalNum(
+                getVal(['arancelanualpromedioclp', 'arancel'])
+              ),
+            }
+          : {}),
+        tenureMonths: Math.max(0, Math.round(parseFiniteNum(getVal(['tenuremonths', 'tenure']), 6))),
+        monthlySpendUsd: Math.max(
+          0,
+          parseFiniteNum(getVal(['monthlyspendusd', 'monthlyspend', 'spend', 'arpu']), 100)
+        ),
+        engagementIdx: Math.max(
+          0,
+          Math.min(100, parseFiniteNum(getVal(['engagementidx', 'engagement']), 65))
+        ),
+        belongingIdx: Math.max(
+          0,
+          Math.min(100, parseFiniteNum(getVal(['belongingidx', 'belonging']), 60))
+        ),
+        benefitAdoption: Math.max(
+          0,
+          Math.round(parseFiniteNum(getVal(['benefitadoption', 'adoption']), 0))
+        ),
+        churnRiskPct: Math.max(
+          0,
+          Math.min(100, parseFiniteNum(getVal(['churnriskpct', 'churnrisk', 'churn']), 20))
+        ),
+        status: normalizeStatusValue(getVal(['status', 'estado'])),
       };
-      parsed.push(enrichRecordAcademicFields(rec));
+      parsed.push(hasNamedAcademic ? enrichRecordAcademicFields(rec) : rec);
     } else {
-      const st = (raw[8] || 'Active') as SyntheticRecord['status'];
       parsed.push({
         recordId: raw[0] || `REC-${1000 + i}`,
         segment: raw[1] || 'General',
-        tenureMonths: Number(raw[2]) || 6,
-        monthlySpendUsd: Number(raw[3]) || 100,
-        engagementIdx: Number(raw[4]) || 65,
-        belongingIdx: Number(raw[5]) || 60,
-        benefitAdoption: Number(raw[6]) || 1,
-        churnRiskPct: Number(raw[7]) || 20,
-        status: ['Active', 'At Risk', 'Promoter', 'Churned'].includes(st) ? st : 'Active',
+        tenureMonths: Math.max(0, Math.round(parseFiniteNum(raw[2], 6))),
+        monthlySpendUsd: Math.max(0, parseFiniteNum(raw[3], 100)),
+        engagementIdx: Math.max(0, Math.min(100, parseFiniteNum(raw[4], 65))),
+        belongingIdx: Math.max(0, Math.min(100, parseFiniteNum(raw[5], 60))),
+        benefitAdoption: Math.max(0, Math.round(parseFiniteNum(raw[6], 0))),
+        churnRiskPct: Math.max(0, Math.min(100, parseFiniteNum(raw[7], 20))),
+        status: normalizeStatusValue(raw[8]),
       });
     }
   }

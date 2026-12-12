@@ -61,6 +61,23 @@ function normalCdf(z: number): number {
   return 0.5 * (1 + sign * erf);
 }
 
+function computeAdoptionRatePct(rows: SyntheticRecord[]): number {
+  if (rows.length === 0) return 42.0;
+  const maxVal = rows.reduce((m, r) => Math.max(m, r.benefitAdoption), 0);
+  if (maxVal > 10) {
+    return +(rows.reduce((acc, r) => acc + r.benefitAdoption, 0) / rows.length).toFixed(1);
+  }
+  const adoptedCount = rows.filter((r) => r.benefitAdoption > 0).length;
+  return +((adoptedCount / rows.length) * 100).toFixed(1);
+}
+
+function resolveEvidencePreset(n: number): EvidencePresetKey {
+  if (n <= 0) return 'solo_prior';
+  if (n <= 150) return 'focus_initial';
+  if (n <= 900) return 'encuesta_parcial';
+  return 'encuesta_plena';
+}
+
 export function BayesianPage({
   lang,
   theme,
@@ -83,10 +100,7 @@ export function BayesianPage({
     }
 
     const baseRet = Math.round(activeClient.baseRetentionPct * 10) / 10;
-    const avgAdopt =
-      records.length > 0
-        ? Math.round((records.reduce((acc, r) => acc + r.benefitAdoption, 0) / records.length) * 10) / 10
-        : 42.0;
+    const avgAdopt = computeAdoptionRatePct(records);
 
     return {
       ret_b6: {
@@ -118,7 +132,7 @@ export function BayesianPage({
   const [priorStrength, setPriorStrength] = useState<number>(120);
   const [tauHetero, setTauHetero] = useState<number>(6.5);
   const [obsMean, setObsMean] = useState<number>(66.5);
-  const [sampleN, setSampleN] = useState<number>(240);
+  const [sampleN, setSampleN] = useState<number>(EVIDENCE_PRESETS.focus_initial.sampleN);
   const [hoverSegIdx, setHoverSegIdx] = useState<number | null>(null);
   const [hoverNIdx, setHoverNIdx] = useState<number | null>(null);
   const [crmStatusMsg, setCrmStatusMsg] = useState<string>('');
@@ -151,6 +165,8 @@ export function BayesianPage({
       obsOffset: 0.0,
     };
 
+    const globalAdopt = computeAdoptionRatePct(records);
+
     const mapped: SegmentMeta[] = poolGroups.slice(0, 6).map((grp, idx) => {
       const matched = filterRecordsByGroup(records, grp, activeClient);
       const retDiff = grp.baseRetentionPct - activeClient.baseRetentionPct;
@@ -162,11 +178,7 @@ export function BayesianPage({
       if (metricKey === 'adopcion') {
         priorOffset = +(engDiff + (grp.priceSensitivity - 55) * 0.14).toFixed(1);
         if (matched.length > 0) {
-          const globalAdopt =
-            records.length > 0
-              ? records.reduce((s, r) => s + r.benefitAdoption, 0) / records.length
-              : 42;
-          const grpAdopt = matched.reduce((s, r) => s + r.benefitAdoption, 0) / matched.length;
+          const grpAdopt = computeAdoptionRatePct(matched);
           obsOffset = +Math.max(-14, Math.min(14, grpAdopt - globalAdopt)).toFixed(1);
         } else {
           obsOffset = +(priorOffset + 1.4).toFixed(1);
@@ -210,18 +222,21 @@ export function BayesianPage({
     setPoolDim('segment');
     setFocusGroupId('ALL');
     setMetricKey(imp?.metric ?? 'ret_b6');
-    setActivePreset('focus_initial');
     setPriorStrength(imp?.prior_strength_kappa0 ?? 120);
     setTauHetero(imp?.between_segment_tau_pp ?? 6.5);
     if (isIplacex) {
+      const nextN = imp?.field_sample_n ?? EVIDENCE_PRESETS.focus_initial.sampleN;
       setPriorMean(imp?.prior_mean_pct ?? 62.0);
       setObsMean(imp?.field_observed_mean_pct ?? 66.5);
-      setSampleN(imp?.field_sample_n ?? 240);
+      setSampleN(nextN);
+      setActivePreset(resolveEvidencePreset(nextN));
     } else {
       const def = metricDefaults[imp?.metric ?? 'ret_b6'] || metricDefaults.ret_b6;
+      const nextN = imp?.field_sample_n ?? Math.min(1800, Math.max(60, records.length * 2));
       setPriorMean(imp?.prior_mean_pct ?? def.priorMean);
       setObsMean(imp?.field_observed_mean_pct ?? def.obsMean);
-      setSampleN(imp?.field_sample_n ?? Math.min(1800, Math.max(60, records.length * 2)));
+      setSampleN(nextN);
+      setActivePreset(resolveEvidencePreset(nextN));
     }
     setCrmStatusMsg('');
     setCrmTimestamp('');
@@ -252,19 +267,22 @@ export function BayesianPage({
     setPoolDim('segment');
     setFocusGroupId('ALL');
     setMetricKey('ret_b6');
-    setActivePreset('focus_initial');
     setTauHetero(6.5);
     if (isIplacex) {
+      const nextN = EVIDENCE_PRESETS.focus_initial.sampleN;
       setPriorMean(62.0);
       setPriorStrength(120);
       setObsMean(66.5);
-      setSampleN(240);
+      setSampleN(nextN);
+      setActivePreset(resolveEvidencePreset(nextN));
     } else {
       const d = metricDefaults.ret_b6;
+      const nextN = Math.min(1800, Math.max(60, records.length * 2));
       setPriorMean(d.priorMean);
       setPriorStrength(120);
       setObsMean(d.obsMean);
-      setSampleN(Math.min(1800, Math.max(60, records.length * 2)));
+      setSampleN(nextN);
+      setActivePreset(resolveEvidencePreset(nextN));
     }
     showToast(
       lang === 'es' ? 'Parámetros Bayesianos restablecidos' : 'Bayesian parameters reset'
@@ -278,11 +296,12 @@ export function BayesianPage({
     }
     const activeCount = records.filter((r) => r.status !== 'Churned').length;
     const empRet = Math.round((activeCount / records.length) * 1000) / 10;
-    const empAdopt =
-      Math.round((records.reduce((s, r) => s + r.benefitAdoption, 0) / records.length) * 10) / 10;
+    const empAdopt = computeAdoptionRatePct(records);
     const targetObs = metricKey === 'adopcion' ? empAdopt : metricKey === 'ret_b6' ? empRet : 6.0;
+    const nextN = Math.min(2000, Math.max(20, Math.round(records.length / 20) * 20));
     setObsMean(Math.max(1, Math.min(95, targetObs)));
-    setSampleN(Math.min(2000, Math.max(20, Math.round(records.length / 20) * 20)));
+    setSampleN(nextN);
+    setActivePreset(resolveEvidencePreset(nextN));
     showToast(
       lang === 'es'
         ? `Calibrado desde muestra activa (N=${records.length})`
@@ -292,23 +311,34 @@ export function BayesianPage({
 
   const bayesianStats = useMemo(() => {
     const cfg = metricDefaults[metricKey];
-    const alpha = nFieldDiv(sampleN, priorStrength);
-    const shrinkage = 1 - alpha;
+    const sigmaData = metricKey === 'uplift_ret' ? 6.0 : 18.0;
+    const sigmaSq = sigmaData * sigmaData;
+    const tauEffective = Math.max(0.5, metricKey === 'uplift_ret' ? tauHetero * 0.35 : tauHetero);
 
-    const sigmaData = 18.0;
+    // Conjugate Normal-Normal hierarchical prior & posterior
     const priorVar =
-      Math.pow(tauHetero * 1.4, 2) + Math.pow(sigmaData / Math.sqrt(Math.max(10, priorStrength)), 2);
-    const postVar =
-      sampleN > 0 ? 1 / (1 / priorVar + sampleN / Math.pow(sigmaData, 2)) : priorVar;
+      Math.pow(tauEffective, 2) + sigmaSq / Math.max(10, priorStrength);
+    const priorPrec = 1 / Math.max(0.25, priorVar);
+    const dataPrec = sampleN > 0 ? sampleN / sigmaSq : 0;
+    const postVar = 1 / (priorPrec + dataPrec);
     const postSd = Math.sqrt(postVar);
+    const alpha = sampleN > 0 ? dataPrec / (priorPrec + dataPrec) : 0;
 
     const segRows = segmentsMeta.map((seg) => {
       const segPrior = Math.max(0.5, priorMean + seg.priorOffset);
       const segObs = Math.max(0.5, obsMean + seg.obsOffset);
-      const segN = seg.id === 'general' ? sampleN : Math.max(0, Math.round(sampleN * (seg.sharePct / 100)));
-      const segAlpha = segN / (priorStrength / 3 + segN);
+      const isGlobal = seg.id === 'general';
+      const segN = isGlobal ? sampleN : Math.max(0, Math.round(sampleN * (seg.sharePct / 100)));
+
+      // Partial pooling: higher between-segment tau increases segment prior variance -> more weight on local evidence
+      const segPriorVar = isGlobal
+        ? priorVar
+        : Math.pow(tauEffective, 2) + sigmaSq / Math.max(10, priorStrength);
+      const segPriorPrec = 1 / Math.max(0.25, segPriorVar);
+      const segDataPrec = segN > 0 ? segN / sigmaSq : 0;
+      const segAlpha = segN > 0 ? segDataPrec / (segPriorPrec + segDataPrec) : 0;
       const segPost = (1 - segAlpha) * segPrior + segAlpha * segObs;
-      const segSd = Math.max(0.8, postSd * (1 + Math.abs(seg.priorOffset) * 0.03));
+      const segSd = Math.sqrt(1 / (segPriorPrec + segDataPrec));
       const icLow = segPost - 1.96 * segSd;
       const icHigh = segPost + 1.96 * segSd;
       return {
@@ -316,6 +346,7 @@ export function BayesianPage({
         segPrior,
         segObs,
         segN,
+        segAlpha,
         segPost,
         segSd,
         icLow,
@@ -332,16 +363,14 @@ export function BayesianPage({
     const globalHigh = focusedRow ? focusedRow.icHigh : globalPostMean + 1.96 * postSd;
     const icWidth = globalHigh - globalLow;
     const activePrior = focusedRow ? focusedRow.segPrior : priorMean;
-    const activeAlpha = focusedRow
-      ? focusedRow.segN / (priorStrength / 3 + Math.max(1, focusedRow.segN))
-      : alpha;
+    const activeAlpha = focusedRow ? focusedRow.segAlpha : alpha;
 
     const probExceedThreshold =
       (1 - normalCdf((cfg.threshold - globalPostMean) / Math.max(0.4, activeSd))) * 100;
 
     const nGrid = [0, 50, 150, 300, 600, 1200];
     const uncertaintyCurve = nGrid.map((nVal) => {
-      const v = nVal > 0 ? 1 / (1 / priorVar + nVal / Math.pow(sigmaData, 2)) : priorVar;
+      const v = nVal > 0 ? 1 / (priorPrec + nVal / sigmaSq) : priorVar;
       return {
         n: nVal,
         se: +Math.sqrt(v).toFixed(2),
@@ -365,7 +394,11 @@ export function BayesianPage({
     };
   }, [metricDefaults, metricKey, sampleN, priorStrength, tauHetero, segmentsMeta, priorMean, obsMean, focusGroupId]);
 
-  const segRowsPag = useTablePagination(bayesianStats.segRows, 5, `${activeClient.id}-${metricKey}`);
+  const segRowsPag = useTablePagination(
+    bayesianStats.segRows,
+    5,
+    `${activeClient.id}-${metricKey}-${poolDim}`
+  );
 
   const latestCrmPayload = useMemo(
     () => ({
@@ -787,7 +820,11 @@ export function BayesianPage({
               max={2000}
               step={20}
               value={sampleN}
-              onChange={(e) => setSampleN(Number(e.target.value))}
+              onChange={(e) => {
+                const v = Number(e.target.value);
+                setSampleN(v);
+                setActivePreset(resolveEvidencePreset(v));
+              }}
             />
           </div>
 
@@ -1431,9 +1468,4 @@ export function BayesianPage({
       />
     </div>
   );
-}
-
-function nFieldDiv(nField: number, kappa0: number): number {
-  const denom = kappa0 + nField;
-  return denom <= 0 ? 0 : nField / denom;
 }

@@ -3,7 +3,13 @@ import { ExpandableCard } from '../components/ExpandableCard';
 import { ReportHeader } from '../components/ReportHeader';
 import { ScopeFilterBar } from '../components/ScopeFilterBar';
 import { TablePagination, useTablePagination } from '../components/TablePagination';
-import type { ClientDatasetProfile, Language, SyntheticRecord, ThemeMode } from '../data/advisoryData';
+import {
+  formatMonteCarloMoney,
+  type ClientDatasetProfile,
+  type Language,
+  type SyntheticRecord,
+  type ThemeMode,
+} from '../data/advisoryData';
 import type { PageRoute } from '../App';
 import {
   type AnalysisGroupItem,
@@ -81,9 +87,7 @@ export function GeneralAnalysisPage({
   const amberColor = isLight ? '#D97706' : '#F5B942';
 
   const fmtVan = (v: number) =>
-    Math.abs(v) >= 1000
-      ? `${v < 0 ? '-' : ''}$${(Math.abs(v) / 1000).toFixed(2)}B`
-      : `${v < 0 ? '-' : ''}$${Math.round(v)}M`;
+    formatMonteCarloMoney(v, report.mc.currencyUnit, report.isClp);
 
   const showToast = (msg: string) => {
     setToastMsg(msg);
@@ -102,6 +106,7 @@ export function GeneralAnalysisPage({
       data_readiness_pct: report.readinessPct,
       consolidated_outputs: {
         monte_carlo: {
+          currency_unit: report.mc.currencyUnit,
           ret_2030_p50_pct: +report.mc.ret2030P50.toFixed(2),
           van_p50_m: +report.mc.p50VanM.toFixed(2),
           van_p10_m: +report.mc.p10VanM.toFixed(2),

@@ -1,4 +1,9 @@
-import type { ClientDatasetProfile, Language, SyntheticRecord } from '../data/advisoryData';
+import {
+  formatMonteCarloMoney,
+  type ClientDatasetProfile,
+  type Language,
+  type SyntheticRecord,
+} from '../data/advisoryData';
 import { industryIntakeSpecs } from '../data/processArchitectureData';
 import type { PageRoute } from '../App';
 
@@ -178,8 +183,8 @@ function evalMmcQueue(lambda: number, mu: number, c: number, patienceHrs: number
   const rawRho = lambda / cap;
   const effRho = Math.min(0.995, rawRho);
   const a = lambda / mu;
-  let erlangC = 0.98;
-  if (rawRho < 0.99) {
+  let erlangC = 1.0;
+  if (rawRho < 0.995) {
     let sumTerms = 0;
     let term = 1;
     for (let k = 0; k < c; k++) {
@@ -190,9 +195,14 @@ function evalMmcQueue(lambda: number, mu: number, c: number, patienceHrs: number
     const p0 = 1 / (sumTerms + lastTerm / (1 - rawRho));
     erlangC = (lastTerm / (1 - rawRho)) * p0;
   }
-  const denom = Math.max(0.08, c * mu - lambda);
-  const mmcWq = rawRho < 0.98 ? erlangC / denom : patienceHrs * 1.45;
-  const wqHours = Math.min(patienceHrs * 1.6, mmcWq * (rawRho >= 0.98 ? 1.35 : 1.0));
+  const maxWq = patienceHrs * 1.6;
+  const wqHours =
+    rawRho < 0.995
+      ? (() => {
+          const rawWq = erlangC / Math.max(0.02, c * mu - lambda);
+          return (rawWq * maxWq) / (rawWq + maxWq);
+        })()
+      : maxWq;
   const abandonRate =
     rawRho > 1.0
       ? Math.min(0.85, 0.18 + (rawRho - 1.0) * 0.65 + (wqHours / Math.max(0.5, patienceHrs)) * 0.25)
@@ -231,14 +241,18 @@ export function computeCrossModelSynthesis(
     let disc = 1.0;
     let totalRet = 0;
     let ret2030 = mcCfg.retBase;
+    let matT = mcCfg.matricula;
     for (let t = 1; t <= 4; t++) {
-      const matT = mcCfg.matricula * Math.pow(1 + sampleNorm(rng, mcCfg.crecMat / 100, 0.01), t);
+      const gMatT = Math.max(-0.25, sampleNorm(rng, mcCfg.crecMat / 100, 0.01));
+      matT = Math.max(10, matT * (1 + gMatT));
       const rBaseT = Math.min(0.95, Math.max(0.4, sampleNorm(rng, mcCfg.retBase / 100, mcCfg.retVol / 100)));
       const actT = Math.min(0.98, Math.max(0.02, sampleNorm(rng, Math.min(0.95, (mcCfg.actMedia / 100) * waveRamp[t]), mcCfg.actVol / 100)));
       const liftT = Math.max(-0.01, sampleNorm(rng, mcCfg.liftMedia / 100, mcCfg.liftVol / 100));
-      const dRet = actT * liftT;
-      ret2030 = Math.min(98, (rBaseT + dRet) * 100);
-      const retUsers = matT * dRet;
+      const rawDeltaRet = actT * liftT;
+      const retTotalT = Math.min(0.98, Math.max(0.05, rBaseT + rawDeltaRet));
+      const effectiveDeltaRet = retTotalT - rBaseT;
+      ret2030 = retTotalT * 100;
+      const retUsers = matT * effectiveDeltaRet;
       totalRet += retUsers;
       const opexT = Math.max(0, sampleNorm(rng, mcCfg.opexM, mcCfg.opexM * 0.06));
       disc *= 1 + mcCfg.wacc / 100;
@@ -430,10 +444,13 @@ export function computeCrossModelSynthesis(
   const kappa0 = impBayes?.prior_strength_kappa0 ?? 120;
   const tauPp = impBayes?.between_segment_tau_pp ?? 6.5;
   const sampleN = impBayes?.field_sample_n ?? (isIplacex ? 240 : Math.max(60, records.length * 2));
-  const alphaBayes = sampleN / (kappa0 + sampleN);
   const sigmaData = 18.0;
-  const priorVar = Math.pow(tauPp * 1.4, 2) + Math.pow(sigmaData / Math.sqrt(kappa0), 2);
-  const postVar = 1 / (1 / priorVar + sampleN / Math.pow(sigmaData, 2));
+  const sigmaSq = sigmaData * sigmaData;
+  const priorVar = Math.pow(Math.max(0.5, tauPp), 2) + sigmaSq / Math.max(10, kappa0);
+  const priorPrec = 1 / Math.max(0.25, priorVar);
+  const dataPrec = sampleN > 0 ? sampleN / sigmaSq : 0;
+  const alphaBayes = sampleN > 0 ? dataPrec / (priorPrec + dataPrec) : 0;
+  const postVar = 1 / (priorPrec + dataPrec);
   const postSdPp = +Math.sqrt(postVar).toFixed(2);
   const postMeanPct = +((1 - alphaBayes) * priorMeanPct + alphaBayes * obsMeanPct).toFixed(1);
   const icLowPct = +(postMeanPct - 1.96 * postSdPp).toFixed(1);
@@ -453,7 +470,7 @@ export function computeCrossModelSynthesis(
   const deltaEvM = +((targetEbitdaM - baseEbitdaM) * client.exitMultiple).toFixed(2);
 
   const fmtVan = (v: number) =>
-    Math.abs(v) >= 1000 ? `${v < 0 ? '-' : ''}$${(Math.abs(v) / 1000).toFixed(2)}B` : `${v < 0 ? '-' : ''}$${Math.round(v)}M`;
+    formatMonteCarloMoney(v, mcCfg.currencyUnit, isClp);
 
   const matrixRows: CrossModelRow[] = [
     {
@@ -476,7 +493,7 @@ export function computeCrossModelSynthesis(
       keyMetricLabel: 'ROI Neto · Lift Ret.',
       keyMetricValue: `${benRoi}x · +${retLiftPts} pp`,
       baselineCompare: `${lang === 'es' ? 'Base' : 'Base'} ${client.baseRetentionPct}% → ${projectedRetPct}%`,
-      impactNote: `${lang === 'es' ? 'Margen neto' : 'Net margin'} +$${netBenefitM}M (${activeBens.length} ${lang === 'es' ? 'palancas' : 'levers'})`,
+      impactNote: `${lang === 'es' ? 'Margen neto' : 'Net margin'} ${netBenefitM >= 0 ? '+' : '-'}$${Math.abs(netBenefitM)}M (${activeBens.length} ${lang === 'es' ? 'palancas' : 'levers'})`,
       status: benRoi >= 2.0 ? (lang === 'es' ? 'ÓPTIMO' : 'OPTIMAL') : (lang === 'es' ? 'MODERADO' : 'WATCH'),
       statusTone: benRoi >= 2.0 ? 'emerald' : 'neutral',
     },

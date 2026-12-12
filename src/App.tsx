@@ -22,6 +22,7 @@ import {
   agendaPillars,
   type ClientDatasetProfile,
   clientPresets,
+  computeArancelFromAnnualArpu,
   generateSyntheticDataset,
   type Language,
   type SyntheticRecord,
@@ -397,7 +398,11 @@ export default function App() {
         monteCarlo: {
           ...activeClient.monteCarlo,
           retBase: newRet,
-          arancelM: +Math.max(0.05, newArpu / 1000).toFixed(2),
+          arancelM: computeArancelFromAnnualArpu(
+            newArpu,
+            activeClient.currency,
+            activeClient.monteCarlo.currencyUnit
+          ),
         },
         dataSourceTag: {
           es: `DATASET CARGADO (N = ${finalRows.length} REGISTROS CALIBRADOS)`,

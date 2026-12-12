@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ChangeEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
 import { ExpandableCard } from '../components/ExpandableCard';
 import { ReportHeader } from '../components/ReportHeader';
 import { ScopeFilterBar } from '../components/ScopeFilterBar';
@@ -56,7 +56,7 @@ function evaluateQueue(lambda: number, mu: number, c: number, patienceHrs: numbe
 
   const a = lambda / mu;
   let erlangC = 0;
-  if (rawRho < 0.99) {
+  if (rawRho < 0.995) {
     let sumTerms = 0;
     let term = 1;
     for (let k = 0; k < c; k++) {
@@ -67,12 +67,18 @@ function evaluateQueue(lambda: number, mu: number, c: number, patienceHrs: numbe
     const p0 = 1 / (sumTerms + lastTerm / (1 - rawRho));
     erlangC = (lastTerm / (1 - rawRho)) * p0;
   } else {
-    erlangC = 0.98;
+    erlangC = 1.0;
   }
 
-  const denom = Math.max(0.08, c * mu - lambda);
-  const mmcWq = rawRho < 0.98 ? erlangC / denom : patienceHrs * 1.45;
-  const wqHours = Math.min(patienceHrs * 1.6, mmcWq * (rawRho >= 0.98 ? 1.35 : 1.0));
+  // Smoothly bounded M/M/c + reneging wait time (continuous across rho -> 1)
+  const maxWq = patienceHrs * 1.6;
+  const wqHours =
+    rawRho < 0.995
+      ? (() => {
+          const rawWq = erlangC / Math.max(0.02, c * mu - lambda);
+          return (rawWq * maxWq) / (rawWq + maxWq);
+        })()
+      : maxWq;
 
   const abandonRate =
     rawRho > 1.0
@@ -258,7 +264,11 @@ export function QueueingPage({
     setServerCost(proc.serverCost);
   };
 
+  const lastInitializedClientRef = useRef<ClientDatasetProfile | null>(null);
+
   useEffect(() => {
+    if (lastInitializedClientRef.current === activeClient) return;
+    lastInitializedClientRef.current = activeClient;
     const first = processCatalog['beneficios'] || Object.values(processCatalog)[0];
     const imp = activeClient.importedModels?.queueing;
     setScopeDim('all');

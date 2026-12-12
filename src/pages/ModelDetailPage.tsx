@@ -273,7 +273,8 @@ export function ModelDetailPage({
         ).toFixed(3);
 
         const newRetention = Math.min(97.5, +(g.baseRetentionPct + retLift).toFixed(1));
-        const retainedUsersGain = Math.round(g.usersCount * (retLift / 100));
+        const effectiveRetLift = Math.max(0, +(newRetention - g.baseRetentionPct).toFixed(2));
+        const retainedUsersGain = Math.round(g.usersCount * (effectiveRetLift / 100));
         const newUsersGain = Math.round(g.usersCount * (enrollLift / 100));
         const grossRevM =
           ((retainedUsersGain + newUsersGain) * g.arpuAnnual) / 1_000_000;
@@ -946,7 +947,11 @@ export function ModelDetailPage({
                   </div>
                   <div className="kpi-tile-val">{benefitModel.kpiView.roi}x</div>
                   <div className="kpi-tile-sub">
-                    {lang === 'es' ? 'Margen Neto:' : 'Net:'} +${benefitModel.kpiView.netBenefitM}M ({lang === 'es' ? 'Costo' : 'Cost'} ${benefitModel.kpiView.annualCostM}M)
+                    {lang === 'es' ? 'Margen Neto:' : 'Net:'}{' '}
+                    {benefitModel.kpiView.netBenefitM >= 0
+                      ? `+$${benefitModel.kpiView.netBenefitM}M`
+                      : `-$${Math.abs(benefitModel.kpiView.netBenefitM)}M`}{' '}
+                    ({lang === 'es' ? 'Costo' : 'Cost'} ${benefitModel.kpiView.annualCostM}M)
                   </div>
                 </div>
               </div>
@@ -1355,8 +1360,8 @@ export function ModelDetailPage({
           verdictTone={benefitModel.kpiView.netBenefitM > 0 ? 'emerald' : 'coral'}
           executiveSummary={
             lang === 'es'
-              ? `Modelando por ${dimensionTabs.find((d) => d.key === benefitDimension)?.label} (${benefitTargetMode === 'targeted' ? 'Asignación Focalizada' : 'Agregado 100%'}) con ${benefitAdoptionRate}% de adopción en "${benefitModel.kpiView.scopeName}", la retención proyectada sube a ${benefitModel.kpiView.newRetention}% (+${benefitModel.kpiView.retLift} pts) con margen neto de +$${benefitModel.kpiView.netBenefitM}M (${benefitModel.kpiView.roi}x ROI vs ${benefitModel.blanketBenchmark.roi}x en despliegue masivo 100%).`
-              : `Modeled by ${dimensionTabs.find((d) => d.key === benefitDimension)?.label} at ${benefitAdoptionRate}% adoption on "${benefitModel.kpiView.scopeName}", projected retention reaches ${benefitModel.kpiView.newRetention}% (+${benefitModel.kpiView.retLift} pp) yielding +$${benefitModel.kpiView.netBenefitM}M net margin (${benefitModel.kpiView.roi}x ROI vs ${benefitModel.blanketBenchmark.roi}x blanket).`
+              ? `Modelando por ${dimensionTabs.find((d) => d.key === benefitDimension)?.label} (${benefitTargetMode === 'targeted' ? 'Asignación Focalizada' : 'Agregado 100%'}) con ${benefitAdoptionRate}% de adopción en "${benefitModel.kpiView.scopeName}", la retención proyectada sube a ${benefitModel.kpiView.newRetention}% (+${benefitModel.kpiView.retLift} pts) con margen neto de ${benefitModel.kpiView.netBenefitM >= 0 ? '+' : '-'}$${Math.abs(benefitModel.kpiView.netBenefitM)}M (${benefitModel.kpiView.roi}x ROI vs ${benefitModel.blanketBenchmark.roi}x en despliegue masivo 100%).`
+              : `Modeled by ${dimensionTabs.find((d) => d.key === benefitDimension)?.label} at ${benefitAdoptionRate}% adoption on "${benefitModel.kpiView.scopeName}", projected retention reaches ${benefitModel.kpiView.newRetention}% (+${benefitModel.kpiView.retLift} pp) yielding ${benefitModel.kpiView.netBenefitM >= 0 ? '+' : '-'}$${Math.abs(benefitModel.kpiView.netBenefitM)}M net margin (${benefitModel.kpiView.roi}x ROI vs ${benefitModel.blanketBenchmark.roi}x blanket).`
           }
           assumptions={[
             {
@@ -1384,7 +1389,7 @@ export function ModelDetailPage({
             },
             {
               label: lang === 'es' ? 'Margen Incremental Neto' : 'Net Incremental Margin',
-              value: `+$${benefitModel.kpiView.netBenefitM}M`,
+              value: `${benefitModel.kpiView.netBenefitM >= 0 ? '+' : '-'}$${Math.abs(benefitModel.kpiView.netBenefitM)}M`,
               tone: benefitModel.kpiView.netBenefitM > 0 ? 'emerald' : 'coral',
             },
             {

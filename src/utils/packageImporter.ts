@@ -3,6 +3,7 @@ import {
   type ClientDatasetProfile,
   type ClientSegment,
   clientPresets,
+  computeArancelFromAnnualArpu,
   type ImportedCohortProfile,
   type ImportedModelOverrides,
   type IndustryKey,
@@ -478,7 +479,11 @@ export function importUnifiedJsonPackage(
         ...baseClient.monteCarlo,
         matricula: baseClient.activeUsers,
         retBase: baseClient.baseRetentionPct,
-        arancelM: +Math.max(0.05, baseClient.annualArpuUsd / 1000).toFixed(2),
+        arancelM: computeArancelFromAnnualArpu(
+          baseClient.annualArpuUsd,
+          baseClient.currency,
+          baseClient.monteCarlo.currencyUnit
+        ),
       },
     };
   }

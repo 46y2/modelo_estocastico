@@ -5,6 +5,8 @@ import { ScopeFilterBar } from '../components/ScopeFilterBar';
 import { SimulationDiagnosis } from '../components/SimulationDiagnosis';
 import {
   type ClientDatasetProfile,
+  computeArancelFromAnnualArpu,
+  formatMonteCarloMoney,
   type Language,
   type MonteCarloConfig,
   parseCsvToRecords,
@@ -68,23 +70,6 @@ function randomNormal(mean: number, stdDev: number) {
   return mean + z0 * stdDev;
 }
 
-function formatMoneyMillions(valM: number, isClp: boolean) {
-  const absM = Math.abs(valM);
-  const sign = valM < 0 ? '-' : '';
-  if (absM >= 1000) {
-    return `${sign}$${(absM / 1000).toFixed(2)}B`;
-  }
-  return `${sign}$${Math.round(absM).toLocaleString(isClp ? 'es-CL' : 'en-US')}M`;
-}
-
-function formatAxisMoney(valM: number) {
-  const absM = Math.abs(valM);
-  const sign = valM < 0 ? '-' : '';
-  if (absM === 0) return '$0M';
-  if (absM >= 1000) return `${sign}$${(absM / 1000).toFixed(1)}B`;
-  return `${sign}$${Math.round(absM)}M`;
-}
-
 export function MonteCarloPage({
   lang,
   theme,
@@ -135,7 +120,7 @@ export function MonteCarloPage({
         ...base,
         matricula: Math.max(150, Math.round(base.matricula * share)),
         retBase: +group.baseRetentionPct.toFixed(1),
-        arancelM: +Math.max(0.04, base.arancelM * arpuRatio).toFixed(2),
+        arancelM: +Math.max(0.02, base.arancelM * arpuRatio).toFixed(3),
         capexM: +Math.max(1, base.capexM * Math.max(0.25, share)).toFixed(1),
         opexM: +Math.max(0, base.opexM * share).toFixed(1),
         liftMedia: +(base.liftMedia * liftMult).toFixed(1),
@@ -154,6 +139,14 @@ export function MonteCarloPage({
   }, [activeClient]);
 
   const isClp = activeClient.currency === 'CLP';
+  const formatMoney = useCallback(
+    (val: number) => formatMonteCarloMoney(val, params.currencyUnit, isClp, false),
+    [params.currencyUnit, isClp]
+  );
+  const formatAxisMoney = useCallback(
+    (val: number) => formatMonteCarloMoney(val, params.currencyUnit, isClp, true),
+    [params.currencyUnit, isClp]
+  );
 
   const sim: SimResult = useMemo(() => {
     const t0 = performance.now();
@@ -198,21 +191,23 @@ export function MonteCarloPage({
       let discountFactor = 1.0;
       let totalRetainedStudentsI = 0;
       let ret2030I = retBase * 100;
+      let matT = matBase;
 
       for (let t = 1; t <= horizon; t++) {
-        const gMatT = randomNormal(crecMat, 0.01);
-        const matT = matBase * Math.pow(1 + gMatT, t);
+        const gMatT = Math.max(-0.25, randomNormal(crecMat, 0.01));
+        matT = Math.max(10, matT * (1 + gMatT));
         const retBaseT = Math.min(0.95, Math.max(0.4, randomNormal(retBase, retVol)));
         const actTargetT = Math.min(0.95, actMedia * waveRamp[t]);
         const actT = Math.min(0.98, Math.max(0.02, randomNormal(actTargetT, actVol)));
         const liftT = Math.max(-0.01, randomNormal(liftMedia, liftVol));
-        const deltaRetT = actT * liftT;
-        const retTotalT = Math.min(0.98, retBaseT + deltaRetT);
+        const rawDeltaRetT = actT * liftT;
+        const retTotalT = Math.min(0.98, Math.max(0.05, retBaseT + rawDeltaRetT));
+        const effectiveDeltaRetT = retTotalT - retBaseT;
 
         retMatrix[t][i] = retTotalT * 100;
         if (t === horizon) ret2030I = retTotalT * 100;
 
-        const retainedT = matT * deltaRetT;
+        const retainedT = matT * effectiveDeltaRetT;
         totalRetainedStudentsI += retainedT;
 
         const opexT = Math.max(0, randomNormal(opexM, opexM * 0.06));
@@ -502,7 +497,7 @@ export function MonteCarloPage({
       drawDot(sim.p50Series[coneHoverIdx], isLight ? '#0D161C' : '#FFFFFF');
       drawDot(sim.p10Series[coneHoverIdx], '#FF4B3E');
     }
-  }, [sim, theme, params.horizonLabels, params.horizonShort, coneHoverIdx]);
+  }, [sim, theme, params.horizonLabels, params.horizonShort, coneHoverIdx, formatAxisMoney]);
 
   // Draw 24-Bin Histogram Canvas
   const drawHist = useCallback(() => {
@@ -609,7 +604,7 @@ export function MonteCarloPage({
       const x = pad.left + (k / 4) * plotW;
       ctx.fillText(formatAxisMoney(val), x, pad.top + plotH + 10);
     }
-  }, [sim, theme, histHoverBin]);
+  }, [sim, theme, histHoverBin, formatAxisMoney]);
 
   useEffect(() => {
     drawCone();
@@ -663,7 +658,11 @@ export function MonteCarloPage({
           setParams((prev) => ({
             ...prev,
             retBase: +Math.max(40, Math.min(95, 100 - avgChurn)).toFixed(1),
-            arancelM: +Math.max(0.05, avgAnnualSpend / 1000).toFixed(2),
+            arancelM: computeArancelFromAnnualArpu(
+              avgAnnualSpend,
+              activeClient.currency,
+              prev.currencyUnit
+            ),
           }));
           setFileMsg(
             lang === 'es'
@@ -1151,20 +1150,20 @@ export function MonteCarloPage({
           <div className="kpi-row-5">
             <div className="kpi-tile coral-tile">
               <div className="kpi-tile-lbl">P10 DOWNSIDE VAN</div>
-              <div className="kpi-tile-val">{formatMoneyMillions(sim.p10Term, isClp)}</div>
+              <div className="kpi-tile-val">{formatMoney(sim.p10Term)}</div>
               <div className="kpi-tile-sub">{params.currencyUnit} · Cola 10%</div>
             </div>
 
             <div className="kpi-tile ice-tile">
               <div className="kpi-tile-lbl">P50 MEDIAN VAN</div>
-              <div className="kpi-tile-val">{formatMoneyMillions(sim.p50Term, isClp)}</div>
+              <div className="kpi-tile-val">{formatMoney(sim.p50Term)}</div>
               <div className="kpi-tile-sub">{params.currencyUnit} · Caso Central</div>
             </div>
 
             <div className="kpi-tile ice-tile">
               <div className="kpi-tile-lbl">P90 UPSIDE VAN</div>
               <div className="kpi-tile-val" style={{ color: 'var(--slate-6)' }}>
-                {formatMoneyMillions(sim.p90Term, isClp)}
+                {formatMoney(sim.p90Term)}
               </div>
               <div className="kpi-tile-sub">{params.currencyUnit} · Percentil 90</div>
             </div>
@@ -1254,13 +1253,13 @@ export function MonteCarloPage({
                     {params.horizonLabels[coneHoverIdx]}
                   </div>
                   <div style={{ color: '#89C2D9' }}>
-                    P90: {formatMoneyMillions(sim.p90Series[coneHoverIdx], isClp)} (Ret. {sim.retP90Series[coneHoverIdx].toFixed(2)}%)
+                    P90: {formatMoney(sim.p90Series[coneHoverIdx])} (Ret. {sim.retP90Series[coneHoverIdx].toFixed(2)}%)
                   </div>
                   <div style={{ color: '#FFFFFF' }}>
-                    P50: {formatMoneyMillions(sim.p50Series[coneHoverIdx], isClp)} (Ret. {sim.retP50Series[coneHoverIdx].toFixed(2)}%)
+                    P50: {formatMoney(sim.p50Series[coneHoverIdx])} (Ret. {sim.retP50Series[coneHoverIdx].toFixed(2)}%)
                   </div>
                   <div style={{ color: '#FF4B3E' }}>
-                    P10: {formatMoneyMillions(sim.p10Series[coneHoverIdx], isClp)} (Ret. {sim.retP10Series[coneHoverIdx].toFixed(2)}%)
+                    P10: {formatMoney(sim.p10Series[coneHoverIdx])} (Ret. {sim.retP10Series[coneHoverIdx].toFixed(2)}%)
                   </div>
                 </div>
               )}
@@ -1322,8 +1321,8 @@ export function MonteCarloPage({
                     VAN TERMINAL 2030 ({params.currencyUnit})
                   </div>
                   <div>
-                    {formatMoneyMillions(sim.bins[histHoverBin].start, isClp)} –{' '}
-                    {formatMoneyMillions(sim.bins[histHoverBin].end, isClp)}
+                    {formatMoney(sim.bins[histHoverBin].start)} –{' '}
+                    {formatMoney(sim.bins[histHoverBin].end)}
                   </div>
                   <div style={{ color: '#A3B8C4', marginTop: '3px' }}>
                     Prob: <strong style={{ color: '#FFFFFF' }}>{sim.bins[histHoverBin].pct.toFixed(2)}%</strong> ({sim.bins[histHoverBin].count} runs)
@@ -1345,8 +1344,8 @@ export function MonteCarloPage({
             }
             executiveSummary={
               lang === 'es'
-                ? `Alcance activo: ${selectedScopeGroup ? `${selectedScopeGroup.name} (${selectedScopeGroup.sharePct}% de la base)` : 'Base Completa 100%'}. Bajo ${sim.runs.toLocaleString()} trayectorias estocásticas desde una línea base de ${params.retBase.toFixed(1)}%, la retención proyectada en 2030 alcanza una mediana de ${sim.ret2030P50.toFixed(2)}% (${deltaPp >= 0 ? '+' : ''}${deltaPp.toFixed(2)} pp vs. base) con VAN P50 de ${formatMoneyMillions(sim.p50Term, isClp)} y ${sim.probMetaPdei.toFixed(1)}% de probabilidad de cumplir la meta institucional (${params.targetRetPct}%).`
-                : `Active scope: ${selectedScopeGroup ? `${selectedScopeGroup.name} (${selectedScopeGroup.sharePct}% share)` : '100% Full Base'}. Across ${sim.runs.toLocaleString()} stochastic trials from ${params.retBase.toFixed(1)}% baseline, 2030 median retention reaches ${sim.ret2030P50.toFixed(2)}% (${deltaPp >= 0 ? '+' : ''}${deltaPp.toFixed(2)} pp) with P50 NPV of ${formatMoneyMillions(sim.p50Term, isClp)}.`
+                ? `Alcance activo: ${selectedScopeGroup ? `${selectedScopeGroup.name} (${selectedScopeGroup.sharePct}% de la base)` : 'Base Completa 100%'}. Bajo ${sim.runs.toLocaleString()} trayectorias estocásticas desde una línea base de ${params.retBase.toFixed(1)}%, la retención proyectada en 2030 alcanza una mediana de ${sim.ret2030P50.toFixed(2)}% (${deltaPp >= 0 ? '+' : ''}${deltaPp.toFixed(2)} pp vs. base) con VAN P50 de ${formatMoney(sim.p50Term)} y ${sim.probMetaPdei.toFixed(1)}% de probabilidad de cumplir la meta institucional (${params.targetRetPct}%).`
+                : `Active scope: ${selectedScopeGroup ? `${selectedScopeGroup.name} (${selectedScopeGroup.sharePct}% share)` : '100% Full Base'}. Across ${sim.runs.toLocaleString()} stochastic trials from ${params.retBase.toFixed(1)}% baseline, 2030 median retention reaches ${sim.ret2030P50.toFixed(2)}% (${deltaPp >= 0 ? '+' : ''}${deltaPp.toFixed(2)} pp) with P50 NPV of ${formatMoney(sim.p50Term)}.`
             }
             assumptions={[
               {
@@ -1363,7 +1362,7 @@ export function MonteCarloPage({
               },
               {
                 label: lang === 'es' ? 'CAPEX / OPEX / WACC' : 'CAPEX / OPEX / WACC',
-                value: `$${params.capexM}M / $${params.opexM}M / ${params.wacc}%`,
+                value: `${formatMoney(params.capexM)} / ${formatMoney(params.opexM)} / ${params.wacc}%`,
               },
             ]}
             resultsSummary={[
@@ -1374,12 +1373,12 @@ export function MonteCarloPage({
               },
               {
                 label: lang === 'es' ? 'VAN Terminal P50' : 'Terminal P50 NPV',
-                value: formatMoneyMillions(sim.p50Term, isClp),
+                value: formatMoney(sim.p50Term),
                 tone: sim.p50Term > 0 ? 'emerald' : 'coral',
               },
               {
                 label: lang === 'es' ? 'Banda Riesgo P10 – P90' : 'P10 – P90 Risk Band',
-                value: `${formatMoneyMillions(sim.p10Term, isClp)} – ${formatMoneyMillions(sim.p90Term, isClp)}`,
+                value: `${formatMoney(sim.p10Term)} – ${formatMoney(sim.p90Term)}`,
               },
               {
                 label: lang === 'es' ? 'Retención Acumulada / Prob. VAN>0' : 'Retained Cum. / Prob. NPV>0',
@@ -1407,8 +1406,8 @@ export function MonteCarloPage({
                 severity: sim.p10Term < 0 ? 'ALTO' : 'MEDIO',
                 detail:
                   lang === 'es'
-                    ? `En el 10% más adverso el VAN cae a ${formatMoneyMillions(sim.p10Term, isClp)} si la fricción financiera y el OPEX presionan simultáneamente.`
-                    : `In the bottom 10% of runs NPV compresses to ${formatMoneyMillions(sim.p10Term, isClp)} under simultaneous cost and attrition shocks.`,
+                    ? `En el 10% más adverso el VAN cae a ${formatMoney(sim.p10Term)} si la fricción financiera y el OPEX presionan simultáneamente.`
+                    : `In the bottom 10% of runs NPV compresses to ${formatMoney(sim.p10Term)} under simultaneous cost and attrition shocks.`,
               },
             ]}
             proposals={[
