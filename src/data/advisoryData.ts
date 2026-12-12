@@ -1,3 +1,5 @@
+import { IPLACEX_CAREER_CATALOG, enrichRecordAcademicFields } from './educationCatalog';
+
 export type Language = 'es' | 'en';
 export type ThemeMode = 'dark' | 'light';
 export type RadarProfileKey = 'fintech' | 'retail' | 'infra';
@@ -60,6 +62,93 @@ export interface MonteCarloConfig {
   programBadge: LocalizedText;
 }
 
+export interface ImportedCohortProfile {
+  id: string;
+  name: string;
+  profile: string;
+  nuevos: number;
+  baseM12: number;
+  riskFactor: string;
+  sensitivity: {
+    becas: number;
+    tutoria: number;
+    morosidad: number;
+    flexibilidad: number;
+  };
+}
+
+export interface ImportedModelOverrides {
+  benefits?: {
+    adoptionRate?: number;
+  };
+  churn?: {
+    sinLogin?: number;
+    loginsSem?: number;
+    entregasPct?: number;
+    mora?: number;
+    notas?: number;
+    cargaLaboral?: number;
+    financiamiento?: string;
+    bimestre?: number;
+  };
+  cohorts?: {
+    params?: {
+      becas?: number;
+      tutoria?: number;
+      morosidad?: number;
+      flexibilidad?: number;
+    };
+    cohort_profiles?: ImportedCohortProfile[];
+  };
+  markov?: {
+    cohort_size?: number;
+    adoption_rate_pct?: number;
+    churn_reduction_pct?: number;
+    graduation_boost_pct?: number;
+    horizon_bimesters?: number;
+    transition_matrix?: {
+      Q?: number[][];
+      R?: number[][];
+    };
+  };
+  discrete?: {
+    target_population?: number;
+    beta_friction?: number;
+    beta_value?: number;
+    activation_friction_0_10?: number;
+    logit_scale?: number;
+    alternatives?: {
+      id: string;
+      name: string;
+      shortLabel?: string;
+      baseValue: number;
+      frictionFactor: number;
+      unitCost: number;
+    }[];
+  };
+  queueing?: {
+    arrival_rate_lambda_hr?: number;
+    service_rate_mu_hr?: number;
+    servers_c?: number;
+    patience_threshold_hrs?: number;
+    abandonCost?: number;
+    serverCostMonthly?: number;
+  };
+  bayesian?: {
+    metric?: 'ret_b6' | 'adopcion' | 'uplift_ret';
+    prior_mean_pct?: number;
+    prior_strength_kappa0?: number;
+    between_segment_tau_pp?: number;
+    field_observed_mean_pct?: number;
+    field_sample_n?: number;
+  };
+  ebitda?: {
+    pricingVal?: number;
+    retentionVal?: number;
+    opexVal?: number;
+  };
+}
+
 export interface ClientDatasetProfile {
   id: string;
   clientName: string;
@@ -80,11 +169,20 @@ export interface ClientDatasetProfile {
   benefits: BenefitLever[];
   markovMatrix: number[][]; // 4x4: [Active, AtRisk, RetainedPromoter, Churned]
   monteCarlo: MonteCarloConfig;
+  importedModels?: ImportedModelOverrides;
 }
 
 export interface SyntheticRecord {
   recordId: string;
   segment: string;
+  area?: string;
+  carreraId?: string;
+  carrera?: string;
+  nivel?: string;
+  modalidad?: string;
+  duracionBimestres?: number;
+  duracionAnos?: number;
+  arancelAnualPromedioClp?: number;
   tenureMonths: number;
   monthlySpendUsd: number;
   engagementIdx: number;
@@ -1033,6 +1131,7 @@ export function generateSyntheticDataset(profile: ClientDatasetProfile, rowCount
     }
 
     const jitter = ((i * 19 + 7) % 21) - 10; // -10 to +10
+    const riskJitter = ((i * 23 + 11) % 25) - 12; // -12 to +12 independent spread
     const tenure = Math.max(1, Math.min(36, 4 + ((i * 7) % 28)));
     const monthlySpend = Math.max(
       12,
@@ -1041,18 +1140,44 @@ export function generateSyntheticDataset(profile: ClientDatasetProfile, rowCount
     const engagement = Math.max(15, Math.min(99, chosen.engagementScore + jitter));
     const belonging = Math.max(15, Math.min(99, chosen.belongingScore + Math.round(jitter * 0.8)));
     const benefitAdoption = (i * 13) % 5; // 0 to 4 active perks
+    const earlyWindowBoost = tenure <= 6 ? 8 : tenure <= 12 ? 3 : -2;
     const riskRaw =
-      chosen.baseChurnPct - benefitAdoption * 3.5 + (65 - engagement) * 0.35 + jitter * 0.4;
-    const churnRiskPct = Math.max(3, Math.min(89, Math.round(riskRaw)));
+      chosen.baseChurnPct -
+      benefitAdoption * 2.6 +
+      (65 - engagement) * 0.28 +
+      (60 - belonging) * 0.14 +
+      earlyWindowBoost +
+      riskJitter;
+    const churnRiskPct = Math.max(4, Math.min(89, Math.round(riskRaw)));
 
     let status: SyntheticRecord['status'] = 'Active';
-    if (churnRiskPct >= 45) status = 'At Risk';
-    else if (belonging >= 74 && engagement >= 76) status = 'Promoter';
-    else if (i % 17 === 16) status = 'Churned';
+    if (i % 19 === 18 || churnRiskPct >= 58) status = 'Churned';
+    else if (churnRiskPct >= 38) status = 'At Risk';
+    else if (belonging >= 72 && engagement >= 75 && churnRiskPct < 25) status = 'Promoter';
+
+    const prog =
+      profile.industry === 'education'
+        ? IPLACEX_CAREER_CATALOG[(i * 7 + Math.floor(i / IPLACEX_CAREER_CATALOG.length)) % IPLACEX_CAREER_CATALOG.length]
+        : undefined;
 
     rows.push({
       recordId: `${profile.id.slice(0, 3).toUpperCase()}-${String(1001 + i)}`,
       segment: chosen.name.es,
+      ...(prog
+        ? {
+            area: prog.area,
+            carreraId: prog.carreraId,
+            carrera: prog.carrera,
+            nivel:
+              prog.nivel === 'Profesional / Ingeniería'
+                ? 'Profesional / Ingeniería (4 años)'
+                : 'Técnico Nivel Superior (2–2.5 años)',
+            modalidad: prog.modalidad,
+            duracionBimestres: prog.duracionBimestres,
+            duracionAnos: prog.duracionAnos,
+            arancelAnualPromedioClp: prog.arancelAnualPromedioClp,
+          }
+        : {}),
       tenureMonths: tenure,
       monthlySpendUsd: monthlySpend,
       engagementIdx: engagement,
@@ -1066,11 +1191,22 @@ export function generateSyntheticDataset(profile: ClientDatasetProfile, rowCount
 }
 
 export function recordsToCsv(records: SyntheticRecord[]): string {
+  const hasAcademic = records.some((r) => r.carrera || r.area);
+  if (!hasAcademic) {
+    const header =
+      'recordId,segment,tenureMonths,monthlySpendUsd,engagementIdx,belongingIdx,benefitAdoption,churnRiskPct,status';
+    const lines = records.map(
+      (r) =>
+        `${r.recordId},"${r.segment.replace(/"/g, '""')}",${r.tenureMonths},${r.monthlySpendUsd},${r.engagementIdx},${r.belongingIdx},${r.benefitAdoption},${r.churnRiskPct},${r.status}`
+    );
+    return [header, ...lines].join('\n');
+  }
   const header =
-    'recordId,segment,tenureMonths,monthlySpendUsd,engagementIdx,belongingIdx,benefitAdoption,churnRiskPct,status';
+    'recordId,segment,area,carreraId,carrera,nivel,modalidad,duracionBimestres,duracionAnos,arancelAnualPromedioClp,tenureMonths,monthlySpendUsd,engagementIdx,belongingIdx,benefitAdoption,churnRiskPct,status';
+  const esc = (v?: string) => `"${String(v || '').replace(/"/g, '""')}"`;
   const lines = records.map(
     (r) =>
-      `${r.recordId},"${r.segment.replace(/"/g, '""')}",${r.tenureMonths},${r.monthlySpendUsd},${r.engagementIdx},${r.belongingIdx},${r.benefitAdoption},${r.churnRiskPct},${r.status}`
+      `${r.recordId},${esc(r.segment)},${esc(r.area)},${esc(r.carreraId)},${esc(r.carrera)},${esc(r.nivel)},${esc(r.modalidad)},${r.duracionBimestres ?? ''},${r.duracionAnos ?? ''},${r.arancelAnualPromedioClp ?? ''},${r.tenureMonths},${r.monthlySpendUsd},${r.engagementIdx},${r.belongingIdx},${r.benefitAdoption},${r.churnRiskPct},${r.status}`
   );
   return [header, ...lines].join('\n');
 }
@@ -1081,23 +1217,59 @@ export function parseCsvToRecords(csvText: string): SyntheticRecord[] {
     .map((l) => l.trim())
     .filter(Boolean);
   if (lines.length < 2) return [];
+  const parseLine = (line: string) =>
+    (line.match(/("([^"]|"")*"|[^",]*)(?=,|$)/g) || []).map((s) =>
+      s.replace(/^"|"$/g, '').replace(/""/g, '"').trim()
+    );
+  const headers = parseLine(lines[0]).map((h) => h.toLowerCase());
+  const hasNamedAcademic = headers.includes('carrera') || headers.includes('area') || headers.includes('escuela');
   const parsed: SyntheticRecord[] = [];
   for (let i = 1; i < lines.length; i++) {
-    const raw = lines[i].match(/(".*?"|[^",\s]+)(?=\s*,|\s*$)/g);
-    if (!raw || raw.length < 8) continue;
-    const clean = (s: string) => s.replace(/^"|"$/g, '').replace(/""/g, '"');
-    const st = clean(raw[8] || 'Active') as SyntheticRecord['status'];
-    parsed.push({
-      recordId: clean(raw[0]),
-      segment: clean(raw[1]),
-      tenureMonths: Number(clean(raw[2])) || 6,
-      monthlySpendUsd: Number(clean(raw[3])) || 100,
-      engagementIdx: Number(clean(raw[4])) || 65,
-      belongingIdx: Number(clean(raw[5])) || 60,
-      benefitAdoption: Number(clean(raw[6])) || 1,
-      churnRiskPct: Number(clean(raw[7])) || 20,
-      status: ['Active', 'At Risk', 'Promoter', 'Churned'].includes(st) ? st : 'Active',
-    });
+    const raw = parseLine(lines[i]);
+    if (raw.length < 8) continue;
+    if (hasNamedAcademic) {
+      const getVal = (keys: string[]) => {
+        for (const k of keys) {
+          const idx = headers.indexOf(k);
+          if (idx >= 0 && raw[idx] !== undefined && raw[idx] !== '') return raw[idx];
+        }
+        return '';
+      };
+      const st = (getVal(['status', 'estado']) || 'Active') as SyntheticRecord['status'];
+      const rec: SyntheticRecord = {
+        recordId: getVal(['recordid', 'id']) || `REC-${1000 + i}`,
+        segment: getVal(['segment', 'segmento']) || 'General',
+        area: getVal(['area', 'escuela', 'school']) || undefined,
+        carreraId: getVal(['carreraid']) || undefined,
+        carrera: getVal(['carrera', 'program', 'programa']) || undefined,
+        nivel: getVal(['nivel', 'level']) || undefined,
+        modalidad: getVal(['modalidad', 'modality']) || undefined,
+        duracionBimestres: Number(getVal(['duracionbimestres'])) || undefined,
+        duracionAnos: Number(getVal(['duracionanos'])) || undefined,
+        arancelAnualPromedioClp: Number(getVal(['arancelanualpromedioclp', 'arancel'])) || undefined,
+        tenureMonths: Number(getVal(['tenuremonths', 'tenure'])) || 6,
+        monthlySpendUsd: Number(getVal(['monthlyspendusd', 'monthlyspend'])) || 100,
+        engagementIdx: Number(getVal(['engagementidx', 'engagement'])) || 65,
+        belongingIdx: Number(getVal(['belongingidx', 'belonging'])) || 60,
+        benefitAdoption: Number(getVal(['benefitadoption', 'adoption'])) || 1,
+        churnRiskPct: Number(getVal(['churnriskpct', 'churnrisk'])) || 20,
+        status: ['Active', 'At Risk', 'Promoter', 'Churned'].includes(st) ? st : 'Active',
+      };
+      parsed.push(enrichRecordAcademicFields(rec));
+    } else {
+      const st = (raw[8] || 'Active') as SyntheticRecord['status'];
+      parsed.push({
+        recordId: raw[0] || `REC-${1000 + i}`,
+        segment: raw[1] || 'General',
+        tenureMonths: Number(raw[2]) || 6,
+        monthlySpendUsd: Number(raw[3]) || 100,
+        engagementIdx: Number(raw[4]) || 65,
+        belongingIdx: Number(raw[5]) || 60,
+        benefitAdoption: Number(raw[6]) || 1,
+        churnRiskPct: Number(raw[7]) || 20,
+        status: ['Active', 'At Risk', 'Promoter', 'Churned'].includes(st) ? st : 'Active',
+      });
+    }
   }
   return parsed;
 }

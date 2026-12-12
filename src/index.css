@@ -423,7 +423,7 @@ button {
 
 .nav-actions {
   display: flex;
-  align-items: center;
+  align-items: stretch;
   gap: 0.65rem;
   flex-shrink: 0;
 }
@@ -431,7 +431,7 @@ button {
 .segmented-toggle {
   display: inline-flex;
   align-items: center;
-  background: var(--slate-1);
+  background: var(--bg-inset);
   border: 1px solid var(--border-hairline);
   border-radius: 8px;
   padding: 3px;
@@ -444,12 +444,12 @@ button {
   gap: 0.32rem;
   font-family: var(--font-mono);
   font-size: 0.7rem;
-  font-weight: 700;
+  font-weight: 400;
   padding: 0.34rem 0.62rem;
   border-radius: 6px;
-  color: var(--text-silver);
+  color: var(--text-muted);
   transition: all 0.18s ease;
-  border: none;
+  border: 1px solid transparent;
   background: transparent;
   white-space: nowrap;
 }
@@ -459,8 +459,16 @@ button {
 }
 
 .segmented-btn.active {
-  background: var(--coral);
-  color: #FFFFFF;
+  background: var(--slate-2);
+  border-color: var(--border-strong);
+  color: var(--text-white);
+  font-weight: 700;
+}
+
+html.light .segmented-btn.active {
+  background: #FFFFFF;
+  border-color: var(--border-strong);
+  box-shadow: 0 1px 2px rgba(13, 22, 28, 0.06);
 }
 
 /* Sub-toolbar inside dedicated Model / Data pages */
@@ -471,10 +479,135 @@ button {
   padding: 0.85rem 1.15rem;
   margin-bottom: 1.5rem;
   display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.7rem;
+}
+
+.model-subnav-tabs-row {
+  display: flex;
   flex-wrap: wrap;
   align-items: center;
+  gap: 0.55rem;
+}
+
+.model-subnav-client-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.55rem;
+  padding-top: 0.65rem;
+  border-top: 1px solid var(--border-hairline);
+}
+
+/* Executive Simulation Diagnosis (bottom of each workspace page) */
+.exec-diag-panel {
+  margin-top: 1.4rem;
+}
+
+.exec-diag-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+@media (max-width: 900px) {
+  .exec-diag-grid-2 {
+    grid-template-columns: 1fr;
+  }
+}
+
+.exec-diag-block {
+  background: var(--bg-inset);
+  border: 1px solid var(--border-hairline);
+  border-radius: 10px;
+  padding: 0.95rem 1.05rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.exec-diag-block-title {
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-white);
+  padding-bottom: 0.45rem;
+  border-bottom: 1px solid var(--border-hairline);
+}
+
+.exec-diag-kv-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.42rem;
+}
+
+.exec-diag-kv-row {
+  display: flex;
   justify-content: space-between;
-  gap: 0.85rem;
+  align-items: baseline;
+  gap: 0.75rem;
+  font-size: 0.8rem;
+  line-height: 1.4;
+}
+
+.exec-diag-kv-lbl {
+  color: var(--text-silver);
+}
+
+.exec-diag-kv-val {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  color: var(--text-white);
+  text-align: right;
+  white-space: nowrap;
+}
+
+.exec-diag-item-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.exec-diag-item {
+  display: flex;
+  flex-direction: column;
+  gap: 0.18rem;
+  padding-bottom: 0.55rem;
+  border-bottom: 1px solid var(--border-hairline);
+}
+
+.exec-diag-item:last-child {
+  padding-bottom: 0;
+  border-bottom: none;
+}
+
+.exec-diag-item-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.5rem;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--text-white);
+}
+
+.exec-diag-item-meta {
+  font-family: var(--font-mono);
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.exec-diag-item-body {
+  font-size: 0.78rem;
+  color: var(--text-silver);
+  line-height: 1.48;
 }
 
 /* Unified Report Header (Modelos Bayesianos canonical pattern) */
@@ -797,9 +930,9 @@ input[type="number"] {
   border: 1px solid var(--border-hairline);
   font-family: var(--font-mono);
   font-size: 0.72rem;
-  font-weight: 600;
+  font-weight: 400;
   letter-spacing: 0.05em;
-  color: var(--text-silver);
+  color: var(--text-muted);
   transition: all 0.18s ease;
   white-space: nowrap;
 }
@@ -810,9 +943,17 @@ input[type="number"] {
 }
 
 .profile-btn.active {
-  background: var(--coral);
-  border-color: var(--coral);
-  color: #FFFFFF;
+  background: var(--slate-2);
+  border-color: var(--border-strong);
+  color: var(--text-white);
+  font-weight: 700;
+}
+
+html.light .profile-btn.active {
+  background: #FFFFFF;
+  border-color: var(--slate-4);
+  color: var(--text-white);
+  box-shadow: 0 1px 3px rgba(13, 22, 28, 0.08);
 }
 
 /* Tooltips inside parameters */
@@ -1648,8 +1789,8 @@ input[type="range"]::-moz-range-thumb {
 }
 
 .footer-globe-canvas {
-  width: 160px;
-  height: 160px;
+  width: 210px;
+  height: 210px;
   display: block;
   pointer-events: none;
 }

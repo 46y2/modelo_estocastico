@@ -1,0 +1,272 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Shared hardened primitives (7 top-level functions)
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn()
+        && request.auth.token.email_verified == true
+        && request.auth.token.email is string
+        && request.auth.token.email.size() >= 3
+        && request.auth.token.email.size() <= 160;
+    }
+
+    function emailToKey(email) {
+      return email.lower().replace('[^a-z0-9]', '_');
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        request.auth.token.email.lower() == 'ricardo.herrera.doren@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+        (
+          exists(/databases/$(database)/documents/authorized_users/$(emailToKey(request.auth.token.email))) &&
+          get(/databases/$(database)/documents/authorized_users/$(emailToKey(request.auth.token.email))).data.active == true &&
+          get(/databases/$(database)/documents/authorized_users/$(emailToKey(request.auth.token.email))).data.role == 'admin'
+        )
+      );
+    }
+
+    function isAuthorizedMember() {
+      return isAdmin() || (
+        isVerifiedUser()
+        && exists(/databases/$(database)/documents/authorized_users/$(emailToKey(request.auth.token.email)))
+        && get(/databases/$(database)/documents/authorized_users/$(emailToKey(request.auth.token.email))).data.active == true
+      );
+    }
+
+    function isAuthorizedEditor() {
+      return isAdmin() || (
+        isVerifiedUser()
+        && exists(/databases/$(database)/documents/authorized_users/$(emailToKey(request.auth.token.email)))
+        && get(/databases/$(database)/documents/authorized_users/$(emailToKey(request.auth.token.email))).data.active == true
+        && get(/databases/$(database)/documents/authorized_users/$(emailToKey(request.auth.token.email))).data.role in ['admin', 'analyst']
+      );
+    }
+
+    // Boot connection check doc
+    match /test/connection {
+      allow get: if isSignedIn();
+    }
+
+    // Private User Profiles (PII Isolated)
+    match /users/{userId} {
+      function isValidUserProfile(data) {
+        return data.keys().hasAll(['uid', 'email', 'displayName', 'createdAt', 'lastLoginAt'])
+          && data.keys().hasOnly(['uid', 'email', 'displayName', 'photoURL', 'createdAt', 'lastLoginAt'])
+          && isValidId(data.uid)
+          && data.email is string && data.email.size() >= 3 && data.email.size() <= 160
+          && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120
+          && (!('photoURL' in data) || (data.photoURL is string && data.photoURL.size() <= 500))
+          && data.createdAt is timestamp
+          && data.lastLoginAt is timestamp;
+      }
+
+      allow get: if isVerifiedUser() && isValidId(userId) && (userId == request.auth.uid || isAdmin());
+      allow list: if isVerifiedUser() && (isAdmin() || resource.data.uid == request.auth.uid);
+      allow create: if isVerifiedUser()
+        && isValidId(userId)
+        && isValidUserProfile(request.resource.data)
+        && userId == request.auth.uid
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.email.lower() == request.auth.token.email.lower()
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.lastLoginAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(userId)
+        && isValidUserProfile(request.resource.data)
+        && request.resource.data.uid == resource.data.uid
+        && request.resource.data.createdAt == resource.data.createdAt
+        && (
+          isAdmin() || (
+            userId == request.auth.uid
+            && request.resource.data.email.lower() == request.auth.token.email.lower()
+            && request.resource.data.lastLoginAt == request.time
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['displayName', 'photoURL', 'email', 'lastLoginAt'])
+          )
+        );
+      allow delete: if isAdmin() && isValidId(userId);
+    }
+
+    // Explicit Admin UID Registry
+    match /admins/{userId} {
+      function isValidAdminMarker(data) {
+        return data.keys().hasAll(['uid', 'email', 'createdAt'])
+          && data.keys().hasOnly(['uid', 'email', 'createdAt'])
+          && isValidId(data.uid)
+          && data.email is string && data.email.size() >= 3 && data.email.size() <= 160
+          && data.createdAt is timestamp;
+      }
+
+      allow get: if isVerifiedUser() && isValidId(userId) && (userId == request.auth.uid || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isAdmin()
+        && isValidId(userId)
+        && isValidAdminMarker(request.resource.data)
+        && request.resource.data.uid == userId
+        && request.resource.data.createdAt == request.time;
+      allow update: if false;
+      allow delete: if isAdmin() && isValidId(userId) && userId != request.auth.uid;
+    }
+
+    // CRM-style Google Email Allowlist
+    match /authorized_users/{emailKey} {
+      function isValidEmailKey(k) {
+        return k is string && k.size() >= 3 && k.size() <= 160 && k.matches('^[a-z0-9_]+$');
+      }
+
+      function isValidAuthorizedUser(data) {
+        return data.keys().hasAll([
+            'emailKey', 'email', 'displayName', 'role', 'active',
+            'addedByUid', 'addedByEmail', 'createdAt', 'updatedAt'
+          ])
+          && data.keys().hasOnly([
+            'emailKey', 'email', 'displayName', 'role', 'active',
+            'addedByUid', 'addedByEmail', 'createdAt', 'updatedAt'
+          ])
+          && isValidEmailKey(data.emailKey)
+          && data.email is string && data.email.size() >= 3 && data.email.size() <= 160
+          && emailToKey(data.email) == data.emailKey
+          && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120
+          && data.role in ['admin', 'analyst', 'viewer']
+          && data.active is bool
+          && isValidId(data.addedByUid)
+          && data.addedByEmail is string && data.addedByEmail.size() >= 3 && data.addedByEmail.size() <= 160
+          && data.createdAt is timestamp
+          && data.updatedAt is timestamp;
+      }
+
+      allow get: if isVerifiedUser()
+        && isValidEmailKey(emailKey)
+        && (emailKey == emailToKey(request.auth.token.email) || isAdmin());
+      allow list: if isVerifiedUser()
+        && (isAdmin() || resource.data.emailKey == emailToKey(request.auth.token.email));
+      allow create: if isAdmin()
+        && isValidEmailKey(emailKey)
+        && isValidAuthorizedUser(request.resource.data)
+        && request.resource.data.emailKey == emailKey
+        && request.resource.data.addedByUid == request.auth.uid
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time;
+      allow update: if isAdmin()
+        && isValidEmailKey(emailKey)
+        && isValidAuthorizedUser(request.resource.data)
+        && request.resource.data.emailKey == resource.data.emailKey
+        && request.resource.data.email == resource.data.email
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.updatedAt == request.time
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'displayName', 'role', 'active', 'addedByUid', 'addedByEmail', 'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidEmailKey(emailKey);
+    }
+
+    // Access Requests from Google-authenticated users
+    match /access_requests/{userId} {
+      function isValidAccessRequest(data) {
+        return data.keys().hasAll(['uid', 'email', 'displayName', 'note', 'status', 'createdAt', 'updatedAt'])
+          && data.keys().hasOnly(['uid', 'email', 'displayName', 'note', 'status', 'createdAt', 'updatedAt'])
+          && isValidId(data.uid)
+          && data.email is string && data.email.size() >= 3 && data.email.size() <= 160
+          && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120
+          && data.note is string && data.note.size() <= 300
+          && data.status in ['pending', 'approved', 'rejected']
+          && data.createdAt is timestamp
+          && data.updatedAt is timestamp;
+      }
+
+      allow get: if isVerifiedUser() && isValidId(userId) && (userId == request.auth.uid || isAdmin());
+      allow list: if isVerifiedUser() && (isAdmin() || resource.data.uid == request.auth.uid);
+      allow create: if isVerifiedUser()
+        && isValidId(userId)
+        && isValidAccessRequest(request.resource.data)
+        && userId == request.auth.uid
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.email.lower() == request.auth.token.email.lower()
+        && request.resource.data.status == 'pending'
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(userId)
+        && isValidAccessRequest(request.resource.data)
+        && (
+          (
+            isAdmin()
+            && request.resource.data.uid == resource.data.uid
+            && request.resource.data.email == resource.data.email
+            && request.resource.data.createdAt == resource.data.createdAt
+            && request.resource.data.updatedAt == request.time
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt'])
+          ) || (
+            userId == request.auth.uid
+            && resource.data.status == 'pending'
+            && request.resource.data.status == 'pending'
+            && request.resource.data.uid == resource.data.uid
+            && request.resource.data.email == resource.data.email
+            && request.resource.data.createdAt == resource.data.createdAt
+            && request.resource.data.updatedAt == request.time
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['note', 'displayName', 'updatedAt'])
+          )
+        );
+      allow delete: if isVerifiedUser() && isValidId(userId) && (isAdmin() || userId == request.auth.uid);
+    }
+
+    // Shared Client Model Workspaces
+    match /workspaces/{clientId} {
+      function isValidWorkspace(data) {
+        return data.keys().hasAll([
+            'id', 'clientName', 'industry', 'ownerUid', 'updatedByEmail', 'profile', 'createdAt', 'updatedAt'
+          ])
+          && data.keys().hasOnly([
+            'id', 'clientName', 'industry', 'ownerUid', 'updatedByEmail', 'profile', 'intakeChecked', 'createdAt', 'updatedAt'
+          ])
+          && isValidId(data.id)
+          && data.clientName is string && data.clientName.size() >= 1 && data.clientName.size() <= 160
+          && data.industry is string && data.industry.size() >= 1 && data.industry.size() <= 40
+          && isValidId(data.ownerUid)
+          && data.updatedByEmail is string && data.updatedByEmail.size() >= 3 && data.updatedByEmail.size() <= 160
+          && data.profile is map
+          && (!('intakeChecked' in data) || (
+            data.intakeChecked is list
+            && data.intakeChecked.size() <= 30
+            && (data.intakeChecked.size() == 0 || data.intakeChecked[0] is string)
+          ))
+          && data.createdAt is timestamp
+          && data.updatedAt is timestamp;
+      }
+
+      allow get: if isAuthorizedMember() && isValidId(clientId);
+      allow list: if isAuthorizedMember();
+      allow create: if isAuthorizedEditor()
+        && isValidId(clientId)
+        && isValidWorkspace(request.resource.data)
+        && request.resource.data.id == clientId
+        && request.resource.data.ownerUid == request.auth.uid
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time;
+      allow update: if isAuthorizedEditor()
+        && isValidId(clientId)
+        && isValidWorkspace(request.resource.data)
+        && request.resource.data.id == resource.data.id
+        && request.resource.data.ownerUid == resource.data.ownerUid
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.updatedAt == request.time
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'clientName', 'industry', 'updatedByEmail', 'profile', 'intakeChecked', 'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidId(clientId);
+    }
+  }
+}

@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState, type ChangeEvent } from 'react';
 import { ReportHeader } from '../components/ReportHeader';
+import { ScopeFilterBar } from '../components/ScopeFilterBar';
+import { SimulationDiagnosis } from '../components/SimulationDiagnosis';
 import {
   type ClientDatasetProfile,
   type Language,
@@ -7,6 +9,11 @@ import {
   type SyntheticRecord,
   type ThemeMode,
 } from '../data/advisoryData';
+import {
+  type AnalysisGroupItem,
+  buildAnalysisGroups,
+  type ScopeDimensionKey,
+} from '../utils/cohortDimensions';
 
 interface DiscreteChoicePageProps {
   lang: Language;
@@ -14,6 +21,7 @@ interface DiscreteChoicePageProps {
   activeClient: ClientDatasetProfile;
   records: SyntheticRecord[];
   onCalibrateFromRecords: (rows: SyntheticRecord[]) => void;
+  onOpenGeneralReport?: () => void;
 }
 
 interface AlternativeItem {
@@ -70,43 +78,38 @@ const IPLACEX_ALTERNATIVES: AlternativeItem[] = [
   },
 ];
 
-const SEGMENT_MODIFIERS: Record<string, Record<string, number>> = {
-  general: {
-    alivio_cuota: 0.0,
-    tutorias_lms: 0.0,
-    pertenencia_red: 0.0,
-    empleabilidad: 0.0,
-    no_activar: 0.0,
-  },
-  trabajador: {
-    alivio_cuota: 0.15,
-    tutorias_lms: 0.25,
-    pertenencia_red: 0.1,
-    empleabilidad: 0.2,
-    no_activar: -0.1,
-  },
-  financiero: {
-    alivio_cuota: 0.65,
-    tutorias_lms: -0.05,
-    pertenencia_red: -0.1,
-    empleabilidad: 0.05,
-    no_activar: -0.25,
-  },
-  temprano: {
-    alivio_cuota: 0.1,
-    tutorias_lms: 0.5,
-    pertenencia_red: 0.25,
-    empleabilidad: -0.15,
-    no_activar: -0.15,
-  },
-  continuidad: {
-    alivio_cuota: -0.15,
-    tutorias_lms: -0.1,
-    pertenencia_red: 0.2,
-    empleabilidad: 0.6,
-    no_activar: -0.1,
-  },
-};
+function buildChoiceModifiersFromGroup(
+  group: AnalysisGroupItem | null,
+  alternatives: AlternativeItem[]
+): Record<string, number> {
+  if (!group) return {};
+  const priceBias = (group.priceSensitivity - 55) / 100;
+  const engDeficit = (70 - group.engagementScore) / 100;
+  const belDeficit = (62 - group.belongingScore) / 100;
+  const churnBias = (group.baseChurnPct - 24) / 100;
+
+  const mods: Record<string, number> = {
+    no_activar: -Math.max(0.05, Math.min(0.32, 0.1 + churnBias * 0.7)),
+  };
+
+  alternatives.forEach((alt) => {
+    if (alt.id === 'no_activar') return;
+    const tag = `${alt.id} ${alt.name}`.toLowerCase();
+    if (tag.includes('cuota') || tag.includes('beca') || tag.includes('alivio') || tag.includes('financ')) {
+      mods[alt.id] = +(priceBias * 1.35 + churnBias * 0.85).toFixed(2);
+    } else if (tag.includes('tutor') || tag.includes('lms') || tag.includes('académ') || tag.includes('apoyo')) {
+      mods[alt.id] = +(engDeficit * 1.45 + group.sensitivity.tutoria * 0.35).toFixed(2);
+    } else if (tag.includes('perten') || tag.includes('comun') || tag.includes('salud') || tag.includes('red')) {
+      mods[alt.id] = +(belDeficit * 1.4 + 0.08).toFixed(2);
+    } else if (tag.includes('empleab') || tag.includes('credencial') || tag.includes('cv') || tag.includes('valor')) {
+      mods[alt.id] = +((-engDeficit) * 1.25 + 0.12).toFixed(2);
+    } else {
+      mods[alt.id] = +(priceBias * 0.55 + engDeficit * 0.45).toFixed(2);
+    }
+  });
+
+  return mods;
+}
 
 export function DiscreteChoicePage({
   lang,
@@ -114,36 +117,35 @@ export function DiscreteChoicePage({
   activeClient,
   records,
   onCalibrateFromRecords,
+  onOpenGeneralReport,
 }: DiscreteChoicePageProps) {
   const isIplacex = activeClient.id === 'iplacex-edu';
   const isClp = activeClient.currency === 'CLP';
 
-  const segmentOptions = useMemo(() => {
-    if (isIplacex) {
-      return [
-        { key: 'general', label: lang === 'es' ? 'Cohorte General IPLACEX' : 'General IPLACEX Cohort' },
-        { key: 'trabajador', label: lang === 'es' ? 'Trabajador Jornada Variable' : 'Variable-Shift Worker' },
-        { key: 'financiero', label: lang === 'es' ? 'Alta Presión Financiera' : 'High Financial Pressure' },
-        { key: 'temprano', label: lang === 'es' ? 'Ingreso Temprano (1.er Año)' : 'Early Entry (Year 1)' },
-        { key: 'continuidad', label: lang === 'es' ? 'Avance Intermedio / Empleabilidad' : 'Mid-Track / Employability' },
-      ];
-    }
-    return [
-      {
-        key: 'general',
-        label:
-          lang === 'es'
-            ? `Base Total (${activeClient.clientName.split('·')[0].split('—')[0].trim()})`
-            : `Full Base (${activeClient.clientName.split('·')[0].split('—')[0].trim()})`,
-      },
-      ...activeClient.segments.map((s) => ({
-        key: s.id,
-        label: s.name[lang],
-      })),
-    ];
-  }, [isIplacex, activeClient, lang]);
-
   const alternativesCatalog = useMemo<AlternativeItem[]>(() => {
+    const impAlts = activeClient.importedModels?.discrete?.alternatives;
+    if (impAlts && impAlts.length > 0) {
+      const mapped = impAlts.map((a) => ({
+        id: a.id,
+        name: a.name,
+        shortLabel: a.shortLabel || a.name.split(' ')[0].slice(0, 14),
+        baseValue: a.baseValue,
+        frictionFactor: a.frictionFactor,
+        unitCost: a.unitCost,
+      }));
+      if (!mapped.some((m) => m.id === 'no_activar')) {
+        mapped.push({
+          id: 'no_activar',
+          name: lang === 'es' ? 'No Activar / Mantener Status Quo' : 'Do Not Activate / Status Quo',
+          shortLabel: lang === 'es' ? 'No Activar' : 'Status Quo',
+          baseValue: 1.65,
+          frictionFactor: 0.2,
+          unitCost: 0,
+        });
+      }
+      return mapped;
+    }
+
     if (isIplacex) {
       return IPLACEX_ALTERNATIVES.map((alt) => ({
         ...alt,
@@ -176,7 +178,8 @@ export function DiscreteChoicePage({
     return mapped;
   }, [isIplacex, activeClient.benefits, isClp, lang]);
 
-  const [segmentKey, setSegmentKey] = useState<string>('general');
+  const [scopeDim, setScopeDim] = useState<ScopeDimensionKey>('all');
+  const [scopeGroupId, setScopeGroupId] = useState<string>('ALL');
   const [activePreset, setActivePreset] = useState<CatalogPresetKey>('equilibrado');
   const [targetPop, setTargetPop] = useState<number>(10000);
   const [betaFriction, setBetaFriction] = useState<number>(-1.2);
@@ -190,19 +193,63 @@ export function DiscreteChoicePage({
   const [crmTimestamp, setCrmTimestamp] = useState<string>('');
   const [toastMsg, setToastMsg] = useState<string>('');
 
+  const scopeGroups = useMemo<AnalysisGroupItem[]>(() => {
+    if (scopeDim === 'all') return [];
+    return buildAnalysisGroups(activeClient, records, scopeDim, lang);
+  }, [scopeDim, activeClient, records, lang]);
+
+  const selectedScopeGroup = useMemo(() => {
+    if (scopeDim === 'all' || scopeGroupId === 'ALL') return null;
+    return scopeGroups.find((g) => g.id === scopeGroupId) || null;
+  }, [scopeDim, scopeGroupId, scopeGroups]);
+
+  const segmentKey = selectedScopeGroup ? selectedScopeGroup.name : lang === 'es' ? 'Base Completa (100%)' : 'Full Base (100%)';
+
+  const getBaseTargetPop = () => {
+    const imp = activeClient.importedModels?.discrete;
+    if (isIplacex) return imp?.target_population ?? 10000;
+    return imp?.target_population ?? Math.max(1000, Math.min(50000, Math.round(activeClient.activeUsers / 5) * 5));
+  };
+
+  const getBaseRetainedVal = () =>
+    isClp
+      ? 145000
+      : Math.max(25, Math.round(activeClient.annualArpuUsd * (activeClient.baseMarginPct / 100) * 1.15));
+
+  const handleScopeChange = (nextDim: ScopeDimensionKey, nextGroup: AnalysisGroupItem | null) => {
+    setScopeDim(nextDim);
+    setScopeGroupId(nextGroup ? nextGroup.id : 'ALL');
+    const basePop = getBaseTargetPop();
+    const baseVal = getBaseRetainedVal();
+    if (!nextGroup) {
+      setTargetPop(basePop);
+      setRetainedValue(baseVal);
+      return;
+    }
+    const share = Math.max(0.05, nextGroup.sharePct / 100);
+    const arpuRatio = nextGroup.arpuAnnual / Math.max(1, activeClient.annualArpuUsd);
+    setTargetPop(Math.max(500, Math.round((basePop * share) / 250) * 250));
+    setRetainedValue(Math.max(isClp ? 35000 : 15, Math.round(baseVal * arpuRatio)));
+  };
+
   useEffect(() => {
-    setSegmentKey('general');
+    const imp = activeClient.importedModels?.discrete;
+    setScopeDim('all');
+    setScopeGroupId('ALL');
     setActivePreset('equilibrado');
     setActiveShift({});
-    setBetaFriction(-1.2);
-    setBetaValue(1.45);
-    setActivationFriction(4.0);
-    setLogitScale(1.0);
+    setBetaFriction(imp?.beta_friction ?? -1.2);
+    setBetaValue(imp?.beta_value ?? 1.45);
+    setActivationFriction(imp?.activation_friction_0_10 ?? 4.0);
+    setLogitScale(imp?.logit_scale ?? 1.0);
     if (isIplacex) {
-      setTargetPop(10000);
+      setTargetPop(imp?.target_population ?? 10000);
       setRetainedValue(145000);
     } else {
-      setTargetPop(Math.max(1000, Math.min(50000, Math.round(activeClient.activeUsers / 5) * 5)));
+      setTargetPop(
+        imp?.target_population ??
+          Math.max(1000, Math.min(50000, Math.round(activeClient.activeUsers / 5) * 5))
+      );
       setRetainedValue(
         isClp
           ? 145000
@@ -211,7 +258,7 @@ export function DiscreteChoicePage({
     }
     setCrmStatusMsg('');
     setCrmTimestamp('');
-  }, [activeClient.id, isIplacex, isClp, activeClient.activeUsers, activeClient.annualArpuUsd, activeClient.baseMarginPct]);
+  }, [activeClient, isIplacex, isClp]);
 
   const showToast = (msg: string) => {
     setToastMsg(msg);
@@ -297,7 +344,8 @@ export function DiscreteChoicePage({
   };
 
   const handleReset = () => {
-    setSegmentKey('general');
+    setScopeDim('all');
+    setScopeGroupId('ALL');
     setActivePreset('equilibrado');
     setBetaFriction(-1.2);
     setBetaValue(1.45);
@@ -323,21 +371,7 @@ export function DiscreteChoicePage({
   };
 
   const choiceResults = useMemo(() => {
-    const segMod: Record<string, number> = isIplacex
-      ? SEGMENT_MODIFIERS[segmentKey] || {}
-      : (() => {
-          const found = activeClient.segments.find((s) => s.id === segmentKey);
-          if (!found) return {};
-          const priceBias = (found.priceSensitivity - 50) / 100;
-          const engBias = (found.engagementScore - 65) / 100;
-          const out: Record<string, number> = { no_activar: -0.15 };
-          alternativesCatalog.forEach((alt, idx) => {
-            if (alt.id !== 'no_activar') {
-              out[alt.id] = idx === 0 ? priceBias * 0.6 : engBias * 0.45;
-            }
-          });
-          return out;
-        })();
+    const segMod = buildChoiceModifiersFromGroup(selectedScopeGroup, alternativesCatalog);
 
     const evaluated = alternativesCatalog.map((alt) => {
       const mod = (segMod[alt.id] || 0) + (activeShift[alt.id] || 0);
@@ -394,9 +428,7 @@ export function DiscreteChoicePage({
       topOpt,
     };
   }, [
-    isIplacex,
-    segmentKey,
-    activeClient.segments,
+    selectedScopeGroup,
     alternativesCatalog,
     activeShift,
     betaValue,
@@ -602,6 +634,16 @@ export function DiscreteChoicePage({
         }
       />
 
+      {/* UNIFIED SEGMENT / COHORT FILTER BAR */}
+      <ScopeFilterBar
+        lang={lang}
+        activeClient={activeClient}
+        records={records}
+        scopeDim={scopeDim}
+        scopeGroupId={scopeGroupId}
+        onChangeScope={handleScopeChange}
+      />
+
       {/* MAIN ASYMMETRIC GRID */}
       <div className="model-asymmetric-grid">
         {/* LEFT PARAMETER PANEL */}
@@ -614,21 +656,28 @@ export function DiscreteChoicePage({
             <span>LOGIT / CONJOINT</span>
           </div>
 
-          <div className="form-field">
-            <label htmlFor="dc-segment-select">
-              {lang === 'es' ? 'Segmento Objetivo' : 'Target Segment'}
-            </label>
-            <select
-              id="dc-segment-select"
-              value={segmentKey}
-              onChange={(e) => setSegmentKey(e.target.value)}
-            >
-              {segmentOptions.map((opt) => (
-                <option key={opt.key} value={opt.key}>
-                  {opt.label}
-                </option>
-              ))}
-            </select>
+          <div
+            style={{
+              marginBottom: '1rem',
+              padding: '0.65rem 0.8rem',
+              borderRadius: '8px',
+              background: 'var(--bg-inset)',
+              border: '1px solid var(--border-hairline)',
+            }}
+          >
+            <div className="font-mono-tech" style={{ fontSize: '0.62rem', color: 'var(--text-muted)', textTransform: 'uppercase' }}>
+              {lang === 'es' ? 'Público Objetivo Activo' : 'Active Target Audience'}
+            </div>
+            <div style={{ fontSize: '0.82rem', fontWeight: 700, color: 'var(--text-white)', marginTop: '0.2rem' }}>
+              {segmentKey}
+            </div>
+            <div className="font-mono-tech" style={{ fontSize: '0.66rem', color: 'var(--text-silver)', marginTop: '0.18rem' }}>
+              {selectedScopeGroup
+                ? `${lang === 'es' ? 'Sens. Precio' : 'Price Sens.'} ${selectedScopeGroup.priceSensitivity}/100 · Eng ${selectedScopeGroup.engagementScore} · Pert ${selectedScopeGroup.belongingScore}`
+                : lang === 'es'
+                  ? '100% base · Elasticidad agregada institucional'
+                  : '100% base · Institutional aggregate elasticity'}
+            </div>
           </div>
 
           <div style={{ marginBottom: '1.1rem' }}>
@@ -1125,6 +1174,101 @@ export function DiscreteChoicePage({
           </div>
         </div>
       </div>
+
+      <SimulationDiagnosis
+            lang={lang}
+            modelName={lang === 'es' ? 'Elección Discreta (Logit Multinomial)' : 'Discrete Choice (Multinomial Logit)'}
+            verdictLabel={
+              choiceResults.adoptionShare >= 0.72 && choiceResults.netReturn > 0
+                ? lang === 'es'
+                  ? 'ADOPCIÓN ALTA & RETORNO NETO POSITIVO'
+                  : 'HIGH ADOPTION & POSITIVE NET RETURN'
+                : lang === 'es'
+                ? 'REDUCIR FRICCIÓN DE ACTIVACIÓN'
+                : 'REDUCE ACTIVATION FRICTION'
+            }
+            verdictTone={choiceResults.adoptionShare >= 0.72 && choiceResults.netReturn > 0 ? 'emerald' : 'coral'}
+            executiveSummary={
+              lang === 'es'
+                ? `Para una población objetivo de ${targetPop.toLocaleString()} usuarios con fricción de ${activationFriction.toFixed(1)}/10, el modelo Logit estima ${(choiceResults.adoptionShare * 100).toFixed(1)}% de adopción total (${choiceResults.totalAdopted.toLocaleString()} activaciones), liderado por "${choiceResults.topOpt.name}" (${(choiceResults.topOpt.prob * 100).toFixed(1)}%).`
+                : `For ${targetPop.toLocaleString()} target users at ${activationFriction.toFixed(1)}/10 friction, the Logit engine estimates ${(choiceResults.adoptionShare * 100).toFixed(1)}% total adoption (${choiceResults.totalAdopted.toLocaleString()} activations), led by "${choiceResults.topOpt.name}" (${(choiceResults.topOpt.prob * 100).toFixed(1)}%).`
+            }
+            assumptions={[
+              {
+                label: lang === 'es' ? 'Población Objetivo / Segmento' : 'Target Pop / Segment',
+                value: `${targetPop.toLocaleString()} · ${segmentKey}`,
+              },
+              {
+                label: lang === 'es' ? 'Sensibilidad Valor (βv) vs Fricción (βf)' : 'Value (βv) vs Friction (βf)',
+                value: `+${betaValue.toFixed(2)} / ${betaFriction.toFixed(2)}`,
+              },
+              {
+                label: lang === 'es' ? 'Fricción Activación / Escala Logit' : 'Activation Friction / Scale',
+                value: `${activationFriction.toFixed(1)}/10 · ${logitScale.toFixed(2)}`,
+              },
+              {
+                label: lang === 'es' ? 'Valor Unitario Retenido' : 'Unit Retained Value',
+                value: fmtCurrency(retainedValue),
+              },
+            ]}
+            resultsSummary={[
+              {
+                label: lang === 'es' ? 'Adopción Neta Programa' : 'Net Program Adoption',
+                value: `${(choiceResults.adoptionShare * 100).toFixed(1)}% (${choiceResults.totalAdopted.toLocaleString()})`,
+                tone: choiceResults.adoptionShare >= 0.7 ? 'emerald' : 'coral',
+              },
+              {
+                label: lang === 'es' ? 'Alternativa Líder (Pj)' : 'Leading Alternative (Pj)',
+                value: `${choiceResults.topOpt.shortLabel} · ${(choiceResults.topOpt.prob * 100).toFixed(1)}%`,
+              },
+              {
+                label: lang === 'es' ? 'Excedente Consumidor (LogSum)' : 'Consumer Surplus (LogSum)',
+                value: choiceResults.logSum.toFixed(2),
+              },
+              {
+                label: lang === 'es' ? 'Retorno Neto vs Costo Total' : 'Net Return vs Total Cost',
+                value: `${fmtCurrency(choiceResults.netReturn)} / ${fmtCurrency(choiceResults.totalCost)}`,
+                tone: choiceResults.netReturn > 0 ? 'emerald' : 'coral',
+              },
+            ]}
+            risks={[
+              {
+                title: lang === 'es' ? 'Fuga hacia "No Activar / Status Quo"' : 'Leakage to Status Quo',
+                severity: 1 - choiceResults.adoptionShare >= 0.25 ? 'ALTO' : 'MEDIO',
+                detail:
+                  lang === 'es'
+                    ? `Un ${((1 - choiceResults.adoptionShare) * 100).toFixed(1)}% rechaza activar por esfuerzo percibido (${activationFriction.toFixed(1)}/10), restando masa crítica al programa.`
+                    : `${((1 - choiceResults.adoptionShare) * 100).toFixed(1)}% opt out due to activation effort (${activationFriction.toFixed(1)}/10), reducing critical mass.`,
+              },
+              {
+                title: lang === 'es' ? 'Canibalización en Alternativa de Mayor Costo' : 'High-Cost Option Concentration',
+                severity: choiceResults.topOpt.unitCost >= 18000 ? 'ALTO' : 'MEDIO',
+                detail:
+                  lang === 'es'
+                    ? `Si "${choiceResults.topOpt.name}" capta >35% de la demanda sin requisitos mínimos, presiona el presupuesto de ${fmtCurrency(choiceResults.totalCost)}.`
+                    : `If "${choiceResults.topOpt.name}" captures >35% share without gating rules, budget demand climbs toward ${fmtCurrency(choiceResults.totalCost)}.`,
+              },
+            ]}
+            proposals={[
+              {
+                action: lang === 'es' ? 'Reducir fricción de onboarding debajo de 2,5/10' : 'Lower Onboarding Friction Below 2.5/10',
+                tag: 'CONJOINT DESIGN',
+                impact:
+                  lang === 'es'
+                    ? 'Simplificar validación en 1-clic reduce el abandono hacia Status Quo y eleva el excedente LogSum sin aumentar costo unitario.'
+                    : '1-click validation cuts Status Quo opt-out and raises LogSum consumer surplus without higher unit cost.',
+              },
+              {
+                action: lang === 'es' ? 'Validar pesos βv y βf en tarjetas de campo' : 'Calibrate βv and βf via Choice Cards',
+                tag: 'CAMPO',
+                impact:
+                  lang === 'es'
+                    ? 'Correr test A/B de 5 paquetes en focus groups y encuestas para confirmar elasticidades por segmento antes del despliegue.'
+                    : 'Run 5-card choice experiment in focus groups/surveys to confirm segment elasticities before launch.',
+              },
+            ]}
+            onOpenGeneralReport={onOpenGeneralReport}
+          />
     </div>
   );
 }

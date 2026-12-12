@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState, type ChangeEvent } from 'react';
 import { ReportHeader } from '../components/ReportHeader';
+import { ScopeFilterBar } from '../components/ScopeFilterBar';
+import { SimulationDiagnosis } from '../components/SimulationDiagnosis';
 import {
   type ClientDatasetProfile,
   type Language,
@@ -7,6 +9,11 @@ import {
   type SyntheticRecord,
   type ThemeMode,
 } from '../data/advisoryData';
+import {
+  type AnalysisGroupItem,
+  buildAnalysisGroups,
+  type ScopeDimensionKey,
+} from '../utils/cohortDimensions';
 
 interface QueueingPageProps {
   lang: Language;
@@ -14,6 +21,7 @@ interface QueueingPageProps {
   activeClient: ClientDatasetProfile;
   records: SyntheticRecord[];
   onCalibrateFromRecords: (rows: SyntheticRecord[]) => void;
+  onOpenGeneralReport?: () => void;
 }
 
 interface ProcessConfig {
@@ -87,6 +95,7 @@ export function QueueingPage({
   activeClient,
   records,
   onCalibrateFromRecords,
+  onOpenGeneralReport,
 }: QueueingPageProps) {
   const isIplacex = activeClient.id === 'iplacex-edu';
   const isClp = activeClient.currency === 'CLP';
@@ -199,6 +208,8 @@ export function QueueingPage({
   }, [isIplacex, isClp, activeClient, lang]);
 
   const [processKey, setProcessKey] = useState<string>('beneficios');
+  const [scopeDim, setScopeDim] = useState<ScopeDimensionKey>('all');
+  const [scopeGroupId, setScopeGroupId] = useState<string>('ALL');
   const [activePreset, setActivePreset] = useState<QueuePresetKey>('cuello_botella');
   const [lambda, setLambda] = useState<number>(85);
   const [mu, setMu] = useState<number>(18);
@@ -211,19 +222,56 @@ export function QueueingPage({
   const [crmTimestamp, setCrmTimestamp] = useState<string>('');
   const [toastMsg, setToastMsg] = useState<string>('');
 
+  const scopeGroups = useMemo<AnalysisGroupItem[]>(() => {
+    if (scopeDim === 'all') return [];
+    return buildAnalysisGroups(activeClient, records, scopeDim, lang);
+  }, [scopeDim, activeClient, records, lang]);
+
+  const selectedScopeGroup = useMemo(() => {
+    if (scopeDim === 'all' || scopeGroupId === 'ALL') return null;
+    return scopeGroups.find((g) => g.id === scopeGroupId) || null;
+  }, [scopeDim, scopeGroupId, scopeGroups]);
+
+  const applyProcessAndScope = (proc: ProcessConfig, group: AnalysisGroupItem | null) => {
+    if (!group) {
+      setLambda(proc.lambda);
+      setMu(proc.mu);
+      setServers(proc.c);
+      setPatience(proc.patience);
+      setAbandonCost(proc.abandonCost);
+      setServerCost(proc.serverCost);
+      return;
+    }
+    const share = Math.max(0.08, group.sharePct / 100);
+    const baseChurn = Math.max(10, 100 - activeClient.baseRetentionPct);
+    const riskMult = Math.max(0.7, Math.min(1.45, group.baseChurnPct / baseChurn));
+    const arpuRatio = group.arpuAnnual / Math.max(1, activeClient.annualArpuUsd);
+    const patienceMult = 0.72 + (group.engagementScore / 100) * 0.45;
+
+    setLambda(Math.max(15, Math.min(260, Math.round(proc.lambda * share * riskMult))));
+    setMu(proc.mu);
+    setServers(Math.max(1, Math.min(25, Math.round(proc.c * Math.max(0.22, share)))));
+    setPatience(Math.max(1.0, Math.min(48, +(proc.patience * patienceMult).toFixed(1))));
+    setAbandonCost(Math.max(isClp ? 20000 : 10, Math.round(proc.abandonCost * arpuRatio)));
+    setServerCost(proc.serverCost);
+  };
+
   useEffect(() => {
     const first = processCatalog['beneficios'] || Object.values(processCatalog)[0];
+    const imp = activeClient.importedModels?.queueing;
+    setScopeDim('all');
+    setScopeGroupId('ALL');
     setProcessKey(first.key);
     setActivePreset('cuello_botella');
-    setLambda(first.lambda);
-    setMu(first.mu);
-    setServers(first.c);
-    setPatience(first.patience);
-    setAbandonCost(first.abandonCost);
-    setServerCost(first.serverCost);
+    setLambda(imp?.arrival_rate_lambda_hr ?? first.lambda);
+    setMu(imp?.service_rate_mu_hr ?? first.mu);
+    setServers(imp?.servers_c ?? first.c);
+    setPatience(imp?.patience_threshold_hrs ?? first.patience);
+    setAbandonCost(imp?.abandonCost ?? first.abandonCost);
+    setServerCost(imp?.serverCostMonthly ?? first.serverCost);
     setCrmStatusMsg('');
     setCrmTimestamp('');
-  }, [activeClient.id, processCatalog]);
+  }, [activeClient, processCatalog]);
 
   const showToast = (msg: string) => {
     setToastMsg(msg);
@@ -237,25 +285,37 @@ export function QueueingPage({
     setProcessKey(key);
     const p = processCatalog[key];
     if (!p) return;
-    setLambda(p.lambda);
-    setMu(p.mu);
-    setServers(p.c);
-    setPatience(p.patience);
-    setAbandonCost(p.abandonCost);
-    setServerCost(p.serverCost);
+    applyProcessAndScope(p, selectedScopeGroup);
+  };
+
+  const handleScopeChange = (nextDim: ScopeDimensionKey, nextGroup: AnalysisGroupItem | null) => {
+    setScopeDim(nextDim);
+    setScopeGroupId(nextGroup ? nextGroup.id : 'ALL');
+    const p = processCatalog[processKey] || Object.values(processCatalog)[0];
+    if (p) applyProcessAndScope(p, nextGroup);
   };
 
   const handleSelectPreset = (key: QueuePresetKey) => {
     setActivePreset(key);
     const preset = QUEUE_PRESETS[key];
     const baseProc = processCatalog[processKey] || Object.values(processCatalog)[0];
-    setLambda(Math.max(15, Math.min(260, Math.round(baseProc.lambda * preset.multLambda))));
+    const share = selectedScopeGroup ? Math.max(0.08, selectedScopeGroup.sharePct / 100) : 1;
+    const baseChurn = Math.max(10, 100 - activeClient.baseRetentionPct);
+    const riskMult = selectedScopeGroup
+      ? Math.max(0.7, Math.min(1.45, selectedScopeGroup.baseChurnPct / baseChurn))
+      : 1;
+    const baseLambda = baseProc.lambda * share * riskMult;
+    const baseC = selectedScopeGroup ? Math.max(1, Math.round(baseProc.c * Math.max(0.22, share))) : baseProc.c;
+
+    setLambda(Math.max(15, Math.min(260, Math.round(baseLambda * preset.multLambda))));
     setMu(Math.max(5, Math.min(80, Math.round(baseProc.mu * preset.multMu))));
-    setServers(Math.max(1, Math.min(25, baseProc.c + preset.addC)));
+    setServers(Math.max(1, Math.min(25, baseC + preset.addC)));
   };
 
   const handleReset = () => {
     const p = processCatalog['beneficios'] || Object.values(processCatalog)[0];
+    setScopeDim('all');
+    setScopeGroupId('ALL');
     setProcessKey(p.key);
     setActivePreset('cuello_botella');
     setLambda(p.lambda);
@@ -347,6 +407,8 @@ export function QueueingPage({
       initiative: isIplacex ? 'I09_PDEI_2027_2030' : activeClient.id.toUpperCase(),
       inputs: {
         process: processKey,
+        scope_dimension: scopeDim,
+        scope_group: selectedScopeGroup?.name || 'Base Completa (100%)',
         arrival_rate_lambda_hr: lambda,
         service_rate_mu_hr: mu,
         servers_c: servers,
@@ -371,6 +433,8 @@ export function QueueingPage({
       activeClient.id,
       isIplacex,
       processKey,
+      scopeDim,
+      selectedScopeGroup,
       lambda,
       mu,
       servers,
@@ -575,6 +639,15 @@ export function QueueingPage({
       />
 
       {/* MAIN ASYMMETRIC GRID */}
+      <ScopeFilterBar
+        lang={lang}
+        activeClient={activeClient}
+        records={records}
+        scopeDim={scopeDim}
+        scopeGroupId={scopeGroupId}
+        onChangeScope={handleScopeChange}
+      />
+
       <div className="model-asymmetric-grid">
         {/* LEFT PARAMETER PANEL */}
         <aside className="hud-panel">
@@ -1209,6 +1282,122 @@ export function QueueingPage({
           </div>
         </div>
       </div>
+
+      <SimulationDiagnosis
+        lang={lang}
+        modelName={lang === 'es' ? 'Teoría de Colas (M/M/c + Reneging)' : 'Queueing Theory (M/M/c + Reneging)'}
+        verdictLabel={
+          qMetrics.cur.rawRho >= 0.95
+            ? lang === 'es'
+              ? 'SATURACIÓN CRÍTICA (ρ ≥ 95%)'
+              : 'CRITICAL SATURATION (ρ ≥ 95%)'
+            : qMetrics.cur.rawRho >= 0.82
+            ? lang === 'es'
+              ? 'CARGA ELEVADA / RIESGO COLA'
+              : 'HIGH LOAD / QUEUE RISK'
+            : lang === 'es'
+            ? 'OPERACIÓN ESTABLE SLA'
+            : 'STABLE SLA OPERATION'
+        }
+        verdictTone={qMetrics.cur.rawRho >= 0.85 ? 'coral' : 'emerald'}
+        executiveSummary={
+          lang === 'es'
+            ? `El proceso "${processCatalog[processKey]?.name || processKey}"${selectedScopeGroup ? ` filtrado a "${selectedScopeGroup.name}" (${selectedScopeGroup.sharePct}%)` : ''} opera al ${(qMetrics.cur.rawRho * 100).toFixed(1)}% de capacidad nominal (${qMetrics.cur.capacity.toFixed(0)} casos/h vs λ=${lambda}/h), con espera media Wq=${qMetrics.cur.wqHours.toFixed(2)}h y pérdida estimada de ${qMetrics.dailyLost.toFixed(1)} casos diarios por impaciencia.`
+            : `Process "${processCatalog[processKey]?.name || processKey}"${selectedScopeGroup ? ` scoped to "${selectedScopeGroup.name}" (${selectedScopeGroup.sharePct}%)` : ''} runs at ${(qMetrics.cur.rawRho * 100).toFixed(1)}% utilization (${qMetrics.cur.capacity.toFixed(0)} cases/h vs λ=${lambda}/h), generating Wq=${qMetrics.cur.wqHours.toFixed(2)}h mean wait and ${qMetrics.dailyLost.toFixed(1)} daily abandoned cases.`
+        }
+        assumptions={[
+          {
+            label: lang === 'es' ? 'Alcance Segmento / Cohorte' : 'Segment / Cohort Scope',
+            value: selectedScopeGroup
+              ? `${selectedScopeGroup.name} (${selectedScopeGroup.sharePct}%)`
+              : lang === 'es'
+                ? 'Base Completa (100%)'
+                : 'Full Base (100%)',
+          },
+          {
+            label: lang === 'es' ? 'Demanda (λ) / Servicio (μ)' : 'Arrival (λ) / Service (μ)',
+            value: `${lambda}/h · ${mu}/h`,
+          },
+          {
+            label: lang === 'es' ? 'Servidores Activos (c)' : 'Active Servers (c)',
+            value: `${servers} (${qMetrics.cur.capacity.toFixed(0)}/h)`,
+          },
+          {
+            label: lang === 'es' ? 'Paciencia Máxima / Costo' : 'Patience / Abandon Cost',
+            value: `${patience.toFixed(1)}h · ${fmtCurrency(abandonCost)}`,
+          },
+        ]}
+        resultsSummary={[
+          {
+            label: lang === 'es' ? 'Utilización Sistema (ρ)' : 'System Utilization (ρ)',
+            value: `${(qMetrics.cur.rawRho * 100).toFixed(1)}%`,
+            tone: qMetrics.cur.rawRho >= 0.85 ? 'coral' : 'emerald',
+          },
+          {
+            label: lang === 'es' ? 'Espera Media (Wq) / Cola (Lq)' : 'Mean Wait (Wq) / Queue (Lq)',
+            value: `${qMetrics.cur.wqHours.toFixed(2)}h · ${qMetrics.cur.lq.toFixed(1)}`,
+          },
+          {
+            label: lang === 'es' ? 'Tasa de Abandono' : 'Abandonment Rate',
+            value: `${(qMetrics.cur.abandonRate * 100).toFixed(1)}% (${qMetrics.dailyLost.toFixed(1)}/d)`,
+            tone: qMetrics.cur.abandonRate > 0.12 ? 'coral' : 'neutral',
+          },
+          {
+            label: lang === 'es' ? 'Costo Mensual Abandono' : 'Monthly Abandon Cost',
+            value: fmtCurrency(qMetrics.monthlyLostCost),
+            tone: qMetrics.monthlyLostCost > qMetrics.monthlyServerCost ? 'coral' : 'emerald',
+          },
+        ]}
+        risks={[
+          {
+            title:
+              lang === 'es'
+                ? 'Explosión no lineal de espera cerca de ρ → 95%'
+                : 'Non-linear wait explosion as ρ → 95%',
+            detail:
+              lang === 'es'
+                ? `Con ρ actual de ${(qMetrics.cur.rawRho * 100).toFixed(1)}%, un alza estacional de +15% en llegadas colapsa el SLA y destruye conversión antes de activar beneficios.`
+                : `At ${(qMetrics.cur.rawRho * 100).toFixed(1)}% utilization, a +15% peak arrival surge breaks SLA and blocks benefit activation.`,
+            severity: qMetrics.cur.rawRho >= 0.85 ? 'ALTO' : 'MEDIO',
+          },
+          {
+            title:
+              lang === 'es'
+                ? 'Fricción en onboarding y repactación de deuda'
+                : 'Friction in onboarding & billing restructuring',
+            detail:
+              lang === 'es'
+                ? `Cada caso abandonado representa ${fmtCurrency(abandonCost)} en valor perdido y multiplica la probabilidad de churn en las siguientes 4 semanas.`
+                : `Each abandoned case costs ${fmtCurrency(abandonCost)} and elevates 30-day churn hazard.`,
+            severity: qMetrics.cur.abandonRate > 0.12 ? 'ALTO' : 'MEDIO',
+          },
+        ]}
+        proposals={[
+          {
+            action:
+              lang === 'es'
+                ? 'Deflexión digital λ (-22% a -32% vía autoservicio)'
+                : 'Self-service λ deflection (-22% to -32%)',
+            impact:
+              lang === 'es'
+                ? 'Automatizar validación de requisitos y preguntas frecuentes reduce ρ bajo 78% sin ampliar planilla fija.'
+                : 'Automated pre-checks lower ρ below 78% without permanent headcount.',
+            tag: lang === 'es' ? 'MENOR λ' : 'LOWER λ',
+          },
+          {
+            action:
+              lang === 'es'
+                ? `Refuerzo elástico de canales (+2 servidores a c=${servers + 2} en ventanas peak)`
+                : `Elastic peak capacity (+2 servers to c=${servers + 2})`,
+            impact:
+              lang === 'es'
+                ? 'Elimina la cola crónica en inicios de ciclo donde la tolerancia cae bajo 4 horas.'
+                : 'Eliminates chronic start-of-cycle queues where patience drops under 4 hours.',
+            tag: lang === 'es' ? 'CAPACIDAD c' : 'CAPACITY c',
+          },
+        ]}
+        onOpenGeneralReport={onOpenGeneralReport}
+      />
     </div>
   );
 }

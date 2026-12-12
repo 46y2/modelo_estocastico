@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ReportHeader } from '../components/ReportHeader';
+import { SimulationDiagnosis } from '../components/SimulationDiagnosis';
 import {
   type ClientDatasetProfile,
   type IndustryKey,
@@ -23,6 +24,7 @@ interface ProcessBlueprintPageProps {
   checkedIntakeByClient: Record<string, string[]>;
   onToggleIntakeItem: (clientId: string, itemId: string) => void;
   onNavigateModel: (route: ModelRouteRef | 'data') => void;
+  onOpenGeneralReport?: () => void;
 }
 
 const INDUSTRY_TABS: { key: IndustryKey; es: string; en: string }[] = [
@@ -42,6 +44,7 @@ export function ProcessBlueprintPage({
   checkedIntakeByClient,
   onToggleIntakeItem,
   onNavigateModel,
+  onOpenGeneralReport,
 }: ProcessBlueprintPageProps) {
   const [selectedStepIdx, setSelectedStepIdx] = useState<number>(0);
   const [previewIndustry, setPreviewIndustry] = useState<IndustryKey>(activeClient.industry);
@@ -674,6 +677,114 @@ export function ProcessBlueprintPage({
           </pre>
         </div>
       </div>
+
+      <SimulationDiagnosis
+        lang={lang}
+        modelName={lang === 'es' ? 'Arquitectura de Proceso (6 Pasos)' : 'Process Architecture (6 Steps)'}
+        verdictLabel={
+          readinessPct >= 75
+            ? lang === 'es'
+              ? `PIPELINE LISTO (${readinessPct}% INSUMOS)`
+              : `PIPELINE READY (${readinessPct}% INTAKE)`
+            : lang === 'es'
+            ? `OPERANDO CON SUPUESTOS PRE-CAMPO (${readinessPct}%)`
+            : `PRE-FIELD ASSUMPTION MODE (${readinessPct}%)`
+        }
+        verdictTone={readinessPct >= 75 ? 'emerald' : 'coral'}
+        executiveSummary={
+          lang === 'es'
+            ? `El encadenamiento metodológico para ${activeClient.clientName.split('·')[0].trim()} cubre 6 pasos secuenciales sobre unidad temporal "${clientSpec.timeUnit.es}" con ${readinessPct}% de insumos confirmados (${checkedCount}/${clientSpec.requirements.length}) y muestra N=${records.length}.`
+            : `The 6-step modeling workflow for ${activeClient.clientName.split('·')[0].trim()} runs on "${clientSpec.timeUnit.en}" granularity with ${readinessPct}% verified inputs and sample N=${records.length}.`
+        }
+        assumptions={[
+          {
+            label: lang === 'es' ? 'Industria / Unidad Temporal' : 'Industry / Time Unit',
+            value: `${activeClient.industryLabel[lang]} · ${clientSpec.timeUnit[lang]}`,
+          },
+          {
+            label: lang === 'es' ? 'Etapa Activa en Revisión' : 'Active Stage Selected',
+            value: `${activeStep.orderLabel[lang]} · ${activeStep.stepName[lang]}`,
+          },
+          {
+            label: lang === 'es' ? 'Contrato Entregable' : 'Report Contract',
+            value: `${reportSections.length} ${lang === 'es' ? 'secciones' : 'sections'}`,
+          },
+          {
+            label: lang === 'es' ? 'Muestra Activa' : 'Active Sample',
+            value: `N=${records.length}`,
+          },
+        ]}
+        resultsSummary={[
+          {
+            label: lang === 'es' ? 'Madurez de Insumos Cliente' : 'Client Input Readiness',
+            value: `${readinessPct}% (${checkedCount}/${clientSpec.requirements.length})`,
+            tone: readinessPct >= 75 ? 'emerald' : 'coral',
+          },
+          {
+            label: lang === 'es' ? 'Cobertura de Motores' : 'Model Chain Coverage',
+            value: lang === 'es' ? '10 modelos integrados' : '10 chained models',
+            tone: 'emerald',
+          },
+          {
+            label: lang === 'es' ? 'Bloques Pendientes' : 'Pending Intake Blocks',
+            value: `${clientSpec.requirements.length - checkedCount}`,
+            tone: clientSpec.requirements.length - checkedCount > 2 ? 'coral' : 'neutral',
+          },
+          {
+            label: lang === 'es' ? 'Formato Salida CRM' : 'CRM Sync Contract',
+            value: '46y2/control_de_proyectos',
+          },
+        ]}
+        risks={[
+          {
+            title:
+              lang === 'es'
+                ? 'Ruptura de secuencia entre adopción y capacidad'
+                : 'Sequencing gap between demand and capacity',
+            detail:
+              lang === 'es'
+                ? 'Aprobar paquetes en Beneficios o Monte Carlo sin pasar por Elección Discreta (Paso 4) y Colas (Paso 5) introduce sobre-optimismo en adopción.'
+                : 'Approving Benefit or Monte Carlo budgets without Logit (Step 4) and Queueing (Step 5) inflates projected ROI.',
+            severity: 'ALTO',
+          },
+          {
+            title:
+              lang === 'es'
+                ? 'Dependencia de priors antes del trabajo de campo'
+                : 'Dependence on triangular priors prior to fieldwork',
+            detail:
+              lang === 'es'
+                ? `Los ${clientSpec.requirements.length - checkedCount} bloques aún sin marcar dependen de rangos [Mín, Moda, Máx] hasta cargar los registros reales.`
+                : `${clientSpec.requirements.length - checkedCount} unchecked data blocks rely on fallback ranges until field survey upload.`,
+            severity: readinessPct < 60 ? 'ALTO' : 'MEDIO',
+          },
+        ]}
+        proposals={[
+          {
+            action:
+              lang === 'es'
+                ? 'Ejecutar los 6 pasos y consolidar en Análisis General'
+                : 'Run Steps 1–6 and review General Analysis',
+            impact:
+              lang === 'es'
+                ? 'Centraliza automáticamente la coherencia numérica entre supervivencia, adopción, colas, Monte Carlo y EBITDA en un único informe ejecutivo.'
+                : 'Consolidates cross-model consistency into a single boardroom deliverable.',
+            tag: lang === 'es' ? 'INFORME FINAL' : 'FINAL REPORT',
+          },
+          {
+            action:
+              lang === 'es'
+                ? 'Exportar plantilla CSV de industria al cliente'
+                : 'Send industry CSV template to client',
+            impact:
+              lang === 'es'
+                ? 'Estandariza la extracción desde ERP/CRM para recalibrar toda la suite en un clic.'
+                : 'Standardizes ERP/CRM extraction for one-click cross-model calibration.',
+            tag: lang === 'es' ? 'ONBOARDING' : 'ONBOARDING',
+          },
+        ]}
+        onOpenGeneralReport={onOpenGeneralReport}
+      />
     </div>
   );
 }

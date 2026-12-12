@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState, type ChangeEvent } from 'react';
 import { ReportHeader } from '../components/ReportHeader';
+import { ScopeFilterBar } from '../components/ScopeFilterBar';
+import { SimulationDiagnosis } from '../components/SimulationDiagnosis';
 import {
   type ClientDatasetProfile,
   type Language,
@@ -7,6 +9,14 @@ import {
   type SyntheticRecord,
   type ThemeMode,
 } from '../data/advisoryData';
+import {
+  type AnalysisDimensionKey,
+  type AnalysisGroupItem,
+  buildAnalysisGroups,
+  filterRecordsByGroup,
+  getScopeDimensionTabs,
+  type ScopeDimensionKey,
+} from '../utils/cohortDimensions';
 
 interface BayesianPageProps {
   lang: Language;
@@ -14,6 +24,7 @@ interface BayesianPageProps {
   activeClient: ClientDatasetProfile;
   records: SyntheticRecord[];
   onCalibrateFromRecords: (rows: SyntheticRecord[]) => void;
+  onOpenGeneralReport?: () => void;
 }
 
 type MetricKey = 'ret_b6' | 'adopcion' | 'uplift_ret';
@@ -23,47 +34,10 @@ interface SegmentMeta {
   id: string;
   name: string;
   shortLabel: string;
+  sharePct: number;
   priorOffset: number;
   obsOffset: number;
 }
-
-const IPLACEX_SEGMENTS_META: SegmentMeta[] = [
-  {
-    id: 'general',
-    name: 'Cohorte General IPLACEX',
-    shortLabel: 'Cohorte (gen)',
-    priorOffset: 0.0,
-    obsOffset: 0.0,
-  },
-  {
-    id: 'trabajador',
-    name: 'Trabajador Jornada Variable',
-    shortLabel: 'Trabajador (tra)',
-    priorOffset: -2.5,
-    obsOffset: -1.5,
-  },
-  {
-    id: 'financiero',
-    name: 'Alta Presión Financiera',
-    shortLabel: 'Financiero (fin)',
-    priorOffset: -4.0,
-    obsOffset: 2.0,
-  },
-  {
-    id: 'temprano',
-    name: 'Ingreso Temprano (1.er Año)',
-    shortLabel: 'Temprano (tem)',
-    priorOffset: -3.0,
-    obsOffset: 1.0,
-  },
-  {
-    id: 'continuidad',
-    name: 'Avance Intermedio / Empleabilidad',
-    shortLabel: 'Avance (con)',
-    priorOffset: 3.5,
-    obsOffset: 2.5,
-  },
-];
 
 const EVIDENCE_PRESETS: Record<EvidencePresetKey, { sampleN: number; priorStrength: number }> = {
   solo_prior: { sampleN: 0, priorStrength: 140 },
@@ -91,6 +65,7 @@ export function BayesianPage({
   activeClient,
   records,
   onCalibrateFromRecords,
+  onOpenGeneralReport,
 }: BayesianPageProps) {
   const isIplacex = activeClient.id === 'iplacex-edu';
 
@@ -133,51 +108,8 @@ export function BayesianPage({
     };
   }, [isIplacex, activeClient.baseRetentionPct, records]);
 
-  const segmentsMeta = useMemo<SegmentMeta[]>(() => {
-    if (isIplacex) {
-      return IPLACEX_SEGMENTS_META.map((seg) => ({
-        ...seg,
-        name:
-          lang === 'en'
-            ? seg.id === 'general'
-              ? 'General IPLACEX Cohort'
-              : seg.id === 'trabajador'
-              ? 'Variable-Shift Worker'
-              : seg.id === 'financiero'
-              ? 'High Financial Pressure'
-              : seg.id === 'temprano'
-              ? 'Early Entry (Year 1)'
-              : 'Mid-Track / Employability'
-            : seg.name,
-      }));
-    }
-
-    const baseSeg: SegmentMeta = {
-      id: 'general',
-      name:
-        lang === 'es'
-          ? `Cohorte General (${activeClient.clientName.split('·')[0].split('—')[0].trim()})`
-          : `General Cohort (${activeClient.clientName.split('·')[0].split('—')[0].trim()})`,
-      shortLabel: lang === 'es' ? 'General (gen)' : 'General (gen)',
-      priorOffset: 0.0,
-      obsOffset: 0.0,
-    };
-
-    const mapped = activeClient.segments.map((s) => {
-      const priorOffset = +((activeClient.baseRetentionPct - s.baseChurnPct - activeClient.baseRetentionPct) * 0.14 + (s.engagementScore - 68) * 0.08).toFixed(1);
-      const obsOffset = +((s.belongingScore - 58) * 0.07 + 1.1).toFixed(1);
-      return {
-        id: s.id,
-        name: s.name[lang],
-        shortLabel: `${s.name[lang].split(' ')[0]} (${s.id.replace('seg-', 's')})`,
-        priorOffset,
-        obsOffset,
-      };
-    });
-
-    return [baseSeg, ...mapped];
-  }, [isIplacex, activeClient, lang]);
-
+  const [poolDim, setPoolDim] = useState<AnalysisDimensionKey>('segment');
+  const [focusGroupId, setFocusGroupId] = useState<string>('ALL');
   const [metricKey, setMetricKey] = useState<MetricKey>('ret_b6');
   const [activePreset, setActivePreset] = useState<EvidencePresetKey>('focus_initial');
   const [priorMean, setPriorMean] = useState<number>(62.0);
@@ -191,24 +123,107 @@ export function BayesianPage({
   const [crmTimestamp, setCrmTimestamp] = useState<string>('');
   const [toastMsg, setToastMsg] = useState<string>('');
 
+  const dimTabs = useMemo(
+    () => getScopeDimensionTabs(activeClient, records, lang),
+    [activeClient, records, lang]
+  );
+  const activeDimLabel =
+    dimTabs.find((d) => d.key === poolDim)?.shortLabel ||
+    (lang === 'es' ? 'Segmento' : 'Segment');
+
+  const poolGroups = useMemo<AnalysisGroupItem[]>(
+    () => buildAnalysisGroups(activeClient, records, poolDim, lang),
+    [activeClient, records, poolDim, lang]
+  );
+
+  const segmentsMeta = useMemo<SegmentMeta[]>(() => {
+    const baseSeg: SegmentMeta = {
+      id: 'general',
+      name:
+        lang === 'es'
+          ? `Base Global (${activeClient.clientName.split('·')[0].split('—')[0].trim()})`
+          : `Global Base (${activeClient.clientName.split('·')[0].split('—')[0].trim()})`,
+      shortLabel: lang === 'es' ? 'Global (100%)' : 'Global (100%)',
+      sharePct: 100,
+      priorOffset: 0.0,
+      obsOffset: 0.0,
+    };
+
+    const mapped: SegmentMeta[] = poolGroups.slice(0, 6).map((grp, idx) => {
+      const matched = filterRecordsByGroup(records, grp, activeClient);
+      const retDiff = grp.baseRetentionPct - activeClient.baseRetentionPct;
+      const engDiff = (grp.engagementScore - 68) * 0.25;
+
+      let priorOffset = +(retDiff * 0.65).toFixed(1);
+      let obsOffset = +(retDiff * 0.45 + (grp.belongingScore - 58) * 0.08).toFixed(1);
+
+      if (metricKey === 'adopcion') {
+        priorOffset = +(engDiff + (grp.priceSensitivity - 55) * 0.14).toFixed(1);
+        if (matched.length > 0) {
+          const globalAdopt =
+            records.length > 0
+              ? records.reduce((s, r) => s + r.benefitAdoption, 0) / records.length
+              : 42;
+          const grpAdopt = matched.reduce((s, r) => s + r.benefitAdoption, 0) / matched.length;
+          obsOffset = +Math.max(-14, Math.min(14, grpAdopt - globalAdopt)).toFixed(1);
+        } else {
+          obsOffset = +(priorOffset + 1.4).toFixed(1);
+        }
+      } else if (metricKey === 'uplift_ret') {
+        priorOffset = +((grp.baseChurnPct - (100 - activeClient.baseRetentionPct)) * 0.14).toFixed(1);
+        obsOffset = +(priorOffset * 1.15 + 0.5).toFixed(1);
+      } else if (matched.length > 0) {
+        const globalChurn =
+          records.length > 0
+            ? records.reduce((s, r) => s + r.churnRiskPct, 0) / records.length
+            : 100 - activeClient.baseRetentionPct;
+        const grpChurn = matched.reduce((s, r) => s + r.churnRiskPct, 0) / matched.length;
+        obsOffset = +Math.max(-15, Math.min(15, (globalChurn - grpChurn) * 0.65)).toFixed(1);
+      }
+
+      const words = grp.name.split(/\s+/);
+      const shortWord = words[0].slice(0, 11);
+      return {
+        id: grp.id,
+        name: grp.name,
+        shortLabel: `${shortWord} (${idx + 1})`,
+        sharePct: grp.sharePct,
+        priorOffset,
+        obsOffset,
+      };
+    });
+
+    return [baseSeg, ...mapped];
+  }, [activeClient, poolGroups, records, metricKey, lang]);
+
+  const handleScopeChange = (nextDim: ScopeDimensionKey, nextGroup: AnalysisGroupItem | null) => {
+    if (nextDim !== 'all') {
+      setPoolDim(nextDim);
+    }
+    setFocusGroupId(nextGroup ? nextGroup.id : 'ALL');
+  };
+
   useEffect(() => {
-    setMetricKey('ret_b6');
+    const imp = activeClient.importedModels?.bayesian;
+    setPoolDim('segment');
+    setFocusGroupId('ALL');
+    setMetricKey(imp?.metric ?? 'ret_b6');
     setActivePreset('focus_initial');
-    setPriorStrength(120);
-    setTauHetero(6.5);
+    setPriorStrength(imp?.prior_strength_kappa0 ?? 120);
+    setTauHetero(imp?.between_segment_tau_pp ?? 6.5);
     if (isIplacex) {
-      setPriorMean(62.0);
-      setObsMean(66.5);
-      setSampleN(240);
+      setPriorMean(imp?.prior_mean_pct ?? 62.0);
+      setObsMean(imp?.field_observed_mean_pct ?? 66.5);
+      setSampleN(imp?.field_sample_n ?? 240);
     } else {
-      const def = metricDefaults.ret_b6;
-      setPriorMean(def.priorMean);
-      setObsMean(def.obsMean);
-      setSampleN(Math.min(1800, Math.max(60, records.length * 2)));
+      const def = metricDefaults[imp?.metric ?? 'ret_b6'] || metricDefaults.ret_b6;
+      setPriorMean(imp?.prior_mean_pct ?? def.priorMean);
+      setObsMean(imp?.field_observed_mean_pct ?? def.obsMean);
+      setSampleN(imp?.field_sample_n ?? Math.min(1800, Math.max(60, records.length * 2)));
     }
     setCrmStatusMsg('');
     setCrmTimestamp('');
-  }, [activeClient.id, isIplacex]);
+  }, [activeClient, isIplacex]);
 
   const showToast = (msg: string) => {
     setToastMsg(msg);
@@ -232,6 +247,8 @@ export function BayesianPage({
   };
 
   const handleReset = () => {
+    setPoolDim('segment');
+    setFocusGroupId('ALL');
     setMetricKey('ret_b6');
     setActivePreset('focus_initial');
     setTauHetero(6.5);
@@ -286,7 +303,7 @@ export function BayesianPage({
     const segRows = segmentsMeta.map((seg) => {
       const segPrior = Math.max(0.5, priorMean + seg.priorOffset);
       const segObs = Math.max(0.5, obsMean + seg.obsOffset);
-      const segN = Math.round(sampleN / segmentsMeta.length);
+      const segN = seg.id === 'general' ? sampleN : Math.max(0, Math.round(sampleN * (seg.sharePct / 100)));
       const segAlpha = segN / (priorStrength / 3 + segN);
       const segPost = (1 - segAlpha) * segPrior + segAlpha * segObs;
       const segSd = Math.max(0.8, postSd * (1 + Math.abs(seg.priorOffset) * 0.03));
@@ -304,13 +321,21 @@ export function BayesianPage({
       };
     });
 
-    const globalPostMean = (1 - alpha) * priorMean + alpha * obsMean;
-    const globalLow = globalPostMean - 1.96 * postSd;
-    const globalHigh = globalPostMean + 1.96 * postSd;
+    const focusedRow =
+      focusGroupId !== 'ALL' ? segRows.find((r) => r.id === focusGroupId) || null : null;
+
+    const globalPostMean = focusedRow ? focusedRow.segPost : (1 - alpha) * priorMean + alpha * obsMean;
+    const activeSd = focusedRow ? focusedRow.segSd : postSd;
+    const globalLow = focusedRow ? focusedRow.icLow : globalPostMean - 1.96 * postSd;
+    const globalHigh = focusedRow ? focusedRow.icHigh : globalPostMean + 1.96 * postSd;
     const icWidth = globalHigh - globalLow;
+    const activePrior = focusedRow ? focusedRow.segPrior : priorMean;
+    const activeAlpha = focusedRow
+      ? focusedRow.segN / (priorStrength / 3 + Math.max(1, focusedRow.segN))
+      : alpha;
 
     const probExceedThreshold =
-      (1 - normalCdf((cfg.threshold - globalPostMean) / Math.max(0.4, postSd))) * 100;
+      (1 - normalCdf((cfg.threshold - globalPostMean) / Math.max(0.4, activeSd))) * 100;
 
     const nGrid = [0, 50, 150, 300, 600, 1200];
     const uncertaintyCurve = nGrid.map((nVal) => {
@@ -323,10 +348,12 @@ export function BayesianPage({
 
     return {
       cfg,
-      alpha,
-      shrinkage,
-      postSd,
+      alpha: activeAlpha,
+      shrinkage: 1 - activeAlpha,
+      postSd: activeSd,
       segRows,
+      focusedRow,
+      activePrior,
       globalPostMean,
       globalLow,
       globalHigh,
@@ -334,7 +361,7 @@ export function BayesianPage({
       probExceedThreshold,
       uncertaintyCurve,
     };
-  }, [metricDefaults, metricKey, sampleN, priorStrength, tauHetero, segmentsMeta, priorMean, obsMean]);
+  }, [metricDefaults, metricKey, sampleN, priorStrength, tauHetero, segmentsMeta, priorMean, obsMean, focusGroupId]);
 
   const latestCrmPayload = useMemo(
     () => ({
@@ -518,7 +545,7 @@ export function BayesianPage({
   const activeMarkerX = padL + sampleRatio * plotW;
   const activeMarkerY = padT + plotH - Math.min(1, bayesianStats.postSd / maxSeVal) * plotH;
 
-  const diffMean = bayesianStats.globalPostMean - priorMean;
+  const diffMean = bayesianStats.globalPostMean - bayesianStats.activePrior;
 
   return (
     <div className="site-container">
@@ -549,8 +576,8 @@ export function BayesianPage({
         title={`${lang === 'es' ? 'MODELOS BAYESIANOS JERÁRQUICOS' : 'HIERARCHICAL BAYESIAN MODELS'} · ${activeClient.clientName.split('·')[0].split('—')[0].trim()}`}
         description={
           lang === 'es'
-            ? `Actualiza priors institucionales hacia posteriors por segmento usando evidencia de focus groups y encuestas cuantitativas · Encogimiento parcial (partial pooling), IC 95% y reducción de incertidumbre · Muestra N=${records.length}.`
-            : `Updates institutional priors into segment posteriors using focus group and quantitative survey evidence · Partial pooling, 95% credible intervals & uncertainty reduction · Sample N=${records.length}.`
+            ? `Actualiza priors institucionales hacia posteriors por ${activeDimLabel} usando evidencia de focus groups y encuestas · Encogimiento parcial (partial pooling), IC 95% y reducción de incertidumbre · Muestra N=${records.length}.`
+            : `Updates institutional priors into posteriors by ${activeDimLabel} using focus group and survey evidence · Partial pooling, 95% credible intervals & uncertainty reduction · Sample N=${records.length}.`
         }
         actions={
           <>
@@ -572,6 +599,19 @@ export function BayesianPage({
             </button>
           </>
         }
+      />
+
+      {/* HIERARCHICAL POOLING AXIS & GROUP FOCUS FILTER BAR */}
+      <ScopeFilterBar
+        lang={lang}
+        activeClient={activeClient}
+        records={records}
+        scopeDim={poolDim}
+        scopeGroupId={focusGroupId}
+        onChangeScope={handleScopeChange}
+        allowAll={false}
+        allowAllInDimension={true}
+        label={lang === 'es' ? 'EJE JERÁRQUICO (POOLING):' : 'HIERARCHICAL POOLING AXIS:'}
       />
 
       {/* MAIN ASYMMETRIC GRID */}
@@ -773,14 +813,21 @@ export function BayesianPage({
           <div className="model-kpis-row" style={{ marginBottom: 0 }}>
             <div className="kpi-tile coral-tile">
               <div className="kpi-tile-lbl">
-                01 · {lang === 'es' ? 'MEDIA POSTERIOR GLOBAL' : 'GLOBAL POSTERIOR MEAN'}
+                01 ·{' '}
+                {bayesianStats.focusedRow
+                  ? lang === 'es'
+                    ? `POSTERIOR · ${bayesianStats.focusedRow.name.slice(0, 18).toUpperCase()}`
+                    : `POSTERIOR · ${bayesianStats.focusedRow.name.slice(0, 18).toUpperCase()}`
+                  : lang === 'es'
+                    ? 'MEDIA POSTERIOR GLOBAL'
+                    : 'GLOBAL POSTERIOR MEAN'}
               </div>
               <div className="kpi-tile-val">
                 {bayesianStats.globalPostMean.toFixed(1)}
                 {unitSuffix}
               </div>
               <div className="kpi-tile-sub">
-                Prior {priorMean.toFixed(1)}
+                Prior {bayesianStats.activePrior.toFixed(1)}
                 {unitSuffix} ·{' '}
                 <strong style={{ color: diffMean >= 0 ? emeraldColor : 'var(--coral)' }}>
                   {diffMean >= 0 ? '+' : ''}
@@ -836,14 +883,14 @@ export function BayesianPage({
               gap: '1.25rem',
             }}
           >
-            {/* 02 PRIOR VS POSTERIOR BY SEGMENT */}
+            {/* 02 PRIOR VS POSTERIOR BY SEGMENT / COHORT */}
             <div className="hud-panel col-span-12 lg:col-span-7" style={{ position: 'relative' }}>
               <div className="hud-title">
                 <span>
                   <strong style={{ color: 'var(--coral)', marginRight: '0.4rem' }}>02</strong>
                   {lang === 'es'
-                    ? 'COMPARACIÓN PRIOR VS. POSTERIOR POR SEGMENTO'
-                    : 'PRIOR VS. POSTERIOR BY SEGMENT'}
+                    ? `PRIOR VS. POSTERIOR POR ${activeDimLabel.toUpperCase()}`
+                    : `PRIOR VS. POSTERIOR BY ${activeDimLabel.toUpperCase()}`}
                 </span>
                 <span>{lang === 'es' ? 'ESTIMACIÓN PUNTUAL' : 'POINT ESTIMATE'}</span>
               </div>
@@ -1236,6 +1283,113 @@ export function BayesianPage({
           </div>
         </div>
       </div>
+
+      <SimulationDiagnosis
+        lang={lang}
+        modelName={lang === 'es' ? 'Bayesiano Jerárquico (Partial Pooling)' : 'Hierarchical Bayesian (Partial Pooling)'}
+        verdictLabel={
+          bayesianStats.probExceedThreshold >= 70
+            ? lang === 'es'
+              ? `CONFIANZA ALTA (${bayesianStats.probExceedThreshold.toFixed(0)}% > META)`
+              : `HIGH CONFIDENCE (${bayesianStats.probExceedThreshold.toFixed(0)}% > TARGET)`
+            : lang === 'es'
+            ? `EVIDENCIA INSUFICIENTE (${bayesianStats.probExceedThreshold.toFixed(0)}% > META)`
+            : `EVIDENCE NEEDED (${bayesianStats.probExceedThreshold.toFixed(0)}% > TARGET)`
+        }
+        verdictTone={bayesianStats.probExceedThreshold >= 65 ? 'emerald' : 'coral'}
+        executiveSummary={
+          lang === 'es'
+            ? `Con muestra efectiva n=${sampleN} y fuerza de prior κ₀=${priorStrength}, la evidencia de campo aporta ${(bayesianStats.alpha * 100).toFixed(0)}% de peso sobre la creencia previa. La media posterior converge a ${bayesianStats.globalPostMean.toFixed(1)}${unitSuffix} (IC 95%: ${bayesianStats.globalLow.toFixed(1)}–${bayesianStats.globalHigh.toFixed(1)}${unitSuffix}), con ${bayesianStats.probExceedThreshold.toFixed(1)}% de probabilidad de superar la meta (${bayesianStats.cfg.threshold}${unitSuffix}).`
+            : `With field sample n=${sampleN} and prior strength κ₀=${priorStrength}, empirical evidence receives ${(bayesianStats.alpha * 100).toFixed(0)}% weight. Posterior mean converges to ${bayesianStats.globalPostMean.toFixed(1)}${unitSuffix} (95% CrI: ${bayesianStats.globalLow.toFixed(1)}–${bayesianStats.globalHigh.toFixed(1)}${unitSuffix}) with ${bayesianStats.probExceedThreshold.toFixed(1)}% chance to exceed target.`
+        }
+        assumptions={[
+          {
+            label: lang === 'es' ? 'Prior Institucional (μ₀ / κ₀)' : 'Institutional Prior (μ₀ / κ₀)',
+            value: `${priorMean.toFixed(1)}${unitSuffix} · κ₀=${priorStrength}`,
+          },
+          {
+            label: lang === 'es' ? 'Observación Campo & Muestra' : 'Field Mean & Sample (n)',
+            value: `${obsMean.toFixed(1)}${unitSuffix} · n=${sampleN}`,
+          },
+          {
+            label: lang === 'es' ? 'Heterogeneidad Segmentos (τ)' : 'Segment Heterogeneity (τ)',
+            value: `${tauHetero.toFixed(1)} pp`,
+          },
+          {
+            label: lang === 'es' ? 'Umbral Meta Referencia' : 'Target Threshold',
+            value: `${bayesianStats.cfg.threshold.toFixed(1)}${unitSuffix}`,
+          },
+        ]}
+        resultsSummary={[
+          {
+            label: lang === 'es' ? 'Media Posterior Global' : 'Global Posterior Mean',
+            value: `${bayesianStats.globalPostMean.toFixed(1)}${unitSuffix}`,
+            tone: bayesianStats.globalPostMean >= bayesianStats.cfg.threshold ? 'emerald' : 'coral',
+          },
+          {
+            label: lang === 'es' ? 'Intervalo Creíble (IC 95%)' : '95% Credible Interval',
+            value: `${bayesianStats.globalLow.toFixed(1)}–${bayesianStats.globalHigh.toFixed(1)}${unitSuffix}`,
+          },
+          {
+            label: lang === 'es' ? 'Peso Evidencia (α) / SD' : 'Evidence Weight (α) / SD',
+            value: `${(bayesianStats.alpha * 100).toFixed(0)}% · ±${bayesianStats.postSd.toFixed(2)}`,
+          },
+          {
+            label: lang === 'es' ? 'Prob. Superar Umbral' : 'Prob. Exceed Target',
+            value: `${bayesianStats.probExceedThreshold.toFixed(1)}%`,
+            tone: bayesianStats.probExceedThreshold >= 65 ? 'emerald' : 'coral',
+          },
+        ]}
+        risks={[
+          {
+            title:
+              lang === 'es'
+                ? 'Sobre-encogimiento en nichos submuestreados'
+                : 'Over-shrinkage in under-sampled niches',
+            detail:
+              lang === 'es'
+                ? `Con n=${sampleN}, cada segmento promedia ~${Math.round(sampleN / Math.max(1, bayesianStats.segRows.length))} casos; si la heterogeneidad τ>${tauHetero.toFixed(1)}pp es alta, los nichos más críticos se suavizan hacia la media.`
+                : `At n=${sampleN}, each cluster averages ~${Math.round(sampleN / Math.max(1, bayesianStats.segRows.length))} cases, masking extreme tail variance if τ is high.`,
+            severity: sampleN < 300 ? 'ALTO' : 'BAJO',
+          },
+          {
+            title:
+              lang === 'es'
+                ? 'Incertidumbre residual pre-piloto'
+                : 'Pre-pilot residual interval width',
+            detail:
+              lang === 'es'
+                ? `La amplitud actual de ${bayesianStats.icWidth.toFixed(1)} pp aún deja margen de error relevante para comprometer presupuesto sin piloto controlado.`
+                : `Current 95% CrI width of ${bayesianStats.icWidth.toFixed(1)} pp warrants staged field validation before full capex rollout.`,
+            severity: bayesianStats.icWidth > 6 ? 'MEDIO' : 'BAJO',
+          },
+        ]}
+        proposals={[
+          {
+            action:
+              lang === 'es'
+                ? 'Escalar muestreo estratificado hacia n ≥ 450 casos'
+                : 'Scale stratified survey toward n ≥ 450',
+            impact:
+              lang === 'es'
+                ? 'Reduce el error estándar posterior bajo ±1.3 pp y eleva el peso empírico α sobre 75%.'
+                : 'Cuts posterior standard error below ±1.3 pp and raises empirical weight α above 75%.',
+            tag: lang === 'es' ? 'EVIDENCIA CAMPO' : 'FIELD POWER',
+          },
+          {
+            action:
+              lang === 'es'
+                ? 'Recalibrar Monte Carlo y Beneficios con el posterior IC 95%'
+                : 'Feed 95% CrI bounds back into Monte Carlo',
+            impact:
+              lang === 'es'
+                ? 'Sustituir los priors supuestos por los posteriors segmentados acota la varianza del VAN P10–P90.'
+                : 'Replaces initial expert priors with field posteriors to tighten P10–P90 NPV spread.',
+            tag: lang === 'es' ? 'CIERRE CICLO' : 'LOOP CLOSURE',
+          },
+        ]}
+        onOpenGeneralReport={onOpenGeneralReport}
+      />
     </div>
   );
 }

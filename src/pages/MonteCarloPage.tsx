@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
 import { ReportHeader } from '../components/ReportHeader';
+import { ScopeFilterBar } from '../components/ScopeFilterBar';
+import { SimulationDiagnosis } from '../components/SimulationDiagnosis';
 import {
   type ClientDatasetProfile,
   type Language,
@@ -8,12 +10,19 @@ import {
   type SyntheticRecord,
   type ThemeMode,
 } from '../data/advisoryData';
+import {
+  type AnalysisGroupItem,
+  buildAnalysisGroups,
+  type ScopeDimensionKey,
+} from '../utils/cohortDimensions';
 
 interface MonteCarloPageProps {
   lang: Language;
   theme: ThemeMode;
   activeClient: ClientDatasetProfile;
+  records?: SyntheticRecord[];
   onCalibrateFromRecords: (rows: SyntheticRecord[]) => void;
+  onOpenGeneralReport?: () => void;
 }
 
 interface SimBin {
@@ -79,12 +88,16 @@ export function MonteCarloPage({
   lang,
   theme,
   activeClient,
+  records = [],
   onCalibrateFromRecords,
+  onOpenGeneralReport,
 }: MonteCarloPageProps) {
   const [params, setParams] = useState<MonteCarloConfig>(activeClient.monteCarlo);
   const [iterations, setIterations] = useState<number>(5000);
   const [simSeed, setSimSeed] = useState<number>(1);
   const [fileMsg, setFileMsg] = useState<string>('');
+  const [scopeDim, setScopeDim] = useState<ScopeDimensionKey>('all');
+  const [scopeGroupId, setScopeGroupId] = useState<string>('ALL');
 
   const [coneHoverIdx, setConeHoverIdx] = useState<number>(-1);
   const [coneTipPos, setConeTipPos] = useState<{ x: number; y: number } | null>(null);
@@ -94,8 +107,47 @@ export function MonteCarloPage({
   const coneCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const histCanvasRef = useRef<HTMLCanvasElement | null>(null);
 
+  const scopeGroups = useMemo<AnalysisGroupItem[]>(() => {
+    if (scopeDim === 'all') return [];
+    return buildAnalysisGroups(activeClient, records, scopeDim, lang);
+  }, [scopeDim, activeClient, records, lang]);
+
+  const selectedScopeGroup = useMemo(() => {
+    if (scopeDim === 'all' || scopeGroupId === 'ALL') return null;
+    return scopeGroups.find((g) => g.id === scopeGroupId) || null;
+  }, [scopeDim, scopeGroupId, scopeGroups]);
+
+  const applyScopeGroupToParams = useCallback(
+    (group: AnalysisGroupItem | null) => {
+      if (!group) {
+        setParams(activeClient.monteCarlo);
+        return;
+      }
+      const base = activeClient.monteCarlo;
+      const share = Math.max(0.03, group.sharePct / 100);
+      const baseAvgChurn = Math.max(8, 100 - base.retBase);
+      const liftMult = Math.max(0.75, Math.min(1.45, group.baseChurnPct / baseAvgChurn));
+      const arpuRatio = group.arpuAnnual / Math.max(1, activeClient.annualArpuUsd);
+      const retGap = base.targetRetPct - base.retBase;
+
+      setParams({
+        ...base,
+        matricula: Math.max(150, Math.round(base.matricula * share)),
+        retBase: +group.baseRetentionPct.toFixed(1),
+        arancelM: +Math.max(0.04, base.arancelM * arpuRatio).toFixed(2),
+        capexM: +Math.max(1, base.capexM * Math.max(0.25, share)).toFixed(1),
+        opexM: +Math.max(0, base.opexM * share).toFixed(1),
+        liftMedia: +(base.liftMedia * liftMult).toFixed(1),
+        targetRetPct: +Math.min(95, Math.max(45, group.baseRetentionPct + retGap)).toFixed(1),
+      });
+    },
+    [activeClient]
+  );
+
   // Sync params whenever user switches active client
   useEffect(() => {
+    setScopeDim('all');
+    setScopeGroupId('ALL');
     setParams(activeClient.monteCarlo);
     setFileMsg('');
   }, [activeClient]);
@@ -106,7 +158,7 @@ export function MonteCarloPage({
     const t0 = performance.now();
     const horizon = 4;
     const runs = iterations;
-    const matBase = Math.max(500, params.matricula);
+    const matBase = Math.max(100, params.matricula);
     const crecMat = params.crecMat / 100;
     const retBase = params.retBase / 100;
     const retVol = Math.max(0, params.retVol) / 100;
@@ -711,6 +763,21 @@ export function MonteCarloPage({
         </div>
       )}
 
+      {/* Unified Segment / Cohort Scope Filter Bar */}
+      <ScopeFilterBar
+        lang={lang}
+        activeClient={activeClient}
+        records={records}
+        scopeDim={scopeDim}
+        scopeGroupId={scopeGroupId}
+        onChangeScope={(nextDim, nextGroup) => {
+          setScopeDim(nextDim);
+          setScopeGroupId(nextGroup ? nextGroup.id : 'ALL');
+          applyScopeGroupToParams(nextGroup);
+        }}
+        label={lang === 'es' ? 'ALCANCE ESTOCÁSTICO:' : 'SIMULATION SCOPE:'}
+      />
+
       {/* Asymmetric 2-Column Quantitative Terminal */}
       <div className="model-asymmetric-grid">
         {/* LEFT COLUMN: 14 STOCHASTIC PARAMETERS */}
@@ -1061,6 +1128,8 @@ export function MonteCarloPage({
               className="btn-outline"
               style={{ width: '100%' }}
               onClick={() => {
+                setScopeDim('all');
+                setScopeGroupId('ALL');
                 setParams(activeClient.monteCarlo);
                 setIterations(5000);
                 setSimSeed((s) => s + 1);
@@ -1248,54 +1317,111 @@ export function MonteCarloPage({
               )}
             </div>
           </div>
-
-          {/* Card 3: Executive Diagnostic */}
-          <div className="hud-panel">
-            <div className="hud-title" style={{ borderBottom: '1px solid var(--border-hairline)', paddingBottom: '0.75rem', flexWrap: 'wrap' }}>
-              <span style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: 'var(--text-white)' }}>
-                <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: 'var(--coral)' }} />
-                {lang === 'es' ? 'DIAGNÓSTICO EJECUTIVO DE LA SIMULACIÓN' : 'EXECUTIVE SIMULATION DIAGNOSTIC'}
-              </span>
-              <span
-                style={{
-                  fontSize: '0.66rem',
-                  padding: '0.28rem 0.6rem',
-                  borderRadius: '6px',
-                  border: `1px solid ${verdictTone === 'coral' ? 'var(--coral)' : 'var(--border-strong)'}`,
-                  color: verdictTone === 'coral' ? 'var(--coral)' : 'var(--slate-6)',
-                }}
-              >
-                {veredicto}
-              </span>
-            </div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem', fontSize: '0.86rem', color: 'var(--text-silver)', lineHeight: 1.6 }}>
-              <p>
-                <strong style={{ color: 'var(--text-white)' }}>1. Impacto en Retención vs. Meta ({params.targetRetPct}%):</strong>{' '}
-                Bajo <span className="font-mono-tech">{sim.runs.toLocaleString()}</span> trayectorias desde la línea base ({params.retBase.toFixed(1)}%), se proyecta una mediana de retención en 2030 de{' '}
-                <strong className="font-mono-tech" style={{ color: sim.ret2030P50 >= params.targetRetPct ? 'var(--slate-6)' : 'var(--coral)' }}>
-                  {sim.ret2030P50.toFixed(2)}%
-                </strong>{' '}
-                ({deltaPp >= 0 ? '+' : ''}{deltaPp.toFixed(2)} pp), reteniendo acumuladamente{' '}
-                <strong className="font-mono-tech" style={{ color: 'var(--text-white)' }}>
-                  +{sim.p50Students.toLocaleString()} {params.unitLabel}
-                </strong>{' '}
-                y alcanzando {sim.probMetaPdei.toFixed(1)}% de probabilidad de cumplir la meta institucional.
-              </p>
-              <p>
-                <strong style={{ color: 'var(--text-white)' }}>2. Retorno Económico Neto ({params.currencyUnit}):</strong>{' '}
-                Con CAPEX de <span className="font-mono-tech">${params.capexM}M</span> y OPEX anual de <span className="font-mono-tech">${params.opexM}M</span>, el valor presente de los ingresos retenidos genera un{' '}
-                <strong className="font-mono-tech" style={{ color: 'var(--text-white)' }}>VAN P50 de {formatMoneyMillions(sim.p50Term, isClp)}</strong>, acotado entre{' '}
-                <strong className="font-mono-tech" style={{ color: 'var(--coral)' }}>{formatMoneyMillions(sim.p10Term, isClp)} (P10)</strong> y{' '}
-                <strong className="font-mono-tech" style={{ color: 'var(--slate-6)' }}>{formatMoneyMillions(sim.p90Term, isClp)} (P90)</strong>, con {sim.probPositiveVan.toFixed(1)}% de probabilidad de VAN positivo.
-              </p>
-              <p>
-                <strong style={{ color: 'var(--text-white)' }}>3. Calibración Conductual Pre/Post Focus Group:</strong>{' '}
-                La mayor dispersión del cono proviene de la adopción ({params.actMedia.toFixed(1)}% ± {params.actVol.toFixed(1)}%) y del lift de retención (+{params.liftMedia.toFixed(1)} ± {params.liftVol.toFixed(1)} pp). Sube tus encuestas o CSV real en la barra superior para recalibrar automáticamente.
-              </p>
-            </div>
-          </div>
         </div>
       </div>
+
+      {/* Executive Simulation Diagnosis */}
+      <SimulationDiagnosis
+            lang={lang}
+            modelName={lang === 'es' ? 'Monte Carlo (VAN & PDEI)' : 'Monte Carlo (NPV & PDEI)'}
+            verdictLabel={veredicto}
+            verdictTone={
+              verdictTone === 'coral' ? 'coral' : verdictTone === 'ice' ? 'emerald' : 'neutral'
+            }
+            executiveSummary={
+              lang === 'es'
+                ? `Alcance activo: ${selectedScopeGroup ? `${selectedScopeGroup.name} (${selectedScopeGroup.sharePct}% de la base)` : 'Base Completa 100%'}. Bajo ${sim.runs.toLocaleString()} trayectorias estocásticas desde una línea base de ${params.retBase.toFixed(1)}%, la retención proyectada en 2030 alcanza una mediana de ${sim.ret2030P50.toFixed(2)}% (${deltaPp >= 0 ? '+' : ''}${deltaPp.toFixed(2)} pp vs. base) con VAN P50 de ${formatMoneyMillions(sim.p50Term, isClp)} y ${sim.probMetaPdei.toFixed(1)}% de probabilidad de cumplir la meta institucional (${params.targetRetPct}%).`
+                : `Active scope: ${selectedScopeGroup ? `${selectedScopeGroup.name} (${selectedScopeGroup.sharePct}% share)` : '100% Full Base'}. Across ${sim.runs.toLocaleString()} stochastic trials from ${params.retBase.toFixed(1)}% baseline, 2030 median retention reaches ${sim.ret2030P50.toFixed(2)}% (${deltaPp >= 0 ? '+' : ''}${deltaPp.toFixed(2)} pp) with P50 NPV of ${formatMoneyMillions(sim.p50Term, isClp)}.`
+            }
+            assumptions={[
+              {
+                label: lang === 'es' ? 'Alcance / Matrícula Inicial' : 'Scope / Starting Base',
+                value: `${selectedScopeGroup ? selectedScopeGroup.name : '100% Base'} · ${params.matricula.toLocaleString()} ${params.unitLabel}`,
+              },
+              {
+                label: lang === 'es' ? 'Retención Base ± Volatilidad' : 'Base Retention ± Volatility',
+                value: `${params.retBase.toFixed(1)}% ± ${params.retVol.toFixed(1)}%`,
+              },
+              {
+                label: lang === 'es' ? 'Adopción & Lift Beneficios' : 'Adoption & Retention Lift',
+                value: `${params.actMedia.toFixed(1)}% · +${params.liftMedia.toFixed(1)} pp`,
+              },
+              {
+                label: lang === 'es' ? 'CAPEX / OPEX / WACC' : 'CAPEX / OPEX / WACC',
+                value: `$${params.capexM}M / $${params.opexM}M / ${params.wacc}%`,
+              },
+            ]}
+            resultsSummary={[
+              {
+                label: lang === 'es' ? 'Retención 2030 P50 vs Meta' : '2030 P50 Retention vs Target',
+                value: `${sim.ret2030P50.toFixed(2)}% (${sim.probMetaPdei.toFixed(1)}% prob.)`,
+                tone: sim.ret2030P50 >= params.targetRetPct ? 'emerald' : 'coral',
+              },
+              {
+                label: lang === 'es' ? 'VAN Terminal P50' : 'Terminal P50 NPV',
+                value: formatMoneyMillions(sim.p50Term, isClp),
+                tone: sim.p50Term > 0 ? 'emerald' : 'coral',
+              },
+              {
+                label: lang === 'es' ? 'Banda Riesgo P10 – P90' : 'P10 – P90 Risk Band',
+                value: `${formatMoneyMillions(sim.p10Term, isClp)} – ${formatMoneyMillions(sim.p90Term, isClp)}`,
+              },
+              {
+                label: lang === 'es' ? 'Retención Acumulada / Prob. VAN>0' : 'Retained Cum. / Prob. NPV>0',
+                value: `+${sim.p50Students.toLocaleString()} · ${sim.probPositiveVan.toFixed(1)}%`,
+                tone: sim.probPositiveVan >= 80 ? 'emerald' : 'coral',
+              },
+            ]}
+            risks={[
+              {
+                title:
+                  lang === 'es'
+                    ? 'Incumplimiento de Meta por Baja Adopción'
+                    : 'Target Miss from Low Adoption',
+                severity: sim.probMetaPdei < 55 ? 'ALTO' : sim.probMetaPdei < 75 ? 'MEDIO' : 'BAJO',
+                detail:
+                  lang === 'es'
+                    ? `La dispersión de adopción (±${params.actVol.toFixed(1)} pp) deja un ${(100 - sim.probMetaPdei).toFixed(1)}% de escenarios bajo el umbral ${params.targetRetPct}%.`
+                    : `Adoption dispersion (±${params.actVol.toFixed(1)} pp) leaves ${(100 - sim.probMetaPdei).toFixed(1)}% of paths below ${params.targetRetPct}%.`,
+              },
+              {
+                title:
+                  lang === 'es'
+                    ? 'Exposición en Cola Baja (Percentil P10)'
+                    : 'Downside Tail Risk (P10)',
+                severity: sim.p10Term < 0 ? 'ALTO' : 'MEDIO',
+                detail:
+                  lang === 'es'
+                    ? `En el 10% más adverso el VAN cae a ${formatMoneyMillions(sim.p10Term, isClp)} si la fricción financiera y el OPEX presionan simultáneamente.`
+                    : `In the bottom 10% of runs NPV compresses to ${formatMoneyMillions(sim.p10Term, isClp)} under simultaneous cost and attrition shocks.`,
+              },
+            ]}
+            proposals={[
+              {
+                action:
+                  lang === 'es'
+                    ? 'Asegurar piso de adopción ≥ 40% en Ola 1'
+                    : 'Secure ≥ 40% Adoption Floor in Wave 1',
+                tag: 'P1 · ADOPCIÓN',
+                impact:
+                  lang === 'es'
+                    ? 'Cada +5 pp de adopción sostenida reduce la varianza del cono P10–P90 y eleva la probabilidad de superar la meta sobre 75%.'
+                    : 'Every +5 pp sustained adoption compresses P10–P90 downside and pushes target attainment above 75%.',
+              },
+              {
+                action:
+                  lang === 'es'
+                    ? 'Recalibrar lift con evidencia de focus groups'
+                    : 'Recalibrate Lift Post-Focus Group',
+                tag: 'P2 · BAYESIANO',
+                impact:
+                  lang === 'es'
+                    ? `Sustituir el supuesto pre-campo (+${params.liftMedia.toFixed(1)} ± ${params.liftVol.toFixed(1)} pp) antes de comprometer la totalidad del CAPEX ($${params.capexM}M).`
+                    : `Replace pre-field prior (+${params.liftMedia.toFixed(1)} ± ${params.liftVol.toFixed(1)} pp) prior to full $${params.capexM}M CAPEX deployment.`,
+              },
+            ]}
+            onOpenGeneralReport={onOpenGeneralReport}
+          />
     </div>
   );
 }

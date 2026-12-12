@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState, type ChangeEvent } from 'react';
 import { ReportHeader } from '../components/ReportHeader';
+import { ScopeFilterBar } from '../components/ScopeFilterBar';
+import { SimulationDiagnosis } from '../components/SimulationDiagnosis';
 import {
   type ClientDatasetProfile,
   type Language,
@@ -7,6 +9,11 @@ import {
   type SyntheticRecord,
   type ThemeMode,
 } from '../data/advisoryData';
+import {
+  type AnalysisGroupItem,
+  buildAnalysisGroups,
+  type ScopeDimensionKey,
+} from '../utils/cohortDimensions';
 
 interface MarkovPageProps {
   lang: Language;
@@ -14,6 +21,7 @@ interface MarkovPageProps {
   activeClient: ClientDatasetProfile;
   records: SyntheticRecord[];
   onCalibrateFromRecords: (rows: SyntheticRecord[]) => void;
+  onOpenGeneralReport?: () => void;
 }
 
 interface MarkovSegmentConfig {
@@ -29,98 +37,57 @@ interface MarkovSegmentConfig {
 
 type BenefitPresetKey = 'baseline' | 'retencion' | 'pertenencia' | 'integral';
 
-const IPLACEX_MARKOV_SEGMENTS: Record<string, MarkovSegmentConfig> = {
-  general: {
-    key: 'general',
-    name: 'Cohorte General IPLACEX (Calibrado Base)',
-    baseQ: [
-      [0.845, 0.085, 0.015],
-      [0.24, 0.54, 0.075],
-      [0.14, 0.16, 0.48],
-    ],
-    baseR: [
-      [0.043, 0.012],
-      [0.135, 0.01],
-      [0.215, 0.005],
-    ],
-    adoptionDefault: 38,
-    churnRedDefault: 22,
-    gradBoostDefault: 14,
-    costDefault: 14500,
-  },
-  trabajador: {
-    key: 'trabajador',
-    name: 'Trabajador Jornada Variable / Vespertino',
-    baseQ: [
-      [0.82, 0.105, 0.02],
-      [0.22, 0.52, 0.09],
-      [0.12, 0.15, 0.47],
-    ],
-    baseR: [
-      [0.045, 0.01],
-      [0.16, 0.01],
-      [0.255, 0.005],
-    ],
-    adoptionDefault: 42,
-    churnRedDefault: 25,
-    gradBoostDefault: 16,
-    costDefault: 15000,
-  },
-  financiero: {
-    key: 'financiero',
-    name: 'Alta Presión Financiera / Sin Beca Estatal',
-    baseQ: [
-      [0.8, 0.115, 0.025],
-      [0.2, 0.5, 0.105],
-      [0.11, 0.14, 0.45],
-    ],
-    baseR: [
-      [0.05, 0.01],
-      [0.185, 0.01],
-      [0.295, 0.005],
-    ],
-    adoptionDefault: 48,
-    churnRedDefault: 28,
-    gradBoostDefault: 12,
-    costDefault: 21000,
-  },
-  temprano: {
-    key: 'temprano',
-    name: 'Ingreso Temprano / Brecha 1.er Año',
-    baseQ: [
-      [0.81, 0.11, 0.02],
-      [0.23, 0.51, 0.085],
-      [0.13, 0.145, 0.455],
-    ],
-    baseR: [
-      [0.048, 0.012],
-      [0.165, 0.01],
-      [0.265, 0.005],
-    ],
-    adoptionDefault: 40,
-    churnRedDefault: 24,
-    gradBoostDefault: 15,
-    costDefault: 16500,
-  },
-  continuidad: {
-    key: 'continuidad',
-    name: 'Avance Intermedio / Foco Empleabilidad',
-    baseQ: [
-      [0.87, 0.065, 0.01],
-      [0.26, 0.54, 0.06],
-      [0.16, 0.15, 0.46],
-    ],
-    baseR: [
-      [0.03, 0.025],
-      [0.12, 0.02],
-      [0.22, 0.01],
-    ],
-    adoptionDefault: 34,
-    churnRedDefault: 18,
-    gradBoostDefault: 22,
-    costDefault: 12000,
-  },
+const IPLACEX_GENERAL_BASE: MarkovSegmentConfig = {
+  key: 'general',
+  name: 'Base Completa IPLACEX (Calibrado 100%)',
+  baseQ: [
+    [0.845, 0.085, 0.015],
+    [0.24, 0.54, 0.075],
+    [0.14, 0.16, 0.48],
+  ],
+  baseR: [
+    [0.043, 0.012],
+    [0.135, 0.01],
+    [0.215, 0.005],
+  ],
+  adoptionDefault: 38,
+  churnRedDefault: 22,
+  gradBoostDefault: 14,
+  costDefault: 14500,
 };
+
+function buildMarkovConfigFromGroup(
+  group: AnalysisGroupItem,
+  baseUnitCost: number
+): MarkovSegmentConfig {
+  const c = group.baseChurnPct;
+  const engFactor = (group.engagementScore - 65) / 100; // -0.35 to +0.35
+  const bq = [
+    [Math.max(0.68, Math.min(0.91, +(0.895 - c * 0.0024 + engFactor * 0.04).toFixed(3))), Math.max(0.045, +(0.068 + c * 0.0012).toFixed(3)), Math.max(0.01, +(0.013 + (group.priceSensitivity / 100) * 0.012).toFixed(3))],
+    [Math.max(0.16, +(0.24 + engFactor * 0.08).toFixed(3)), 0.52, Math.max(0.05, +(0.068 + (group.priceSensitivity / 100) * 0.03).toFixed(3))],
+    [Math.max(0.1, +(0.14 + engFactor * 0.06).toFixed(3)), 0.15, 0.46],
+  ];
+  const br = [
+    [Math.max(0.018, +(0.016 + c * 0.00115).toFixed(3)), Math.max(0.008, +(0.013 + engFactor * 0.012).toFixed(3))],
+    [Math.max(0.08, +(0.085 + c * 0.0024).toFixed(3)), Math.max(0.008, +(0.011 + engFactor * 0.008).toFixed(3))],
+    [Math.max(0.14, +(0.165 + c * 0.0028).toFixed(3)), 0.006],
+  ];
+  for (let i = 0; i < 3; i++) {
+    const s = bq[i][0] + bq[i][1] + bq[i][2] + br[i][0] + br[i][1];
+    bq[i] = bq[i].map((v) => v / s);
+    br[i] = br[i].map((v) => v / s);
+  }
+  return {
+    key: group.id,
+    name: group.name,
+    baseQ: bq,
+    baseR: br,
+    adoptionDefault: Math.round(Math.max(28, Math.min(54, 34 + (group.priceSensitivity / 100) * 16))),
+    churnRedDefault: Math.round(Math.max(16, Math.min(34, 18 + (c / 40) * 14))),
+    gradBoostDefault: Math.round(Math.max(10, Math.min(24, 12 + (group.engagementScore / 100) * 10))),
+    costDefault: baseUnitCost,
+  };
+}
 
 function invert3x3(M: number[][]): number[][] {
   const n = 3;
@@ -242,83 +209,13 @@ export function MarkovPage({
   activeClient,
   records,
   onCalibrateFromRecords,
+  onOpenGeneralReport,
 }: MarkovPageProps) {
   const isIplacex = activeClient.id === 'iplacex-edu';
   const isClp = activeClient.currency === 'CLP';
 
-  const segmentsMap = useMemo<Record<string, MarkovSegmentConfig>>(() => {
-    if (isIplacex) return IPLACEX_MARKOV_SEGMENTS;
-
-    const map: Record<string, MarkovSegmentConfig> = {};
-    const avgChurn = 100 - activeClient.baseRetentionPct;
-    const baseUnitCost = isClp ? 14500 : Math.max(4, Math.round(activeClient.annualArpuUsd * 0.04));
-
-    map['general'] = {
-      key: 'general',
-      name:
-        lang === 'es'
-          ? `Cohorte General (${activeClient.clientName.split('·')[0].split('—')[0].trim()})`
-          : `General Cohort (${activeClient.clientName.split('·')[0].split('—')[0].trim()})`,
-      baseQ: [
-        [+(0.88 - avgChurn * 0.002).toFixed(3), 0.07, 0.015],
-        [0.24, 0.54, 0.07],
-        [0.14, 0.16, 0.48],
-      ],
-      baseR: [
-        [+(0.02 + avgChurn * 0.0011).toFixed(3), 0.014],
-        [+(0.11 + avgChurn * 0.0018).toFixed(3), 0.01],
-        [+(0.19 + avgChurn * 0.002).toFixed(3), 0.005],
-      ],
-      adoptionDefault: 38,
-      churnRedDefault: 22,
-      gradBoostDefault: 14,
-      costDefault: baseUnitCost,
-    };
-
-    // Normalize general baseQ/R rows
-    for (let i = 0; i < 3; i++) {
-      const s =
-        map['general'].baseQ[i][0] +
-        map['general'].baseQ[i][1] +
-        map['general'].baseQ[i][2] +
-        map['general'].baseR[i][0] +
-        map['general'].baseR[i][1];
-      map['general'].baseQ[i] = map['general'].baseQ[i].map((v) => v / s);
-      map['general'].baseR[i] = map['general'].baseR[i].map((v) => v / s);
-    }
-
-    activeClient.segments.forEach((seg) => {
-      const c = seg.baseChurnPct;
-      const bq = [
-        [Math.max(0.7, +(0.89 - c * 0.0028).toFixed(3)), 0.075, 0.018],
-        [0.22, 0.52, 0.08],
-        [0.12, 0.15, 0.46],
-      ];
-      const br = [
-        [Math.max(0.015, +(0.015 + c * 0.0012).toFixed(3)), 0.014],
-        [Math.max(0.08, +(0.09 + c * 0.0025).toFixed(3)), 0.01],
-        [Math.max(0.14, +(0.17 + c * 0.0028).toFixed(3)), 0.005],
-      ];
-      for (let i = 0; i < 3; i++) {
-        const s = bq[i][0] + bq[i][1] + bq[i][2] + br[i][0] + br[i][1];
-        bq[i] = bq[i].map((v) => v / s);
-        br[i] = br[i].map((v) => v / s);
-      }
-      map[seg.id] = {
-        key: seg.id,
-        name: seg.name[lang],
-        baseQ: bq,
-        baseR: br,
-        adoptionDefault: 40,
-        churnRedDefault: 24,
-        gradBoostDefault: 15,
-        costDefault: baseUnitCost,
-      };
-    });
-    return map;
-  }, [activeClient, isIplacex, isClp, lang]);
-
-  const [segmentKey, setSegmentKey] = useState<string>('general');
+  const [scopeDim, setScopeDim] = useState<ScopeDimensionKey>('all');
+  const [scopeGroupId, setScopeGroupId] = useState<string>('ALL');
   const [activePreset, setActivePreset] = useState<BenefitPresetKey>('baseline');
   const [cohortSize, setCohortSize] = useState<number>(10000);
   const [adoptionRate, setAdoptionRate] = useState<number>(38);
@@ -332,42 +229,138 @@ export function MarkovPage({
   const [crmTimestamp, setCrmTimestamp] = useState<string>('');
   const [toastMsg, setToastMsg] = useState<string>('');
 
-  // Re-initialize defaults smoothly when switching client profiles
+  const scopeGroups = useMemo<AnalysisGroupItem[]>(() => {
+    if (scopeDim === 'all') return [];
+    return buildAnalysisGroups(activeClient, records, scopeDim, lang);
+  }, [scopeDim, activeClient, records, lang]);
+
+  const selectedScopeGroup = useMemo(() => {
+    if (scopeDim === 'all' || scopeGroupId === 'ALL') return null;
+    return scopeGroups.find((g) => g.id === scopeGroupId) || null;
+  }, [scopeDim, scopeGroupId, scopeGroups]);
+
+  const generalSegmentConfig = useMemo<MarkovSegmentConfig>(() => {
+    const impTm = activeClient.importedModels?.markov?.transition_matrix;
+    const baseUnitCost = isClp ? 14500 : Math.max(4, Math.round(activeClient.annualArpuUsd * 0.04));
+
+    if (isIplacex) {
+      if (impTm?.Q && impTm.Q.length === 3 && impTm?.R && impTm.R.length === 3) {
+        return {
+          ...IPLACEX_GENERAL_BASE,
+          name: lang === 'es' ? 'Base Completa IPLACEX (100%)' : 'Full IPLACEX Base (100%)',
+          baseQ: impTm.Q,
+          baseR: impTm.R,
+        };
+      }
+      return {
+        ...IPLACEX_GENERAL_BASE,
+        name: lang === 'es' ? 'Base Completa IPLACEX (100%)' : 'Full IPLACEX Base (100%)',
+      };
+    }
+
+    const avgChurn = 100 - activeClient.baseRetentionPct;
+    const baseQ = [
+      [+(0.88 - avgChurn * 0.002).toFixed(3), 0.07, 0.015],
+      [0.24, 0.54, 0.07],
+      [0.14, 0.16, 0.48],
+    ];
+    const baseR = [
+      [+(0.02 + avgChurn * 0.0011).toFixed(3), 0.014],
+      [+(0.11 + avgChurn * 0.0018).toFixed(3), 0.01],
+      [+(0.19 + avgChurn * 0.002).toFixed(3), 0.005],
+    ];
+    for (let i = 0; i < 3; i++) {
+      const s = baseQ[i][0] + baseQ[i][1] + baseQ[i][2] + baseR[i][0] + baseR[i][1];
+      baseQ[i] = baseQ[i].map((v) => v / s);
+      baseR[i] = baseR[i].map((v) => v / s);
+    }
+
+    return {
+      key: 'general',
+      name:
+        lang === 'es'
+          ? `Base Completa (${activeClient.clientName.split('·')[0].split('—')[0].trim()})`
+          : `Full Base (${activeClient.clientName.split('·')[0].split('—')[0].trim()})`,
+      baseQ: impTm?.Q && impTm.Q.length === 3 ? impTm.Q : baseQ,
+      baseR: impTm?.R && impTm.R.length === 3 ? impTm.R : baseR,
+      adoptionDefault: 38,
+      churnRedDefault: 22,
+      gradBoostDefault: 14,
+      costDefault: baseUnitCost,
+    };
+  }, [activeClient, isIplacex, isClp, lang]);
+
+  const activeSegment = useMemo<MarkovSegmentConfig>(() => {
+    if (!selectedScopeGroup) return generalSegmentConfig;
+    const baseUnitCost = isClp ? 14500 : Math.max(4, Math.round(activeClient.annualArpuUsd * 0.04));
+    return buildMarkovConfigFromGroup(selectedScopeGroup, baseUnitCost);
+  }, [selectedScopeGroup, generalSegmentConfig, isClp, activeClient.annualArpuUsd]);
+
+  const segmentKey = selectedScopeGroup ? selectedScopeGroup.id : 'general';
+
+  const getBaseCohortSize = () => {
+    const imp = activeClient.importedModels?.markov;
+    if (isIplacex) return imp?.cohort_size ?? 10000;
+    return imp?.cohort_size ?? Math.max(1000, Math.min(50000, Math.round(activeClient.activeUsers / 5) * 5));
+  };
+
+  const getBaseMarginUnit = () =>
+    isClp
+      ? 95000
+      : Math.max(15, Math.round((activeClient.annualArpuUsd / 6) * (activeClient.baseMarginPct / 100) * 1.4));
+
+  const handleScopeChange = (nextDim: ScopeDimensionKey, nextGroup: AnalysisGroupItem | null) => {
+    setScopeDim(nextDim);
+    setScopeGroupId(nextGroup ? nextGroup.id : 'ALL');
+    const baseCohort = getBaseCohortSize();
+    const baseMargin = getBaseMarginUnit();
+    if (!nextGroup) {
+      setCohortSize(baseCohort);
+      setMarginPerStudent(baseMargin);
+      return;
+    }
+    const share = Math.max(0.05, nextGroup.sharePct / 100);
+    const arpuRatio = nextGroup.arpuAnnual / Math.max(1, activeClient.annualArpuUsd);
+    setCohortSize(Math.max(500, Math.round((baseCohort * share) / 250) * 250));
+    setMarginPerStudent(Math.max(isClp ? 25000 : 10, Math.round(baseMargin * arpuRatio)));
+  };
+
+  // Re-initialize defaults smoothly when switching client profiles or importing JSON package
   useEffect(() => {
-    setSegmentKey('general');
+    const imp = activeClient.importedModels?.markov;
+    setScopeDim('all');
+    setScopeGroupId('ALL');
     setActivePreset('baseline');
     if (isIplacex) {
-      setCohortSize(10000);
-      setAdoptionRate(38);
-      setChurnReduction(22);
-      setGradBoost(14);
+      setCohortSize(imp?.cohort_size ?? 10000);
+      setAdoptionRate(imp?.adoption_rate_pct ?? 38);
+      setChurnReduction(imp?.churn_reduction_pct ?? 22);
+      setGradBoost(imp?.graduation_boost_pct ?? 14);
       setCostPerStudent(14500);
       setMarginPerStudent(95000);
-      setHorizonSteps(24);
+      setHorizonSteps(imp?.horizon_bimesters ?? 24);
     } else {
       const scaledCohort = Math.max(1000, Math.min(50000, Math.round(activeClient.activeUsers / 5) * 5));
       const bCost = isClp ? 14500 : Math.max(4, Math.round(activeClient.annualArpuUsd * 0.04));
       const bMargin = isClp
         ? 95000
         : Math.max(15, Math.round((activeClient.annualArpuUsd / 6) * (activeClient.baseMarginPct / 100) * 1.4));
-      setCohortSize(scaledCohort);
-      setAdoptionRate(38);
-      setChurnReduction(22);
-      setGradBoost(14);
+      setCohortSize(imp?.cohort_size ?? scaledCohort);
+      setAdoptionRate(imp?.adoption_rate_pct ?? 38);
+      setChurnReduction(imp?.churn_reduction_pct ?? 22);
+      setGradBoost(imp?.graduation_boost_pct ?? 14);
       setCostPerStudent(bCost);
       setMarginPerStudent(bMargin);
-      setHorizonSteps(24);
+      setHorizonSteps(imp?.horizon_bimesters ?? 24);
     }
     setCrmStatusMsg('');
     setCrmTimestamp('');
-  }, [activeClient.id, isIplacex, isClp, activeClient.activeUsers, activeClient.annualArpuUsd, activeClient.baseMarginPct]);
+  }, [activeClient, isIplacex, isClp]);
 
   const showToast = (msg: string) => {
     setToastMsg(msg);
     setTimeout(() => setToastMsg(''), 2400);
   };
-
-  const activeSegment = segmentsMap[segmentKey] || segmentsMap['general'];
 
   const presets: { key: BenefitPresetKey; label: string; adoption: number; churnRed: number; gradBoost: number; cost: number }[] = [
     {
@@ -413,7 +406,8 @@ export function MarkovPage({
   };
 
   const handleReset = () => {
-    setSegmentKey('general');
+    setScopeDim('all');
+    setScopeGroupId('ALL');
     setActivePreset('baseline');
     setCohortSize(isIplacex ? 10000 : Math.max(1000, Math.min(50000, Math.round(activeClient.activeUsers / 5) * 5)));
     setAdoptionRate(38);
@@ -703,6 +697,16 @@ export function MarkovPage({
         }
       />
 
+      {/* UNIFIED SEGMENT / COHORT FILTER BAR */}
+      <ScopeFilterBar
+        lang={lang}
+        activeClient={activeClient}
+        records={records}
+        scopeDim={scopeDim}
+        scopeGroupId={scopeGroupId}
+        onChangeScope={handleScopeChange}
+      />
+
       {/* MAIN ASYMMETRIC GRID */}
       <div className="model-asymmetric-grid">
         {/* LEFT PARAMETER PANEL */}
@@ -715,21 +719,28 @@ export function MarkovPage({
             <span>2027–2030</span>
           </div>
 
-          <div className="form-field">
-            <label htmlFor="markov-segment-select">
-              {lang === 'es' ? 'Segmento de Cohorte' : 'Cohort Segment'}
-            </label>
-            <select
-              id="markov-segment-select"
-              value={segmentKey}
-              onChange={(e) => setSegmentKey(e.target.value)}
-            >
-              {Object.values(segmentsMap).map((seg) => (
-                <option key={seg.key} value={seg.key}>
-                  {seg.name}
-                </option>
-              ))}
-            </select>
+          <div
+            style={{
+              marginBottom: '1rem',
+              padding: '0.65rem 0.8rem',
+              borderRadius: '8px',
+              background: 'var(--bg-inset)',
+              border: '1px solid var(--border-hairline)',
+            }}
+          >
+            <div className="font-mono-tech" style={{ fontSize: '0.62rem', color: 'var(--text-muted)', textTransform: 'uppercase' }}>
+              {lang === 'es' ? 'Alcance Activo (Matriz Q / R)' : 'Active Scope (Q / R Matrix)'}
+            </div>
+            <div style={{ fontSize: '0.82rem', fontWeight: 700, color: 'var(--text-white)', marginTop: '0.2rem' }}>
+              {activeSegment.name}
+            </div>
+            <div className="font-mono-tech" style={{ fontSize: '0.66rem', color: 'var(--text-silver)', marginTop: '0.18rem' }}>
+              {selectedScopeGroup
+                ? `${selectedScopeGroup.sharePct}% base · Churn ${selectedScopeGroup.baseChurnPct}% · Eng ${selectedScopeGroup.engagementScore}/100`
+                : lang === 'es'
+                  ? '100% base · Matriz calibrada institucional'
+                  : '100% base · Institutional baseline matrix'}
+            </div>
           </div>
 
           <div style={{ marginBottom: '1.1rem' }}>
@@ -1442,6 +1453,102 @@ export function MarkovPage({
           </div>
         </div>
       </div>
+
+      <SimulationDiagnosis
+            lang={lang}
+            modelName={lang === 'es' ? 'Cadenas de Markov Absorbibles' : 'Absorbing Markov Chains'}
+            verdictLabel={
+              sim.roiPct >= 50 && sim.b6DiffPp > 0
+                ? lang === 'es'
+                  ? 'TRANSICIÓN FAVORABLE & ROI POSITIVO'
+                  : 'FAVORABLE TRANSITION & POSITIVE ROI'
+                : lang === 'es'
+                ? 'REVISAR COSTO-EFECTIVIDAD DE PALANCA'
+                : 'REVIEW LEVER COST-EFFECTIVENESS'
+            }
+            verdictTone={sim.netIncrementalMargin > 0 && sim.b6DiffPp > 0 ? 'emerald' : 'coral'}
+            executiveSummary={
+              lang === 'es'
+                ? `En ${activeSegment.name} (cohorte ${cohortSize.toLocaleString()}), las transiciones intervenidas elevan la retención a B6 en +${sim.b6DiffPp.toFixed(1)} pp (hasta ${(sim.benB6Ret * 100).toFixed(1)}%) y reducen la absorción límite a Desertor de ${(sim.baseAbsChurn * 100).toFixed(1)}% a ${(sim.benAbsChurn * 100).toFixed(1)}%.`
+                : `In ${activeSegment.name} (cohort ${cohortSize.toLocaleString()}), treated transitions lift B6 retention by +${sim.b6DiffPp.toFixed(1)} pp (to ${(sim.benB6Ret * 100).toFixed(1)}%) and cut absorbing churn from ${(sim.baseAbsChurn * 100).toFixed(1)}% to ${(sim.benAbsChurn * 100).toFixed(1)}%.`
+            }
+            assumptions={[
+              {
+                label: lang === 'es' ? 'Segmento & Cohorte Simulada' : 'Segment & Cohort Size',
+                value: `${activeSegment.name.split('(')[0].trim()} · ${cohortSize.toLocaleString()}`,
+              },
+              {
+                label: lang === 'es' ? 'Adopción / Reducción Churn' : 'Adoption / Churn Reduction',
+                value: `${adoptionRate}% · -${churnReduction}%`,
+              },
+              {
+                label: lang === 'es' ? 'Boost Egreso / Horizonte' : 'Graduation Boost / Horizon',
+                value: `+${gradBoost}% · ${horizonSteps} ${lang === 'es' ? 'pasos' : 'steps'}`,
+              },
+              {
+                label: lang === 'es' ? 'Costo vs Margen Unitario' : 'Unit Cost vs Margin',
+                value: `${costPerStudent.toLocaleString()} / ${marginPerStudent.toLocaleString()}`,
+              },
+            ]}
+            resultsSummary={[
+              {
+                label: lang === 'es' ? 'Retención B6 Intervenida' : 'Treated B6 Retention',
+                value: `${(sim.benB6Ret * 100).toFixed(1)}% (+${sim.b6DiffPp.toFixed(1)} pp)`,
+                tone: sim.b6DiffPp > 0 ? 'emerald' : 'coral',
+              },
+              {
+                label: lang === 'es' ? 'Absorción Final Desertor (A1)' : 'Limiting Churn Prob. (A1)',
+                value: `${(sim.benAbsChurn * 100).toFixed(1)}% (-${sim.churnDropPp.toFixed(1)} pp)`,
+                tone: 'emerald',
+              },
+              {
+                label: lang === 'es' ? 'Pasos Esperados en Transitorios' : 'Expected Transient Steps',
+                value: `${sim.benAna.expectedStepsFromS0.toFixed(2)} ${lang === 'es' ? 'bim.' : 'steps'}`,
+              },
+              {
+                label: lang === 'es' ? 'Margen Neto & ROI Markov' : 'Net Margin & Markov ROI',
+                value: `${Math.round(sim.netIncrementalMargin).toLocaleString()} (${sim.roiPct.toFixed(1)}%)`,
+                tone: sim.netIncrementalMargin > 0 ? 'emerald' : 'coral',
+              },
+            ]}
+            risks={[
+              {
+                title: lang === 'es' ? 'Estancamiento en Estado En Riesgo (S1) y Mora (S2)' : 'Persistence in At-Risk (S1) & Frozen (S2)',
+                severity: sim.benAna.B[1][0] > 0.35 ? 'ALTO' : 'MEDIO',
+                detail:
+                  lang === 'es'
+                    ? `Quienes caen al estado En Riesgo (S1) aún presentan ${(sim.benAna.B[1][0] * 100).toFixed(1)}% de probabilidad límite de absorción hacia Desertor (A1).`
+                    : `Users entering At-Risk (S1) still carry a ${(sim.benAna.B[1][0] * 100).toFixed(1)}% absorbing probability into Churn (A1).`,
+              },
+              {
+                title: lang === 'es' ? 'Desacople si Adopción < 25%' : 'Under-performance if Adoption < 25%',
+                severity: adoptionRate < 25 ? 'ALTO' : 'MEDIO',
+                detail:
+                  lang === 'es'
+                    ? `La matriz intervenida depende linealmente de la activación (${adoptionRate}%); una baja activación deja el ahorro marginal bajo el costo fijo.`
+                    : `Treated transition shifts scale with activation (${adoptionRate}%); weak uptake erodes net incremental margin.`,
+              },
+            ]}
+            proposals={[
+              {
+                action: lang === 'es' ? 'Contener transición S0 → S1 antes de cierre bimestral' : 'Contain S0 → S1 Transition Early',
+                tag: 'MATRIZ Q',
+                impact:
+                  lang === 'es'
+                    ? `Mantener al estudiante en S0 reduce la probabilidad de deserción de ${(sim.benAna.B[1][0] * 100).toFixed(1)}% (S1) a ${(sim.benAna.B[0][0] * 100).toFixed(1)}% (S0).`
+                    : `Keeping users in S0 cuts absorbing churn from ${(sim.benAna.B[1][0] * 100).toFixed(1)}% (S1) to ${(sim.benAna.B[0][0] * 100).toFixed(1)}% (S0).`,
+              },
+              {
+                action: lang === 'es' ? 'Priorizar rescate en estado Congelado/Moroso (S2)' : 'Rescue Path from Frozen State (S2)',
+                tag: 'B = N·R',
+                impact:
+                  lang === 'es'
+                    ? 'Habilitar reenganche simplificado en S2 eleva el retorno esperado sin elevar el costo por cohorte.'
+                    : 'Enabling simplified re-enrollment from S2 boosts expected active tenure without raising cohort cost.',
+              },
+            ]}
+            onOpenGeneralReport={onOpenGeneralReport}
+          />
     </div>
   );
 }

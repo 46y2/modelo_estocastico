@@ -1,5 +1,7 @@
-import { useState, type ChangeEvent } from 'react';
+import { useEffect, useMemo, useState, type ChangeEvent } from 'react';
 import { ReportHeader } from '../components/ReportHeader';
+import { ScopeFilterBar } from '../components/ScopeFilterBar';
+import { SimulationDiagnosis } from '../components/SimulationDiagnosis';
 import {
   type ClientDatasetProfile,
   clientPresets,
@@ -11,6 +13,13 @@ import {
   type SyntheticRecord,
 } from '../data/advisoryData';
 import { industryIntakeSpecs } from '../data/processArchitectureData';
+import {
+  type AnalysisGroupItem,
+  buildAnalysisGroups,
+  filterRecordsByGroup,
+  type ScopeDimensionKey,
+} from '../utils/cohortDimensions';
+import { buildFullPackageTemplate } from '../utils/packageImporter';
 
 interface DataStudioPageProps {
   lang: Language;
@@ -24,6 +33,8 @@ interface DataStudioPageProps {
   onUpdateClient: (updated: ClientDatasetProfile) => void;
   onAddClient: (newClient: ClientDatasetProfile) => void;
   onSetRecords: (rows: SyntheticRecord[], calibrateClient?: boolean) => void;
+  onImportPackage: (rawJson: unknown) => string[];
+  onOpenGeneralReport?: () => void;
 }
 
 export function DataStudioPage({
@@ -38,6 +49,8 @@ export function DataStudioPage({
   onUpdateClient,
   onAddClient,
   onSetRecords,
+  onImportPackage,
+  onOpenGeneralReport,
 }: DataStudioPageProps) {
   const [sampleSize, setSampleSize] = useState<number>(40);
   const [pasteMode, setPasteMode] = useState<boolean>(false);
@@ -46,6 +59,28 @@ export function DataStudioPage({
   const [newClientName, setNewClientName] = useState<string>('');
   const [newIndustry, setNewIndustry] = useState<IndustryKey>('education');
   const [showNewClientForm, setShowNewClientForm] = useState<boolean>(false);
+  const [scopeDim, setScopeDim] = useState<ScopeDimensionKey>('all');
+  const [scopeGroupId, setScopeGroupId] = useState<string>('ALL');
+
+  useEffect(() => {
+    setScopeDim('all');
+    setScopeGroupId('ALL');
+  }, [activeClient.id]);
+
+  const scopeGroups = useMemo<AnalysisGroupItem[]>(() => {
+    if (scopeDim === 'all') return [];
+    return buildAnalysisGroups(activeClient, records, scopeDim, lang);
+  }, [scopeDim, activeClient, records, lang]);
+
+  const selectedScopeGroup = useMemo(() => {
+    if (scopeDim === 'all' || scopeGroupId === 'ALL') return null;
+    return scopeGroups.find((g) => g.id === scopeGroupId) || null;
+  }, [scopeDim, scopeGroupId, scopeGroups]);
+
+  const filteredRecords = useMemo(
+    () => filterRecordsByGroup(records, selectedScopeGroup, activeClient),
+    [records, selectedScopeGroup, activeClient]
+  );
 
   const handleGenerate = () => {
     const generated = generateSyntheticDataset(activeClient, sampleSize);
@@ -68,23 +103,41 @@ export function DataStudioPage({
     URL.revokeObjectURL(url);
   };
 
+  const handleDownloadFullPackage = () => {
+    const pkg = buildFullPackageTemplate(activeClient, records);
+    const blob = new Blob([JSON.stringify(pkg, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${activeClient.id}_paquete_completo_10_modelos.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+    setImportFeedback(
+      lang === 'es'
+        ? `✓ Paquete JSON maestro exportado (${activeClient.id}_paquete_completo_10_modelos.json)`
+        : `✓ Full 10-model JSON package exported`
+    );
+  };
+
   const handleFileUpload = (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
     const reader = new FileReader();
     reader.onload = () => {
       const text = String(reader.result || '');
-      if (file.name.endsWith('.json')) {
+      if (file.name.toLowerCase().endsWith('.json')) {
         try {
           const parsed = JSON.parse(text);
-          if (Array.isArray(parsed) && parsed.length > 0) {
-            onSetRecords(parsed, true);
-            setImportFeedback(
-              lang === 'es'
-                ? `✓ ${parsed.length} registros JSON cargados y modelos calibrados`
-                : `✓ ${parsed.length} JSON records loaded and models calibrated`
-            );
-          }
+          const modules = onImportPackage(parsed);
+          setImportFeedback(
+            modules.length > 0
+              ? lang === 'es'
+                ? `✓ Paquete JSON importado (${file.name}) · Módulos calibrados: ${modules.join(', ')}`
+                : `✓ JSON package imported (${file.name}) · Calibrated: ${modules.join(', ')}`
+              : lang === 'es'
+              ? `Archivo JSON leído (${file.name}), pero no se detectaron bloques reconocidos.`
+              : `JSON read (${file.name}), no recognized model blocks found.`
+          );
         } catch {
           setImportFeedback(
             lang === 'es' ? 'Error al leer archivo JSON' : 'Failed to parse JSON file'
@@ -151,18 +204,17 @@ export function DataStudioPage({
     setShowNewClientForm(false);
   };
 
-  const avgEngagement = records.length
-    ? Math.round(records.reduce((s, r) => s + r.engagementIdx, 0) / records.length)
+  const avgEngagement = filteredRecords.length
+    ? Math.round(filteredRecords.reduce((s, r) => s + r.engagementIdx, 0) / filteredRecords.length)
     : 0;
-  const avgBelonging = records.length
-    ? Math.round(records.reduce((s, r) => s + r.belongingIdx, 0) / records.length)
+  const avgBelonging = filteredRecords.length
+    ? Math.round(filteredRecords.reduce((s, r) => s + r.belongingIdx, 0) / filteredRecords.length)
     : 0;
-  const atRiskShare = records.length
-    ? Math.round(
-        (records.filter((r) => r.status === 'At Risk' || r.churnRiskPct >= 45).length /
-          records.length) *
-          100
-      )
+  const atRiskCount = filteredRecords.filter(
+    (r) => r.status === 'At Risk' || (r.status !== 'Churned' && r.churnRiskPct >= 38)
+  ).length;
+  const atRiskShare = filteredRecords.length
+    ? Math.round((atRiskCount / filteredRecords.length) * 100)
     : 0;
 
   return (
@@ -202,6 +254,13 @@ export function DataStudioPage({
             <button type="button" className="btn-outline" onClick={handleDownloadCsv}>
               {lang === 'es' ? 'Exportar CSV' : 'Export CSV'}
             </button>
+            <button type="button" className="btn-outline" onClick={handleDownloadFullPackage}>
+              {lang === 'es' ? 'Exportar Paquete JSON' : 'Export JSON Package'}
+            </button>
+            <label className="btn-primary" style={{ cursor: 'pointer' }}>
+              {lang === 'es' ? 'Importar Paquete Completo JSON' : 'Import Full JSON Package'}
+              <input type="file" accept=".json" onChange={handleFileUpload} style={{ display: 'none' }} />
+            </label>
           </>
         }
       />
@@ -465,14 +524,31 @@ export function DataStudioPage({
 
         {/* Right: Summary KPIs + Live Data Table Preview */}
         <div>
+          <ScopeFilterBar
+            lang={lang}
+            activeClient={activeClient}
+            records={records}
+            scopeDim={scopeDim}
+            scopeGroupId={scopeGroupId}
+            onChangeScope={(nextDim, nextGroup) => {
+              setScopeDim(nextDim);
+              setScopeGroupId(nextGroup ? nextGroup.id : 'ALL');
+            }}
+            label={lang === 'es' ? 'FILTRAR DATASET POR:' : 'FILTER DATASET BY:'}
+          />
+
           <div className="model-kpis-row">
             <div className="kpi-tile">
               <div className="kpi-tile-lbl">
-                {lang === 'es' ? 'REGISTROS EN MEMORIA' : 'LOADED RECORDS'}
+                {lang === 'es' ? 'REGISTROS EN VISTA' : 'RECORDS IN VIEW'}
               </div>
-              <div className="kpi-tile-val">{records.length}</div>
+              <div className="kpi-tile-val">{filteredRecords.length}</div>
               <div className="kpi-tile-sub">
-                {lang === 'es' ? 'Muestra activa en modelos' : 'Active model sample'}
+                {selectedScopeGroup
+                  ? `${selectedScopeGroup.name} (${records.length} total)`
+                  : lang === 'es'
+                    ? 'Muestra activa en modelos'
+                    : 'Active model sample'}
               </div>
             </div>
             <div className="kpi-tile ice-tile">
@@ -503,67 +579,106 @@ export function DataStudioPage({
           </div>
 
           <div className="hud-panel">
-            <div className="hud-title">
-              <span>{lang === 'es' ? 'VISTA PREVIA DE DATASET ACTIVO' : 'ACTIVE DATASET PREVIEW'}</span>
-              <span>{records.length} {lang === 'es' ? 'FILAS' : 'ROWS'}</span>
-            </div>
-            <div className="tech-table-wrap">
-              <table className="tech-table">
-                <thead>
-                  <tr>
-                    <th>ID</th>
-                    <th>{lang === 'es' ? 'Segmento' : 'Segment'}</th>
-                    <th style={{ textAlign: 'right' }}>{lang === 'es' ? 'Meses' : 'Tenure'}</th>
-                    <th style={{ textAlign: 'right' }}>{lang === 'es' ? 'ARPU/Mes' : 'Mo. Spend'}</th>
-                    <th style={{ textAlign: 'right' }}>Eng.</th>
-                    <th style={{ textAlign: 'right' }}>{lang === 'es' ? 'Pert.' : 'Belong.'}</th>
-                    <th style={{ textAlign: 'right' }}>{lang === 'es' ? 'Riesgo Churn' : 'Churn Risk'}</th>
-                    <th>{lang === 'es' ? 'Estado' : 'Status'}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {records.slice(0, 10).map((row) => (
-                    <tr key={row.recordId}>
-                      <td className="font-mono-tech">{row.recordId}</td>
-                      <td>{row.segment}</td>
-                      <td className="num-cell">{row.tenureMonths}m</td>
-                      <td className="num-cell">${row.monthlySpendUsd}</td>
-                      <td className="num-cell">{row.engagementIdx}</td>
-                      <td className="num-cell">{row.belongingIdx}</td>
-                      <td
-                        className="num-cell"
-                        style={{
-                          color: row.churnRiskPct >= 40 ? 'var(--coral)' : 'var(--text-white)',
-                          fontWeight: 700,
-                        }}
-                      >
-                        {row.churnRiskPct}%
-                      </td>
-                      <td
-                        className="font-mono-tech"
-                        style={{
-                          fontSize: '0.72rem',
-                          color:
-                            row.status === 'At Risk' || row.status === 'Churned'
-                              ? 'var(--coral)'
-                              : 'var(--slate-6)',
-                        }}
-                      >
-                        {row.status}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-            <p
-              className="font-mono-tech"
-              style={{ fontSize: '0.7rem', color: 'var(--text-muted)', marginTop: '0.75rem' }}
-            >
-              {lang === 'es'
-                ? `Mostrando 10 de ${records.length} registros. Al subir datos de focus groups o encuestas cuantitativas en CSV/JSON, todos los módulos (Cohortes, Churn y Supervivencia, Markov, Elección Discreta, Colas, Monte Carlo, Bayesiano y Beneficios/EBITDA) se recalibran en vivo.`
-                : `Showing 10 of ${records.length} records. Upload CSV/JSON focus-group or survey outputs anytime to calibrate all stochastic & analytical modules live.`}
-            </p>
+            {(() => {
+              const hasAcademic = filteredRecords.some((r) => Boolean(r.carrera || r.area));
+              const schoolCount = new Set(filteredRecords.map((r) => r.area).filter(Boolean)).size;
+              const careerCount = new Set(filteredRecords.map((r) => r.carreraId || r.carrera).filter(Boolean)).size;
+              return (
+                <>
+                  <div className="hud-title">
+                    <span>
+                      {lang === 'es' ? 'VISTA PREVIA DE DATASET ACTIVO' : 'ACTIVE DATASET PREVIEW'}
+                      {selectedScopeGroup ? ` · ${selectedScopeGroup.name.toUpperCase()}` : ''}
+                    </span>
+                    <span>
+                      {filteredRecords.length} {lang === 'es' ? 'FILAS' : 'ROWS'}
+                      {hasAcademic ? ` · ${schoolCount} ESCUELAS · ${careerCount} CARRERAS` : ''}
+                    </span>
+                  </div>
+                  <div className="tech-table-wrap">
+                    <table className="tech-table">
+                      <thead>
+                        <tr>
+                          <th>ID</th>
+                          <th>{lang === 'es' ? 'Segmento' : 'Segment'}</th>
+                          {hasAcademic && (
+                            <>
+                              <th>{lang === 'es' ? 'Escuela / Carrera' : 'School / Program'}</th>
+                              <th>{lang === 'es' ? 'Nivel / Modalidad / Dur.' : 'Level / Modality / Dur.'}</th>
+                            </>
+                          )}
+                          <th style={{ textAlign: 'right' }}>{lang === 'es' ? 'Meses' : 'Tenure'}</th>
+                          <th style={{ textAlign: 'right' }}>{lang === 'es' ? 'ARPU/Mes' : 'Mo. Spend'}</th>
+                          <th style={{ textAlign: 'right' }}>Eng.</th>
+                          <th style={{ textAlign: 'right' }}>{lang === 'es' ? 'Pert.' : 'Belong.'}</th>
+                          <th style={{ textAlign: 'right' }}>{lang === 'es' ? 'Riesgo Churn' : 'Churn Risk'}</th>
+                          <th>{lang === 'es' ? 'Estado' : 'Status'}</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {filteredRecords.slice(0, 10).map((row) => (
+                          <tr key={row.recordId}>
+                            <td className="font-mono-tech">{row.recordId}</td>
+                            <td>{row.segment}</td>
+                            {hasAcademic && (
+                              <>
+                                <td>
+                                  <div style={{ fontWeight: 600, fontSize: '0.75rem', color: 'var(--text-white)' }}>
+                                    {row.carreraId ? `${row.carreraId} · ` : ''}{row.carrera || '—'}
+                                  </div>
+                                  <div style={{ fontSize: '0.67rem', color: 'var(--text-muted)' }}>
+                                    {row.area || '—'}
+                                  </div>
+                                </td>
+                                <td className="font-mono-tech" style={{ fontSize: '0.68rem', color: 'var(--text-silver)' }}>
+                                  <div>{row.nivel?.split(' (')[0] || '—'}</div>
+                                  <div style={{ color: 'var(--text-muted)' }}>
+                                    {row.modalidad || '—'} · {row.duracionBimestres ? `${row.duracionBimestres}b (${row.duracionAnos || ''}a)` : '—'}
+                                  </div>
+                                </td>
+                              </>
+                            )}
+                            <td className="num-cell">{row.tenureMonths}m</td>
+                            <td className="num-cell">${row.monthlySpendUsd}</td>
+                            <td className="num-cell">{row.engagementIdx}</td>
+                            <td className="num-cell">{row.belongingIdx}</td>
+                            <td
+                              className="num-cell"
+                              style={{
+                                color: row.churnRiskPct >= 38 ? 'var(--coral)' : 'var(--text-white)',
+                                fontWeight: 700,
+                              }}
+                            >
+                              {row.churnRiskPct}%
+                            </td>
+                            <td
+                              className="font-mono-tech"
+                              style={{
+                                fontSize: '0.72rem',
+                                color:
+                                  row.status === 'At Risk' || row.status === 'Churned'
+                                    ? 'var(--coral)'
+                                    : 'var(--slate-6)',
+                              }}
+                            >
+                              {row.status}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                  <p
+                    className="font-mono-tech"
+                    style={{ fontSize: '0.7rem', color: 'var(--text-muted)', marginTop: '0.75rem' }}
+                  >
+                    {lang === 'es'
+                      ? `Mostrando ${Math.min(10, filteredRecords.length)} de ${filteredRecords.length} registros${selectedScopeGroup ? ` filtrados (${records.length} totales)` : ''}. Al subir datos de focus groups o encuestas cuantitativas en CSV/JSON, todos los módulos se recalibran en vivo.`
+                      : `Showing ${Math.min(10, filteredRecords.length)} of ${filteredRecords.length} records${selectedScopeGroup ? ` filtered (${records.length} total)` : ''}. Upload CSV/JSON focus-group or survey outputs anytime to calibrate all models live.`}
+                  </p>
+                </>
+              );
+            })()}
           </div>
 
           {/* Industry-Specific Required Information Checklist */}
@@ -691,6 +806,121 @@ export function DataStudioPage({
           })()}
         </div>
       </div>
+
+      {(() => {
+        const spec = industryIntakeSpecs[activeClient.industry];
+        const checkedIds = checkedIntakeByClient[activeClient.id] || [];
+        const readyCount = spec.requirements.filter((r) => checkedIds.includes(r.id)).length;
+        const readinessPct = Math.round((readyCount / Math.max(1, spec.requirements.length)) * 100);
+        return (
+          <SimulationDiagnosis
+            lang={lang}
+            modelName={lang === 'es' ? 'Datos de Clientes y Calibración' : 'Client Data & Calibration'}
+            verdictLabel={
+              readinessPct >= 75 && records.length >= 40
+                ? lang === 'es'
+                  ? `BASE CALIBRADA (${readinessPct}% INSUMOS)`
+                  : `CALIBRATED BASE (${readinessPct}% INTAKE)`
+                : lang === 'es'
+                ? `PRE-CAMPO (${readinessPct}% INSUMOS)`
+                : `PRE-FIELD (${readinessPct}% INTAKE)`
+            }
+            verdictTone={readinessPct >= 75 ? 'emerald' : 'coral'}
+            executiveSummary={
+              lang === 'es'
+                ? `Dataset activo de ${records.length} registros para ${activeClient.clientName.split('·')[0].trim()} (${activeClient.activeUsers.toLocaleString()} activos, retención base ${activeClient.baseRetentionPct.toFixed(1)}%, σ=${activeClient.volatilityPct.toFixed(1)}%). La madurez de insumos requeridos es ${readinessPct}% (${readyCount}/${spec.requirements.length} bloques).`
+                : `Active dataset holds ${records.length} records for ${activeClient.clientName.split('·')[0].trim()} (${readinessPct}% intake readiness across ${spec.requirements.length} required data blocks).`
+            }
+            assumptions={[
+              {
+                label: lang === 'es' ? 'Base Activa / ARPU Anual' : 'Active Base / Annual ARPU',
+                value: `${activeClient.activeUsers.toLocaleString()} · $${activeClient.annualArpuUsd}`,
+              },
+              {
+                label: lang === 'es' ? 'Retención / Margen EBITDA' : 'Base Retention / Margin',
+                value: `${activeClient.baseRetentionPct.toFixed(1)}% · ${activeClient.baseMarginPct.toFixed(1)}%`,
+              },
+              {
+                label: lang === 'es' ? 'Volatilidad Estocástica (σ)' : 'Stochastic Volatility (σ)',
+                value: `${activeClient.volatilityPct.toFixed(1)}%`,
+              },
+              {
+                label: lang === 'es' ? 'Madurez Checklist Insumos' : 'Intake Readiness',
+                value: `${readyCount}/${spec.requirements.length} (${readinessPct}%)`,
+              },
+            ]}
+            resultsSummary={[
+              {
+                label: lang === 'es' ? 'Registros Cargados en Memoria' : 'Records in Memory',
+                value: `N = ${records.length}`,
+                tone: records.length >= 40 ? 'emerald' : 'coral',
+              },
+              {
+                label: lang === 'es' ? 'Engagement / Pertenencia Prom.' : 'Mean Engagement / Belonging',
+                value: `${avgEngagement}/100 · ${avgBelonging}/100`,
+              },
+              {
+                label: lang === 'es' ? 'Cohorte en Riesgo (≥38%)' : 'At-Risk Share (≥38%)',
+                value: `${atRiskShare}%`,
+                tone: atRiskShare >= 30 ? 'coral' : 'neutral',
+              },
+              {
+                label: lang === 'es' ? 'Unidad Temporal Industria' : 'Industry Time Unit',
+                value: spec.timeUnit[lang],
+              },
+            ]}
+            risks={[
+              {
+                title:
+                  lang === 'es'
+                    ? 'Sesgo por muestra pequeña o supuestos pre-campo'
+                    : 'Small-sample bias or pre-field assumptions',
+                detail:
+                  lang === 'es'
+                    ? `Con ${spec.requirements.length - readyCount} bloques de información aún pendientes de carga real, los modelos operan parcialmente con priors triangulares.`
+                    : `${spec.requirements.length - readyCount} data blocks still rely on triangular pre-field priors.`,
+                severity: readinessPct < 60 ? 'ALTO' : 'MEDIO',
+              },
+              {
+                title:
+                  lang === 'es'
+                    ? 'Descalibración de gasto o riesgo entre cohortes'
+                    : 'Spend or churn drift across cohorts',
+                detail:
+                  lang === 'es'
+                    ? 'Al importar CSV/JSON históricos de ERP o LMS, todos los modelos se recalibran en vivo; evitar mezclar periodos con distinta granularidad.'
+                    : 'Verify consistent time units before importing CSV/JSON datasets across all models.',
+                severity: 'MEDIO',
+              },
+            ]}
+            proposals={[
+              {
+                action:
+                  lang === 'es'
+                    ? 'Completar bloques faltantes usando la Plantilla CSV de Industria'
+                    : 'Complete missing data blocks via Industry CSV Template',
+                impact:
+                  lang === 'es'
+                    ? 'Llevar la madurez sobre 80% permite reemplazar priors por evidencia dura en Churn, Cohortes y Bayesiano.'
+                    : 'Reaching ≥80% readiness replaces assumptions with hard telemetry across models.',
+                tag: lang === 'es' ? 'CALIDAD DATOS' : 'DATA QUALITY',
+              },
+              {
+                action:
+                  lang === 'es'
+                    ? 'Revisar síntesis consolidada en Análisis General'
+                    : 'Review consolidated output in General Analysis',
+                impact:
+                  lang === 'es'
+                    ? 'Verifica al instante cómo los supuestos y registros cargados impactan VAN, EBITDA y riesgo operativo.'
+                    : 'Audits how loaded assumptions propagate to NPV, EBITDA and queue load.',
+                tag: lang === 'es' ? 'SÍNTESIS 10M' : '10M SYNTHESIS',
+              },
+            ]}
+            onOpenGeneralReport={onOpenGeneralReport}
+          />
+        );
+      })()}
     </div>
   );
 }

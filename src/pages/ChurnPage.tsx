@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
 import { ReportHeader } from '../components/ReportHeader';
+import { ScopeFilterBar } from '../components/ScopeFilterBar';
+import { SimulationDiagnosis } from '../components/SimulationDiagnosis';
 import {
   type ClientDatasetProfile,
   type Language,
@@ -7,6 +9,12 @@ import {
   type SyntheticRecord,
   type ThemeMode,
 } from '../data/advisoryData';
+import {
+  type AnalysisGroupItem,
+  buildAnalysisGroups,
+  filterRecordsByGroup,
+  type ScopeDimensionKey,
+} from '../utils/cohortDimensions';
 
 interface ChurnPageProps {
   lang: Language;
@@ -14,6 +22,7 @@ interface ChurnPageProps {
   activeClient: ClientDatasetProfile;
   records: SyntheticRecord[];
   onCalibrateFromRecords: (rows: SyntheticRecord[]) => void;
+  onOpenGeneralReport?: () => void;
 }
 
 interface SyntheticStudentDraw {
@@ -205,10 +214,50 @@ export function ChurnPage({
   activeClient,
   records,
   onCalibrateFromRecords,
+  onOpenGeneralReport,
 }: ChurnPageProps) {
   const isIplacex = activeClient.id === 'iplacex-edu';
   const [params, setParams] = useState<ChurnParams>(DEFAULT_CHURN_PARAMS);
   const [fileMsg, setFileMsg] = useState<string>('');
+  const [scopeDim, setScopeDim] = useState<ScopeDimensionKey>('all');
+  const [scopeGroupId, setScopeGroupId] = useState<string>('ALL');
+
+  const scopeGroups = useMemo<AnalysisGroupItem[]>(() => {
+    if (scopeDim === 'all') return [];
+    return buildAnalysisGroups(activeClient, records, scopeDim, lang);
+  }, [scopeDim, activeClient, records, lang]);
+
+  const selectedScopeGroup = useMemo(() => {
+    if (scopeDim === 'all' || scopeGroupId === 'ALL') return null;
+    return scopeGroups.find((g) => g.id === scopeGroupId) || null;
+  }, [scopeDim, scopeGroupId, scopeGroups]);
+
+  const scopedRecords = useMemo(
+    () => filterRecordsByGroup(records, selectedScopeGroup, activeClient),
+    [records, selectedScopeGroup, activeClient]
+  );
+
+  const handleScopeChange = useCallback(
+    (nextDim: ScopeDimensionKey, nextGroup: AnalysisGroupItem | null) => {
+      setScopeDim(nextDim);
+      setScopeGroupId(nextGroup ? nextGroup.id : 'ALL');
+      if (!nextGroup) {
+        setParams(DEFAULT_CHURN_PARAMS);
+        return;
+      }
+      const eng = nextGroup.engagementScore;
+      const priceSens = nextGroup.priceSensitivity;
+      setParams((prev) => ({
+        ...prev,
+        entregasPct: Math.round(Math.max(45, Math.min(92, eng + 3))),
+        sinLogin: +Math.max(2.0, Math.min(18.0, 14.5 - eng * 0.115)).toFixed(1),
+        loginsSem: +Math.max(1.4, Math.min(6.4, 1.2 + eng * 0.035)).toFixed(1),
+        mora: Math.round(Math.max(2, Math.min(30, 3 + (priceSens / 100) * 14))),
+        cargaLaboral: Math.round(Math.max(22, Math.min(54, 30 + ((100 - eng) / 100) * 24))),
+      }));
+    },
+    []
+  );
 
   // Hover tooltips on the 3 canvases
   const [survHoverIdx, setSurvHoverIdx] = useState<number>(-1);
@@ -223,23 +272,47 @@ export function ChurnPage({
   const shapCanvasRef = useRef<HTMLCanvasElement | null>(null);
 
   useEffect(() => {
-    setFileMsg('');
-  }, [activeClient.id]);
-
-  // Baseline curve: exact [92.4, 86.1, 80.5, 76.8, 74.3, 62.0] for IPLACEX; scaled for other sectors
-  const baselineCurve = useMemo(() => {
-    if (isIplacex && Math.abs(activeClient.baseRetentionPct - 74.3) < 0.2) {
-      return IPLACEX_CURVE;
+    setScopeDim('all');
+    setScopeGroupId('ALL');
+    const imp = activeClient.importedModels?.churn;
+    if (imp) {
+      setParams((prev) => ({
+        ...prev,
+        sinLogin: imp.sinLogin ?? prev.sinLogin,
+        loginsSem: imp.loginsSem ?? prev.loginsSem,
+        entregasPct: imp.entregasPct ?? prev.entregasPct,
+        mora: imp.mora ?? prev.mora,
+        notas: imp.notas ?? prev.notas,
+        cargaLaboral: imp.cargaLaboral ?? prev.cargaLaboral,
+        financiamiento: imp.financiamiento ?? prev.financiamiento,
+        bimestre: imp.bimestre ?? prev.bimestre,
+      }));
+    } else {
+      setParams(DEFAULT_CHURN_PARAMS);
     }
-    const h = activeClient.hazardPeaks;
-    const b1 = h[1] ?? 94;
-    const b2 = h[3] ?? 87;
-    const b3 = h[5] ?? 82;
-    const b4 = h[8] ?? Math.max(activeClient.baseRetentionPct + 2, 75);
-    const b5 = activeClient.baseRetentionPct;
-    const b6 = Math.max(35, +(activeClient.baseRetentionPct - 11.5).toFixed(1));
-    return [b1, b2, b3, b4, b5, b6];
-  }, [isIplacex, activeClient.baseRetentionPct, activeClient.hazardPeaks]);
+    setFileMsg('');
+  }, [activeClient]);
+
+  // Baseline curve: exact [92.4, 86.1, 80.5, 76.8, 74.3, 62.0] for IPLACEX; shifted cleanly if Segment/Cohort isolated
+  const baselineCurve = useMemo(() => {
+    let base: number[];
+    if (isIplacex && Math.abs(activeClient.baseRetentionPct - 74.3) < 0.2) {
+      base = IPLACEX_CURVE;
+    } else {
+      const h = activeClient.hazardPeaks;
+      const b1 = h[1] ?? 94;
+      const b2 = h[3] ?? 87;
+      const b3 = h[5] ?? 82;
+      const b4 = h[8] ?? Math.max(activeClient.baseRetentionPct + 2, 75);
+      const b5 = activeClient.baseRetentionPct;
+      const b6 = Math.max(35, +(activeClient.baseRetentionPct - 11.5).toFixed(1));
+      base = [b1, b2, b3, b4, b5, b6];
+    }
+    if (!selectedScopeGroup) return base;
+    const retDelta = selectedScopeGroup.baseRetentionPct - activeClient.baseRetentionPct;
+    const weights = [0.24, 0.42, 0.60, 0.78, 0.92, 1.0];
+    return base.map((v, idx) => +Math.min(99.0, Math.max(20.0, v + retDelta * weights[idx])).toFixed(1));
+  }, [isIplacex, activeClient.baseRetentionPct, activeClient.hazardPeaks, selectedScopeGroup]);
 
   const calibratedIntercept = useMemo(
     () => calibrateInterceptForTarget(baselineCurve[5]),
@@ -311,9 +384,13 @@ export function ChurnPage({
     const diffPerm = activePerm - activeBasePerm;
     const diffChurn = activeChurn - activeBaseChurn;
 
+    const scopeShare = selectedScopeGroup ? Math.max(0.03, selectedScopeGroup.sharePct / 100) : 1;
+    const displayCount = Math.max(1, Math.round(safeCount * scopeShare));
+    const displayBins = bins.map((b) => Math.round(b * scopeShare));
+
     const scaleHeadcount = activeChurn / Math.max(1, 100 - meanPermB6);
-    const altoEst = Math.min(safeCount, Math.round(countAlto * scaleHeadcount));
-    const altoPct = (altoEst / safeCount) * 100;
+    const altoEst = Math.min(displayCount, Math.round(countAlto * scopeShare * scaleHeadcount));
+    const altoPct = (altoEst / displayCount) * 100;
 
     const signalStrength =
       Math.abs(params.entregasPct / 100 - 0.7) * 0.08 +
@@ -333,9 +410,9 @@ export function ChurnPage({
     ].sort((a, b) => b.val - a.val);
 
     return {
-      count: safeCount,
-      bins,
-      maxBin: Math.max(...bins, 1),
+      count: displayCount,
+      bins: displayBins,
+      maxBin: Math.max(...displayBins, 1),
       bajoPct: (countBajo / safeCount) * 100,
       medioPct: (countMedio / safeCount) * 100,
       rawAltoPct: (countAlto / safeCount) * 100,
@@ -352,7 +429,7 @@ export function ChurnPage({
       shapItems,
       maxShap: Math.max(...shapItems.map((d) => d.val), 0.1),
     };
-  }, [params, calibratedIntercept, baselineCurve]);
+  }, [params, calibratedIntercept, baselineCurve, selectedScopeGroup]);
 
   // Chart 1: Survival & Permanence Trajectory Canvas
   const drawSurvival = useCallback(() => {
@@ -694,6 +771,7 @@ export function ChurnPage({
   const handleExportParams = () => {
     const payload = {
       clientId: activeClient.id,
+      scope: selectedScopeGroup ? { dimension: scopeDim, group: selectedScopeGroup.name, sharePct: selectedScopeGroup.sharePct } : { dimension: 'all', group: 'Base Completa (100%)', sharePct: 100 },
       params,
       projectedPermanenceB6: +sim.simulatedCurve[5].toFixed(2),
       activePermanence: +sim.activePerm.toFixed(2),
@@ -810,14 +888,14 @@ export function ChurnPage({
     },
     {
       name: 'escuela',
-      dist: 'Multinomial (4 escuelas)',
-      base: 'Adm 36% · Tec 26% · Edu 20% · Ing 18%',
-      effect: 'One-Hot Control Estructural',
+      dist: 'Multinomial (5 escuelas)',
+      base: 'Adm y Neg. · Tec · Salud · Des. Social y Edu · Const. e Ing.',
+      effect: 'One-Hot + Filtro Cohorte',
       tone: 'neutral' as const,
       role:
         lang === 'es'
-          ? 'Permite asignar cuotas de beneficios por unidad académica según elasticidad de retención.'
-          : 'Allocates benefit budgets per academic school by retention elasticity.',
+          ? 'Permite aislar elasticidad y riesgo de deserción por Escuela, Nivel, Modalidad, Duración o Segmento.'
+          : 'Isolates churn hazard and elasticity across School, Level, Modality, Duration, or Segment.',
     },
     {
       name: 'edad',
@@ -840,8 +918,8 @@ export function ChurnPage({
         title={`${lang === 'es' ? 'PREDICTIVO DE CHURN (XGBOOST + SHAP)' : 'PREDICTIVE CHURN (XGBOOST + SHAP)'} · ${activeClient.clientName.split('·')[0].split('—')[0].trim()}`}
         description={
           lang === 'es'
-            ? `Score individual de riesgo de deserción, curvas de supervivencia y contribución SHAP · Cohorte N=${sim.count.toLocaleString()} (Muestra activa N=${records.length}).`
-            : `Individual attrition risk scoring, survival curves & SHAP driver attribution · Cohort N=${sim.count.toLocaleString()} (Active sample N=${records.length}).`
+            ? `Score individual de riesgo de deserción, curvas de supervivencia y contribución SHAP · ${selectedScopeGroup ? `Filtro: ${selectedScopeGroup.name} (${selectedScopeGroup.sharePct}%) · ` : ''}Cohorte N=${sim.count.toLocaleString()} (Muestra activa N=${scopedRecords.length}/${records.length}).`
+            : `Individual attrition risk scoring, survival curves & SHAP driver attribution · ${selectedScopeGroup ? `Scope: ${selectedScopeGroup.name} (${selectedScopeGroup.sharePct}%) · ` : ''}Cohort N=${sim.count.toLocaleString()} (Active sample N=${scopedRecords.length}/${records.length}).`
         }
         actions={
           <>
@@ -852,7 +930,11 @@ export function ChurnPage({
             <button
               type="button"
               className="btn-outline"
-              onClick={() => setParams(DEFAULT_CHURN_PARAMS)}
+              onClick={() => {
+                setScopeDim('all');
+                setScopeGroupId('ALL');
+                setParams(DEFAULT_CHURN_PARAMS);
+              }}
             >
               {lang === 'es' ? 'Restaurar Baseline' : 'Restore Baseline'}
             </button>
@@ -861,6 +943,15 @@ export function ChurnPage({
             </button>
           </>
         }
+      />
+
+      <ScopeFilterBar
+        lang={lang}
+        activeClient={activeClient}
+        records={records}
+        scopeDim={scopeDim}
+        scopeGroupId={scopeGroupId}
+        onChangeScope={handleScopeChange}
       />
 
       {fileMsg && (
@@ -1456,6 +1547,113 @@ export function ChurnPage({
           </div>
         </div>
       </div>
+
+      {/* Executive Simulation Diagnosis */}
+      <SimulationDiagnosis
+        lang={lang}
+        modelName={lang === 'es' ? 'Predictivo Churn (XGBoost + SHAP)' : 'Predictive Churn (XGBoost + SHAP)'}
+        verdictLabel={
+          sim.diffPerm >= 0
+            ? lang === 'es'
+              ? 'SUPERÁVIT DE PERMANENCIA VS. BASE'
+              : 'RETENTION GAIN VS. BASELINE'
+            : lang === 'es'
+            ? 'ALERTA DE EROSIÓN DE COHORTE'
+            : 'COHORT EROSION ALERT'
+        }
+        verdictTone={sim.diffPerm >= 0 ? 'emerald' : 'coral'}
+        executiveSummary={
+          lang === 'es'
+            ? `En el Bimestre ${params.bimestre} (${selectedScopeGroup ? `${selectedScopeGroup.name} · ` : ''}${params.financiamiento}), la permanencia simulada alcanza ${sim.activePerm.toFixed(1)}% (${sim.diffPerm >= 0 ? '+' : ''}${sim.diffPerm.toFixed(1)} pp vs. base), con ${sim.altoEst.toLocaleString()} registros en riesgo alto (>65%) y AUC predictivo de ${sim.simAuc.toFixed(3)}.`
+            : `In Term ${params.bimestre} (${selectedScopeGroup ? `${selectedScopeGroup.name} · ` : ''}${params.financiamiento}), simulated survival reaches ${sim.activePerm.toFixed(1)}% (${sim.diffPerm >= 0 ? '+' : ''}${sim.diffPerm.toFixed(1)} pp vs. baseline), identifying ${sim.altoEst.toLocaleString()} high-risk records (>65%) at ${sim.simAuc.toFixed(3)} AUC.`
+        }
+        assumptions={[
+          {
+            label: lang === 'es' ? 'Alcance Segmento / Cohorte' : 'Segment / Cohort Scope',
+            value: selectedScopeGroup
+              ? `${selectedScopeGroup.name} (${selectedScopeGroup.sharePct}%)`
+              : lang === 'es'
+                ? 'Base Completa (100%)'
+                : 'Full Base (100%)',
+          },
+          {
+            label: lang === 'es' ? 'Entregas Oportunas / Notas' : 'Timely Submissions / Grades',
+            value: `${params.entregasPct}% · ${params.notas.toFixed(1)}`,
+          },
+          {
+            label: lang === 'es' ? 'Días sin Login / Mora' : 'No Login Days / Arrears',
+            value: `${params.sinLogin.toFixed(1)}d · ${params.mora}d`,
+          },
+          {
+            label: lang === 'es' ? 'Filtro Financiamiento & Muestra' : 'Funding Filter & Sample',
+            value: `${params.financiamiento} (N=${sim.count.toLocaleString()})`,
+          },
+        ]}
+        resultsSummary={[
+          {
+            label: lang === 'es' ? `Permanencia Activa B${params.bimestre}` : `Active Survival T${params.bimestre}`,
+            value: `${sim.activePerm.toFixed(1)}% (${sim.diffPerm >= 0 ? '+' : ''}${sim.diffPerm.toFixed(1)} pp)`,
+            tone: sim.diffPerm >= 0 ? 'emerald' : 'coral',
+          },
+          {
+            label: lang === 'es' ? 'Riesgo Alto (>65% prob.)' : 'High Risk Tier (>65%)',
+            value: `${sim.altoEst.toLocaleString()} (${sim.altoPct.toFixed(1)}%)`,
+            tone: sim.altoPct >= 18 ? 'coral' : 'neutral',
+          },
+          {
+            label: lang === 'es' ? 'Poder Discriminante (ROC-AUC)' : 'Model ROC-AUC',
+            value: sim.simAuc.toFixed(3),
+            tone: 'emerald',
+          },
+          {
+            label: lang === 'es' ? 'Driver Dominante SHAP' : 'Dominant SHAP Driver',
+            value: sim.shapItems[0]?.label || 'tasa_entregas_oportunas',
+          },
+        ]}
+        risks={[
+          {
+            title: lang === 'es' ? 'Concentración de Cola en Riesgo Alto' : 'High-Risk Tail Concentration',
+            severity: sim.altoPct >= 20 ? 'ALTO' : 'MEDIO',
+            detail:
+              lang === 'es'
+                ? `${sim.rawAltoPct.toFixed(1)}% de la cohorte supera el umbral crítico (>65%), impulsado principalmente por ${sim.shapItems[0]?.label}.`
+                : `${sim.rawAltoPct.toFixed(1)}% of the cohort exceeds the critical (>65%) threshold driven primarily by ${sim.shapItems[0]?.label}.`,
+          },
+          {
+            title: lang === 'es' ? 'Fricción Académica + Mora Combinada' : 'Combined Academic + Arrears Shock',
+            severity: params.mora >= 12 || params.entregasPct < 65 ? 'ALTO' : 'MEDIO',
+            detail:
+              lang === 'es'
+                ? `Con ${params.sinLogin.toFixed(1)} días sin conexión y ${params.mora} días de mora promedio, la deserción se acelera antes del cierre bimestral.`
+                : `At ${params.sinLogin.toFixed(1)} inactive days and ${params.mora} arrears days, attrition accelerates prior to term close.`,
+          },
+        ]}
+        proposals={[
+          {
+            action:
+              lang === 'es'
+                ? 'Disparar alerta automática en ventana t−1'
+                : 'Trigger Early Alert in t−1 Window',
+            tag: 'SHAP #1',
+            impact:
+              lang === 'es'
+                ? `Intervenir al ${sim.altoEst.toLocaleString()} grupo en riesgo alto al detectar caída en entregas o >7 días sin login LMS.`
+                : `Intervene on the ${sim.altoEst.toLocaleString()} high-risk tier immediately on deliverable drop or >7d LMS inactivity.`,
+          },
+          {
+            action:
+              lang === 'es'
+                ? 'Enrutar a beneficio de flexibilidad financiera'
+                : 'Route to Flexible Billing Relief',
+            tag: 'RETENCIÓN',
+            impact:
+              lang === 'es'
+                ? 'Conectar el score SHAP de mora y carga laboral con cuota flexible y tutoría asincrónica antes de la congelación.'
+                : 'Pair arrears & workload SHAP scores with penalty-free payment deferral and async coaching.',
+          },
+        ]}
+        onOpenGeneralReport={onOpenGeneralReport}
+      />
     </div>
   );
 }

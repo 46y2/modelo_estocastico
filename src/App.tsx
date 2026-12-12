@@ -1,5 +1,8 @@
-import { ArrowLeft, ArrowUpRight, ChevronDown, Moon, Sun } from 'lucide-react';
+import { onAuthStateChanged, type User } from 'firebase/auth';
+import { ArrowLeft, ArrowUpRight, ChevronDown, LogOut, Moon, ShieldCheck, Sun } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState, type MouseEvent } from 'react';
+import { AccessControlModal } from './components/AccessControlModal';
+import { AuthGate } from './components/AuthGate';
 import { FooterGlobeCanvas } from './components/FooterGlobeCanvas';
 import { HeroGlobeCanvas } from './components/HeroGlobeCanvas';
 import { NeuralEngineSection } from './components/NeuralEngineSection';
@@ -15,21 +18,38 @@ import {
   type ThemeMode,
   translations,
 } from './data/advisoryData';
+import {
+  auth,
+  loadSharedWorkspaces,
+  resolveUserAuthorization,
+  saveSharedWorkspace,
+  signOutGoogle,
+  syncSignedInUserProfile,
+  type AccessRequestRecord,
+  type AuthAccessStatus,
+} from './firebase';
 import { BayesianPage } from './pages/BayesianPage';
 import { ChurnPage } from './pages/ChurnPage';
 import { CohortsPage } from './pages/CohortsPage';
 import { DataStudioPage } from './pages/DataStudioPage';
 import { DiscreteChoicePage } from './pages/DiscreteChoicePage';
+import { GeneralAnalysisPage } from './pages/GeneralAnalysisPage';
 import { MarkovPage } from './pages/MarkovPage';
 import { ModelDetailPage } from './pages/ModelDetailPage';
 import { MonteCarloPage } from './pages/MonteCarloPage';
 import { ProcessBlueprintPage } from './pages/ProcessBlueprintPage';
 import { QueueingPage } from './pages/QueueingPage';
+import {
+  deriveSegmentsFromRecords,
+  importUnifiedJsonPackage,
+  normalizeRecords,
+} from './utils/packageImporter';
 
 export type PageRoute =
   | 'landing'
   | 'data'
   | 'process'
+  | 'general'
   | 'montecarlo'
   | 'benefits'
   | 'segmentation'
@@ -83,7 +103,15 @@ export default function App() {
   });
   const [selectedAgendaIdx, setSelectedAgendaIdx] = useState<number>(0);
   const [modelsMenuOpen, setModelsMenuOpen] = useState<boolean>(false);
+  const [authReady, setAuthReady] = useState<boolean>(false);
+  const [currentUser, setCurrentUser] = useState<User | null>(null);
+  const [accessStatus, setAccessStatus] = useState<AuthAccessStatus | null>(null);
+  const [accessModalOpen, setAccessModalOpen] = useState<boolean>(false);
+  const [userMenuOpen, setUserMenuOpen] = useState<boolean>(false);
   const dropdownRef = useRef<HTMLElement | null>(null);
+  const userMenuRef = useRef<HTMLDivElement | null>(null);
+  const workspaceSyncTimersRef = useRef<Record<string, number>>({});
+  const checkedIntakeRef = useRef<Record<string, string[]>>(checkedIntakeByClient);
   const [tooltip, setTooltip] = useState<TooltipState>({
     visible: false,
     x: 0,
@@ -97,6 +125,14 @@ export default function App() {
   const activeRecords =
     recordsByClient[activeClient.id] || generateSyntheticDataset(activeClient, 40);
   const activePillar = agendaPillars[selectedAgendaIdx];
+  const canEditWorkspaces =
+    Boolean(currentUser) &&
+    Boolean(accessStatus?.authorized) &&
+    (accessStatus?.role === 'admin' || accessStatus?.role === 'analyst');
+
+  useEffect(() => {
+    checkedIntakeRef.current = checkedIntakeByClient;
+  }, [checkedIntakeByClient]);
 
   useEffect(() => {
     document.documentElement.lang = lang;
@@ -109,14 +145,110 @@ export default function App() {
     localStorage.setItem('462_theme', theme);
   }, [theme]);
 
+  const refreshAccessForUser = useCallback(async (user: User) => {
+    try {
+      await syncSignedInUserProfile(user);
+    } catch {
+      // Non-fatal profile timestamp update error
+    }
+    const status = await resolveUserAuthorization(user);
+    setAccessStatus(status);
+  }, []);
+
+  useEffect(() => {
+    let mounted = true;
+    const unsubscribe = onAuthStateChanged(auth, async (user) => {
+      if (!mounted) return;
+      if (!user) {
+        setCurrentUser(null);
+        setAccessStatus(null);
+        setAccessModalOpen(false);
+        setUserMenuOpen(false);
+        setAuthReady(true);
+        return;
+      }
+      setCurrentUser(user);
+      try {
+        await refreshAccessForUser(user);
+      } catch (err) {
+        console.error('Auth resolution error:', err);
+        if (mounted) {
+          setAccessStatus({
+            authorized: false,
+            role: null,
+            isSuperAdmin: false,
+            pendingRequest: null,
+          });
+        }
+      } finally {
+        if (mounted) setAuthReady(true);
+      }
+    });
+    return () => {
+      mounted = false;
+      unsubscribe();
+    };
+  }, [refreshAccessForUser]);
+
+  useEffect(() => {
+    if (!authReady || !currentUser || !accessStatus?.authorized) return;
+    let active = true;
+    void loadSharedWorkspaces()
+      .then((shared) => {
+        if (!active || shared.length === 0) return;
+        setClients((prev) => {
+          const map = new Map<string, ClientDatasetProfile>(prev.map((c) => [c.id, c]));
+          shared.forEach((rec) => {
+            if (rec.profile && rec.profile.id) {
+              map.set(rec.profile.id, rec.profile);
+            }
+          });
+          return Array.from(map.values());
+        });
+        setCheckedIntakeByClient((prev) => {
+          const merged = { ...prev };
+          shared.forEach((rec) => {
+            if (Array.isArray(rec.intakeChecked) && rec.id) {
+              merged[rec.id] = rec.intakeChecked;
+            }
+          });
+          try {
+            localStorage.setItem('462_intake_readiness_v1', JSON.stringify(merged));
+          } catch {
+            // ignore storage errors
+          }
+          return merged;
+        });
+      })
+      .catch((err) => {
+        console.error('Failed loading shared workspaces:', err);
+      });
+    return () => {
+      active = false;
+    };
+  }, [authReady, currentUser, accessStatus?.authorized]);
+
+  useEffect(() => {
+    const timers = workspaceSyncTimersRef.current;
+    return () => {
+      Object.values(timers).forEach((timerId) => window.clearTimeout(timerId));
+    };
+  }, []);
+
   useEffect(() => {
     const handleOutside = (evt: globalThis.MouseEvent) => {
       if (dropdownRef.current && !dropdownRef.current.contains(evt.target as Node)) {
         setModelsMenuOpen(false);
       }
+      if (userMenuRef.current && !userMenuRef.current.contains(evt.target as Node)) {
+        setUserMenuOpen(false);
+      }
     };
     const handleKey = (evt: KeyboardEvent) => {
-      if (evt.key === 'Escape') setModelsMenuOpen(false);
+      if (evt.key === 'Escape') {
+        setModelsMenuOpen(false);
+        setUserMenuOpen(false);
+      }
     };
     document.addEventListener('mousedown', handleOutside);
     document.addEventListener('keydown', handleKey);
@@ -162,8 +294,27 @@ export default function App() {
     }
   };
 
+  const queueWorkspaceSync = useCallback(
+    (clientProfile: ClientDatasetProfile, intakeOverride?: string[]) => {
+      if (!canEditWorkspaces || !currentUser) return;
+      const clientId = clientProfile.id;
+      const existingTimer = workspaceSyncTimersRef.current[clientId];
+      if (existingTimer) {
+        window.clearTimeout(existingTimer);
+      }
+      workspaceSyncTimersRef.current[clientId] = window.setTimeout(() => {
+        const intake = intakeOverride ?? checkedIntakeRef.current[clientId] ?? [];
+        void saveSharedWorkspace(clientProfile, currentUser, intake).catch((err) => {
+          console.error('Workspace Firestore sync error:', err);
+        });
+      }, 900);
+    },
+    [canEditWorkspaces, currentUser]
+  );
+
   const handleUpdateClient = (updated: ClientDatasetProfile) => {
     setClients((prev) => prev.map((c) => (c.id === updated.id ? updated : c)));
+    queueWorkspaceSync(updated);
   };
 
   const handleAddClient = (newClient: ClientDatasetProfile) => {
@@ -173,52 +324,100 @@ export default function App() {
       ...prev,
       [newClient.id]: generateSyntheticDataset(newClient, 40),
     }));
+    queueWorkspaceSync(newClient, []);
   };
 
   const handleToggleIntakeItem = (clientId: string, itemId: string) => {
     setCheckedIntakeByClient((prev) => {
       const current = prev[clientId] || [];
       const exists = current.includes(itemId);
+      const nextList = exists ? current.filter((x) => x !== itemId) : [...current, itemId];
       const next = {
         ...prev,
-        [clientId]: exists ? current.filter((x) => x !== itemId) : [...current, itemId],
+        [clientId]: nextList,
       };
       try {
         localStorage.setItem('462_intake_readiness_v1', JSON.stringify(next));
       } catch {
         // ignore storage errors
       }
+      const targetClient = clients.find((c) => c.id === clientId);
+      if (targetClient) {
+        queueWorkspaceSync(targetClient, nextList);
+      }
       return next;
     });
   };
 
   const handleSetRecords = (rows: SyntheticRecord[], calibrateClient = false) => {
+    const normalized = normalizeRecords(rows as unknown[]);
+    const finalRows = normalized.length > 0 ? normalized : rows;
+
     setRecordsByClient((prev) => ({
       ...prev,
-      [activeClient.id]: rows,
+      [activeClient.id]: finalRows,
     }));
 
-    if (calibrateClient && rows.length > 0) {
+    if (calibrateClient && finalRows.length > 0) {
       const avgMonthlySpend =
-        rows.reduce((s, r) => s + r.monthlySpendUsd, 0) / rows.length;
-      const avgChurn = rows.reduce((s, r) => s + r.churnRiskPct, 0) / rows.length;
+        finalRows.reduce((s, r) => s + r.monthlySpendUsd, 0) / finalRows.length;
+      const avgChurn = finalRows.reduce((s, r) => s + r.churnRiskPct, 0) / finalRows.length;
       const newRet = Math.max(40, Math.min(96, +(100 - avgChurn).toFixed(1)));
       const newArpu = Math.max(20, Math.round(avgMonthlySpend * 12));
+      const derivedSegs = deriveSegmentsFromRecords(finalRows, newArpu, activeClient.segments);
       handleUpdateClient({
         ...activeClient,
         annualArpuUsd: newArpu,
         baseRetentionPct: newRet,
+        segments: derivedSegs.length > 0 ? derivedSegs : activeClient.segments,
         monteCarlo: {
           ...activeClient.monteCarlo,
           retBase: newRet,
           arancelM: +Math.max(0.05, newArpu / 1000).toFixed(2),
         },
         dataSourceTag: {
-          es: `DATASET CARGADO (N = ${rows.length} REGISTROS CALIBRADOS)`,
-          en: `LOADED DATASET (N = ${rows.length} CALIBRATED RECORDS)`,
+          es: `DATASET CARGADO (N = ${finalRows.length} REGISTROS CALIBRADOS)`,
+          en: `LOADED DATASET (N = ${finalRows.length} CALIBRATED RECORDS)`,
         },
       });
     }
+  };
+
+  const handleImportPackage = (rawJson: unknown) => {
+    const result = importUnifiedJsonPackage(rawJson, activeClient, clients, lang);
+    const { updatedClient, updatedRecords, importedModules, isNewClient } = result;
+
+    if (isNewClient) {
+      setClients((prev) => [...prev, updatedClient]);
+      setActiveClientId(updatedClient.id);
+    } else {
+      const targetExists = clients.some((c) => c.id === updatedClient.id);
+      if (targetExists) {
+        setClients((prev) =>
+          prev.map((c) => (c.id === updatedClient.id ? updatedClient : c))
+        );
+        setActiveClientId(updatedClient.id);
+      } else {
+        setClients((prev) =>
+          prev.map((c) => (c.id === activeClient.id ? updatedClient : c))
+        );
+      }
+    }
+
+    if (updatedRecords && updatedRecords.length > 0) {
+      setRecordsByClient((prev) => ({
+        ...prev,
+        [updatedClient.id]: updatedRecords,
+      }));
+    } else if (isNewClient) {
+      setRecordsByClient((prev) => ({
+        ...prev,
+        [updatedClient.id]: generateSyntheticDataset(updatedClient, 40),
+      }));
+    }
+
+    queueWorkspaceSync(updatedClient);
+    return importedModules;
   };
 
   const modelMenuItems: { route: PageRoute; label: string; desc: string }[] = [
@@ -309,6 +508,50 @@ export default function App() {
 
   const isModelRoute = modelMenuItems.some((m) => m.route === activePage);
 
+  if (!authReady || !currentUser || !accessStatus?.authorized) {
+    return (
+      <AuthGate
+        lang={lang}
+        theme={theme}
+        onSetLang={setLang}
+        onSetTheme={setTheme}
+        authReady={authReady}
+        user={currentUser}
+        accessStatus={accessStatus}
+        onRequestSubmitted={(req: AccessRequestRecord) => {
+          setAccessStatus((prev) => ({
+            authorized: prev?.authorized ?? false,
+            role: prev?.role ?? null,
+            isSuperAdmin: prev?.isSuperAdmin ?? false,
+            pendingRequest: req,
+          }));
+        }}
+        onRefreshAccess={async () => {
+          if (currentUser) {
+            await refreshAccessForUser(currentUser);
+          }
+        }}
+      />
+    );
+  }
+
+  const userDisplayInitial = (
+    currentUser.displayName ||
+    currentUser.email ||
+    'U'
+  )[0].toUpperCase();
+
+  const roleBadgeLabel =
+    accessStatus.role === 'admin'
+      ? 'ADMIN'
+      : accessStatus.role === 'analyst'
+        ? lang === 'es'
+          ? 'ANALISTA'
+          : 'ANALYST'
+        : lang === 'es'
+          ? 'LECTOR'
+          : 'VIEWER';
+
   return (
     <div>
       {/* Floating Interactive SVG Tooltip */}
@@ -381,6 +624,14 @@ export default function App() {
                 }}
               />
             </button>
+
+            <button
+              type="button"
+              className={`nav-route-btn ${activePage === 'general' ? 'active' : ''}`}
+              onClick={() => navigateTo('general')}
+            >
+              {lang === 'es' ? 'Análisis General' : 'General Analysis'}
+            </button>
           </nav>
 
           <div className="nav-actions">
@@ -420,6 +671,175 @@ export default function App() {
               >
                 EN
               </button>
+            </div>
+
+            <div ref={userMenuRef} style={{ position: 'relative', display: 'flex' }}>
+              <button
+                type="button"
+                className="segmented-toggle"
+                onClick={() => setUserMenuOpen((open) => !open)}
+                aria-expanded={userMenuOpen}
+                aria-haspopup="menu"
+                title={currentUser.email || ''}
+                style={{
+                  height: '100%',
+                  padding: '3px 10px 3px 6px',
+                  gap: '0.48rem',
+                  color: 'var(--text-white)',
+                  cursor: 'pointer',
+                }}
+              >
+                {currentUser.photoURL ? (
+                  <img
+                    src={currentUser.photoURL}
+                    alt={currentUser.displayName || 'Google User'}
+                    referrerPolicy="no-referrer"
+                    style={{
+                      width: '24px',
+                      height: '24px',
+                      borderRadius: '9999px',
+                      objectFit: 'cover',
+                      flexShrink: 0,
+                    }}
+                  />
+                ) : (
+                  <span
+                    className="font-mono-tech"
+                    style={{
+                      width: '24px',
+                      height: '24px',
+                      borderRadius: '9999px',
+                      background: 'var(--slate-2)',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      fontSize: '0.7rem',
+                      fontWeight: 700,
+                      flexShrink: 0,
+                    }}
+                  >
+                    {userDisplayInitial}
+                  </span>
+                )}
+                <span
+                  className="font-mono-tech"
+                  style={{
+                    fontSize: '0.7rem',
+                    fontWeight: 700,
+                    color: 'var(--text-silver)',
+                    letterSpacing: '0.06em',
+                  }}
+                >
+                  {roleBadgeLabel}
+                </span>
+                <ChevronDown size={12} style={{ color: 'var(--text-muted)' }} />
+              </button>
+
+              {userMenuOpen && (
+                <div
+                  role="menu"
+                  style={{
+                    position: 'absolute',
+                    right: 0,
+                    top: 'calc(100% + 8px)',
+                    width: '260px',
+                    background: 'var(--bg-card)',
+                    border: '1px solid var(--border-strong)',
+                    borderRadius: '10px',
+                    boxShadow: 'var(--shadow-elevated)',
+                    padding: '0.7rem',
+                    zIndex: 180,
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '0.5rem',
+                  }}
+                >
+                  <div
+                    style={{
+                      paddingBottom: '0.55rem',
+                      borderBottom: '1px solid var(--border-hairline)',
+                    }}
+                  >
+                    <div
+                      style={{
+                        fontSize: '0.82rem',
+                        fontWeight: 700,
+                        color: 'var(--text-white)',
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
+                        whiteSpace: 'nowrap',
+                      }}
+                    >
+                      {currentUser.displayName || currentUser.email}
+                    </div>
+                    <div
+                      className="font-mono-tech"
+                      style={{
+                        fontSize: '0.68rem',
+                        color: 'var(--text-silver)',
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
+                        whiteSpace: 'nowrap',
+                      }}
+                    >
+                      {currentUser.email}
+                    </div>
+                    <div
+                      className="font-mono-tech"
+                      style={{
+                        fontSize: '0.62rem',
+                        color: 'var(--text-muted)',
+                        marginTop: '0.2rem',
+                        letterSpacing: '0.06em',
+                      }}
+                    >
+                      {lang === 'es' ? `ROL: ${roleBadgeLabel}` : `ROLE: ${roleBadgeLabel}`}
+                    </div>
+                  </div>
+
+                  {accessStatus.role === 'admin' && (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      className="btn-outline"
+                      style={{
+                        width: '100%',
+                        justifyContent: 'flex-start',
+                        padding: '0.5rem 0.72rem',
+                        fontSize: '0.68rem',
+                      }}
+                      onClick={() => {
+                        setUserMenuOpen(false);
+                        setAccessModalOpen(true);
+                      }}
+                    >
+                      <ShieldCheck size={14} />
+                      <span>
+                        {lang === 'es' ? 'Administrar Accesos Google' : 'Manage Google Access'}
+                      </span>
+                    </button>
+                  )}
+
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className="btn-outline"
+                    style={{
+                      width: '100%',
+                      justifyContent: 'flex-start',
+                      padding: '0.5rem 0.72rem',
+                      fontSize: '0.68rem',
+                    }}
+                    onClick={() => {
+                      setUserMenuOpen(false);
+                      void signOutGoogle();
+                    }}
+                  >
+                    <LogOut size={14} />
+                    <span>{lang === 'es' ? 'Cerrar sesión' : 'Sign out'}</span>
+                  </button>
+                </div>
+              )}
             </div>
           </div>
         </div>
@@ -671,7 +1091,7 @@ export default function App() {
         <main className="page-shell">
           <div className="site-container">
             <div className="model-subnav-bar">
-              <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.55rem' }}>
+              <div className="model-subnav-tabs-row">
                 <button
                   type="button"
                   className="btn-outline"
@@ -727,9 +1147,18 @@ export default function App() {
                     ))}
                   </select>
                 </div>
+
+                <button
+                  type="button"
+                  className={`profile-btn ${activePage === 'general' ? 'active' : ''}`}
+                  style={{ padding: '0.42rem 0.85rem', fontSize: '0.68rem' }}
+                  onClick={() => navigateTo('general')}
+                >
+                  {lang === 'es' ? 'Análisis General' : 'General Analysis'}
+                </button>
               </div>
 
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem' }}>
+              <div className="model-subnav-client-row">
                 <label
                   htmlFor="active-client-select"
                   className="font-mono-tech"
@@ -740,7 +1169,7 @@ export default function App() {
                 <select
                   id="active-client-select"
                   className="quant-input"
-                  style={{ width: 'auto', minWidth: '215px', padding: '0.4rem 0.7rem', fontSize: '0.72rem' }}
+                  style={{ width: 'auto', minWidth: '240px', padding: '0.4rem 0.7rem', fontSize: '0.72rem' }}
                   value={activeClient.id}
                   onChange={(e) => handleSelectClient(e.target.value)}
                 >
@@ -753,6 +1182,17 @@ export default function App() {
               </div>
             </div>
           </div>
+
+          {activePage === 'general' && (
+            <GeneralAnalysisPage
+              lang={lang}
+              theme={theme}
+              activeClient={activeClient}
+              records={activeRecords}
+              checkedIntakeByClient={checkedIntakeByClient}
+              onNavigateModel={(route) => navigateTo(route)}
+            />
+          )}
 
           {activePage === 'data' && (
             <DataStudioPage
@@ -767,6 +1207,8 @@ export default function App() {
               onUpdateClient={handleUpdateClient}
               onAddClient={handleAddClient}
               onSetRecords={handleSetRecords}
+              onImportPackage={handleImportPackage}
+              onOpenGeneralReport={() => navigateTo('general')}
             />
           )}
 
@@ -779,6 +1221,7 @@ export default function App() {
               checkedIntakeByClient={checkedIntakeByClient}
               onToggleIntakeItem={handleToggleIntakeItem}
               onNavigateModel={(route) => navigateTo(route)}
+              onOpenGeneralReport={() => navigateTo('general')}
             />
           )}
 
@@ -787,7 +1230,9 @@ export default function App() {
               lang={lang}
               theme={theme}
               activeClient={activeClient}
+              records={activeRecords}
               onCalibrateFromRecords={(rows) => handleSetRecords(rows, true)}
+              onOpenGeneralReport={() => navigateTo('general')}
             />
           )}
 
@@ -798,6 +1243,7 @@ export default function App() {
               activeClient={activeClient}
               records={activeRecords}
               onCalibrateFromRecords={(rows) => handleSetRecords(rows, true)}
+              onOpenGeneralReport={() => navigateTo('general')}
             />
           )}
 
@@ -808,6 +1254,7 @@ export default function App() {
               activeClient={activeClient}
               records={activeRecords}
               onCalibrateFromRecords={(rows) => handleSetRecords(rows, true)}
+              onOpenGeneralReport={() => navigateTo('general')}
             />
           )}
 
@@ -818,6 +1265,7 @@ export default function App() {
               activeClient={activeClient}
               records={activeRecords}
               onCalibrateFromRecords={(rows) => handleSetRecords(rows, true)}
+              onOpenGeneralReport={() => navigateTo('general')}
             />
           )}
 
@@ -828,6 +1276,7 @@ export default function App() {
               activeClient={activeClient}
               records={activeRecords}
               onCalibrateFromRecords={(rows) => handleSetRecords(rows, true)}
+              onOpenGeneralReport={() => navigateTo('general')}
             />
           )}
 
@@ -838,6 +1287,7 @@ export default function App() {
               activeClient={activeClient}
               records={activeRecords}
               onCalibrateFromRecords={(rows) => handleSetRecords(rows, true)}
+              onOpenGeneralReport={() => navigateTo('general')}
             />
           )}
 
@@ -848,6 +1298,7 @@ export default function App() {
               activeClient={activeClient}
               records={activeRecords}
               onCalibrateFromRecords={(rows) => handleSetRecords(rows, true)}
+              onOpenGeneralReport={() => navigateTo('general')}
             />
           )}
 
@@ -862,6 +1313,7 @@ export default function App() {
               onCalibrateFromRecords={(rows) => handleSetRecords(rows, true)}
               onShowTooltip={showTooltip}
               onHideTooltip={hideTooltip}
+              onOpenGeneralReport={() => navigateTo('general')}
             />
           )}
         </main>
@@ -976,6 +1428,15 @@ export default function App() {
           </div>
         </div>
       </footer>
+
+      {accessStatus.role === 'admin' && (
+        <AccessControlModal
+          isOpen={accessModalOpen}
+          onClose={() => setAccessModalOpen(false)}
+          lang={lang}
+          currentUser={currentUser}
+        />
+      )}
     </div>
   );
 }
