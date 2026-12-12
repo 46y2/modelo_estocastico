@@ -190,13 +190,22 @@ export function NeuralEngineSection({
           ctx.fill();
         });
 
-        animId = requestAnimationFrame(animate);
+        if (!prefersReducedMotion) {
+          animId = requestAnimationFrame(animate);
+        }
       };
 
-      animId = requestAnimationFrame(animate);
+      const onResize = () => {
+        resize();
+        if (prefersReducedMotion) animate();
+      };
+      window.removeEventListener('resize', resize);
+      window.addEventListener('resize', onResize);
+
+      animate();
       return () => {
         cancelAnimationFrame(animId);
-        window.removeEventListener('resize', resize);
+        window.removeEventListener('resize', onResize);
       };
     };
 

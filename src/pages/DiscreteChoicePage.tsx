@@ -16,6 +16,7 @@ import {
   buildAnalysisGroups,
   type ScopeDimensionKey,
 } from '../utils/cohortDimensions';
+import { postCrmMessage } from '../utils/crmSync';
 
 interface DiscreteChoicePageProps {
   lang: Language;
@@ -508,9 +509,7 @@ export function DiscreteChoicePage({
   };
 
   const handleSendCrm = () => {
-    if (window.parent && window.parent !== window) {
-      window.parent.postMessage({ type: '46Y2_PREDICTIVE_MODEL_RESULT', payload: latestCrmPayload }, '*');
-    }
+    postCrmMessage('46Y2_PREDICTIVE_MODEL_RESULT', latestCrmPayload);
     window.dispatchEvent(new CustomEvent('discreteChoiceModelResult', { detail: latestCrmPayload }));
     setCrmStatusMsg(lang === 'es' ? 'Payload emitido al bus CRM' : 'Payload emitted to CRM bus');
     setCrmTimestamp(

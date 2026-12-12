@@ -19,6 +19,7 @@ import {
   getScopeDimensionTabs,
   type ScopeDimensionKey,
 } from '../utils/cohortDimensions';
+import { postCrmMessage } from '../utils/crmSync';
 
 interface BayesianPageProps {
   lang: Language;
@@ -456,9 +457,7 @@ export function BayesianPage({
   };
 
   const handleSendCrm = () => {
-    if (window.parent && window.parent !== window) {
-      window.parent.postMessage({ type: '46Y2_PREDICTIVE_MODEL_RESULT', payload: latestCrmPayload }, '*');
-    }
+    postCrmMessage('46Y2_PREDICTIVE_MODEL_RESULT', latestCrmPayload);
     window.dispatchEvent(new CustomEvent('bayesianModelResult', { detail: latestCrmPayload }));
     setCrmStatusMsg(lang === 'es' ? 'Payload emitido al bus CRM' : 'Payload emitted to CRM bus');
     setCrmTimestamp(

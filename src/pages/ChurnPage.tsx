@@ -104,7 +104,11 @@ function mapPoissonFromUniform(u: number, lambda: number) {
   return k;
 }
 
-const BASE_COHORT: SyntheticStudentDraw[] = (() => {
+let cachedBaseCohort: SyntheticStudentDraw[] | null = null;
+let cachedDefaultLogits: Float64Array | null = null;
+
+function getBaseCohort(): SyntheticStudentDraw[] {
+  if (cachedBaseCohort) return cachedBaseCohort;
   const rng = createRNG(42);
   const rows: SyntheticStudentDraw[] = new Array(N_COHORT);
 
@@ -145,8 +149,9 @@ const BASE_COHORT: SyntheticStudentDraw[] = (() => {
       noise: sampleNormal(rng, 0, 0.55),
     };
   }
+  cachedBaseCohort = rows;
   return rows;
-})();
+}
 
 function computeRawLogit(student: SyntheticStudentDraw, p: ChurnParams) {
   const entregasTarget = p.entregasPct / 100;
@@ -192,7 +197,19 @@ function computeRawLogit(student: SyntheticStudentDraw, p: ChurnParams) {
   };
 }
 
+function getBaseDefaultLogits(): Float64Array {
+  if (cachedDefaultLogits) return cachedDefaultLogits;
+  const cohort = getBaseCohort();
+  const arr = new Float64Array(N_COHORT);
+  for (let i = 0; i < N_COHORT; i++) {
+    arr[i] = computeRawLogit(cohort[i], DEFAULT_CHURN_PARAMS).logit;
+  }
+  cachedDefaultLogits = arr;
+  return arr;
+}
+
 function calibrateInterceptForTarget(targetSurvivalPct: number): number {
+  const defaultLogits = getBaseDefaultLogits();
   let low = -5.5;
   let high = 5.5;
   const targetChurn = Math.min(0.9, Math.max(0.05, 1 - targetSurvivalPct / 100));
@@ -200,8 +217,7 @@ function calibrateInterceptForTarget(targetSurvivalPct: number): number {
     const mid = 0.5 * (low + high);
     let sumProb = 0;
     for (let i = 0; i < N_COHORT; i++) {
-      const { logit } = computeRawLogit(BASE_COHORT[i], DEFAULT_CHURN_PARAMS);
-      sumProb += 1 / (1 + Math.exp(-(logit + mid)));
+      sumProb += 1 / (1 + Math.exp(-(defaultLogits[i] + mid)));
     }
     const meanChurn = sumProb / N_COHORT;
     if (meanChurn < targetChurn) low = mid;
@@ -339,8 +355,9 @@ export function ChurnPage({
     let sBimestre = 0;
     let sCarga = 0;
 
+    const baseCohort = getBaseCohort();
     for (let i = 0; i < N_COHORT; i++) {
-      const st = BASE_COHORT[i];
+      const st = baseCohort[i];
       if (params.financiamiento !== 'Todos' && st.financiamiento !== params.financiamiento) {
         continue;
       }

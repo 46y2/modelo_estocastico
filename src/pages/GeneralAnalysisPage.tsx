@@ -22,6 +22,7 @@ import {
   buildGeneralAnalysisMarkdown,
   computeCrossModelSynthesis,
 } from '../utils/crossModelSynthesis';
+import { postCrmMessage } from '../utils/crmSync';
 
 interface GeneralAnalysisPageProps {
   lang: Language;
@@ -153,11 +154,11 @@ export function GeneralAnalysisPage({
   };
 
   const handleEmitCrm = () => {
+    postCrmMessage('46Y2_GENERAL_EXECUTIVE_REPORT', crmPayload);
     try {
-      window.parent?.postMessage({ type: '46Y2_GENERAL_EXECUTIVE_REPORT', payload: crmPayload }, '*');
       window.dispatchEvent(new CustomEvent('46Y2_GENERAL_EXECUTIVE_REPORT', { detail: crmPayload }));
     } catch {
-      // ignore cross-frame restriction
+      // ignore event dispatch errors
     }
     setCrmStatusMsg(
       lang === 'es'

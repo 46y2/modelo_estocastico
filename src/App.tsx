@@ -80,6 +80,30 @@ interface TooltipState {
   value: string;
 }
 
+const VALID_PAGE_ROUTES: ReadonlySet<PageRoute> = new Set<PageRoute>([
+  'landing',
+  'data',
+  'process',
+  'general',
+  'montecarlo',
+  'benefits',
+  'segmentation',
+  'churn',
+  'cohorts',
+  'markov',
+  'discrete',
+  'queueing',
+  'bayesian',
+  'ebitda',
+]);
+
+function parseRouteFromHash(hash: string): PageRoute | null {
+  if (!hash || hash === '#' || hash === '#/') return 'landing';
+  if (!hash.startsWith('#/')) return null;
+  const candidate = hash.slice(2).split(/[?#]/)[0] as PageRoute;
+  return VALID_PAGE_ROUTES.has(candidate) ? candidate : null;
+}
+
 const pillarToRoute: Record<string, PageRoute> = {
   '01': 'ebitda',
   '02': 'montecarlo',
@@ -99,7 +123,9 @@ export default function App() {
       return 'dark';
     }
   });
-  const [activePage, setActivePage] = useState<PageRoute>('landing');
+  const [activePage, setActivePage] = useState<PageRoute>(() =>
+    typeof window !== 'undefined' ? (parseRouteFromHash(window.location.hash) ?? 'landing') : 'landing'
+  );
   const [clients, setClients] = useState<ClientDatasetProfile[]>(clientPresets);
   const [activeClientId, setActiveClientId] = useState<string>(clientPresets[0].id);
   const [recordsByClient, setRecordsByClient] = useState<Record<string, SyntheticRecord[]>>(() => ({
@@ -282,10 +308,28 @@ export default function App() {
     };
   }, []);
 
+  useEffect(() => {
+    const onHashChange = () => {
+      const parsed = parseRouteFromHash(window.location.hash);
+      if (parsed) {
+        setActivePage(parsed);
+        setModelsMenuOpen(false);
+        setMobileMenuOpen(false);
+        window.scrollTo({ top: 0, behavior: 'auto' });
+      }
+    };
+    window.addEventListener('hashchange', onHashChange);
+    return () => window.removeEventListener('hashchange', onHashChange);
+  }, []);
+
   const navigateTo = useCallback((route: PageRoute) => {
     setActivePage(route);
     setModelsMenuOpen(false);
     setMobileMenuOpen(false);
+    const nextHash = route === 'landing' ? '#/' : `#/${route}`;
+    if (window.location.hash !== nextHash) {
+      window.location.hash = nextHash;
+    }
     window.scrollTo({ top: 0, behavior: 'auto' });
   }, []);
 

@@ -17,6 +17,7 @@ import {
   pipelineSteps,
   reportSections,
 } from '../data/processArchitectureData';
+import { postCrmMessage } from '../utils/crmSync';
 
 interface ProcessBlueprintPageProps {
   lang: Language;
@@ -145,9 +146,7 @@ export function ProcessBlueprintPage({
   };
 
   const handleSendCrm = () => {
-    if (window.parent && window.parent !== window) {
-      window.parent.postMessage({ type: '46Y2_PROCESS_BLUEPRINT_SYNC', payload: latestCrmPayload }, '*');
-    }
+    postCrmMessage('46Y2_PROCESS_BLUEPRINT_SYNC', latestCrmPayload);
     window.dispatchEvent(new CustomEvent('processBlueprintSync', { detail: latestCrmPayload }));
     setCrmStatusMsg(lang === 'es' ? 'Blueprint sincronizado con CRM' : 'Blueprint synced to CRM');
     setCrmTimestamp(
