@@ -131,10 +131,10 @@ export function ScopeFilterBar({
           }}
         >
           {selectedGroup
-            ? `${selectedGroup.name} · ${selectedGroup.sharePct}% (${selectedGroup.usersCount.toLocaleString()} ${activeClient.monteCarlo.unitLabel}) · Ret ${selectedGroup.baseRetentionPct}%`
+            ? `${selectedGroup.name} · ${selectedGroup.sharePct}% (N=${selectedGroup.usersCount.toLocaleString()} ${activeClient.monteCarlo.unitLabel}) · Ret ${selectedGroup.baseRetentionPct}%`
             : scopeDim !== 'all'
-              ? `${activeDimMeta?.shortLabel || ''}: ${activeGroups.length} ${lang === 'es' ? 'grupos' : 'groups'} · 100%`
-              : `${lang === 'es' ? 'Base Total' : 'Full Base'} · ${activeClient.activeUsers.toLocaleString()} ${activeClient.monteCarlo.unitLabel} · Ret ${activeClient.baseRetentionPct.toFixed(1)}%`}
+              ? `${activeDimMeta?.shortLabel || ''}: ${activeGroups.length} ${lang === 'es' ? 'grupos' : 'groups'} · N=${activeClient.activeUsers.toLocaleString()}`
+              : `${lang === 'es' ? 'Base Total' : 'Full Base'} · N=${activeClient.activeUsers.toLocaleString()} ${activeClient.monteCarlo.unitLabel} · n=${records.length.toLocaleString()} · Ret ${activeClient.baseRetentionPct.toFixed(1)}%`}
         </span>
       </div>
 

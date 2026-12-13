@@ -2,7 +2,12 @@ import { useEffect, useMemo, useState } from 'react';
 import { ExpandableCard } from '../components/ExpandableCard';
 import { ReportHeader } from '../components/ReportHeader';
 import { ScopeFilterBar } from '../components/ScopeFilterBar';
-import { TablePagination, useTablePagination } from '../components/TablePagination';
+import {
+  SortableTh,
+  TablePagination,
+  useTablePagination,
+  useTableSort,
+} from '../components/TablePagination';
 import {
   formatMonteCarloMoney,
   type ClientDatasetProfile,
@@ -77,10 +82,27 @@ export function GeneralAnalysisPage({
     () => computeCrossModelSynthesis(scopedClient, scopedRecords, checkedIds, lang),
     [scopedClient, scopedRecords, checkedIds, lang]
   );
-  const matrixPag = useTablePagination(
+  const matrixSortAccessors = useMemo(
+    () => ({
+      code: (r: (typeof report.matrixRows)[number]) => r.code,
+      name: (r: (typeof report.matrixRows)[number]) => r.name,
+      metric: (r: (typeof report.matrixRows)[number]) => r.keyMetricLabel,
+      output: (r: (typeof report.matrixRows)[number]) => r.keyMetricValue,
+      baseline: (r: (typeof report.matrixRows)[number]) => r.baselineCompare,
+      note: (r: (typeof report.matrixRows)[number]) => r.impactNote,
+      status: (r: (typeof report.matrixRows)[number]) => r.status,
+    }),
+    []
+  );
+  const { sortedItems: sortedMatrix, sort: matrixSort } = useTableSort(
     report.matrixRows,
-    10,
+    matrixSortAccessors,
     `${activeClient.id}-${scopeDim}-${scopeGroupId}`
+  );
+  const matrixPag = useTablePagination(
+    sortedMatrix,
+    10,
+    `${activeClient.id}-${scopeDim}-${scopeGroupId}-${matrixSort.key}-${matrixSort.dir}`
   );
 
   const isLight = theme === 'light';
@@ -185,8 +207,8 @@ export function GeneralAnalysisPage({
         title={`${lang === 'es' ? 'ANÁLISIS GENERAL Y PROPUESTA DE VALOR' : 'GENERAL ANALYSIS & VALUE PROPOSAL'} · ${report.clientShortName}`}
         description={
           lang === 'es'
-            ? `Consolidación cuantitativa transversal de los 10 modelos · ${selectedScopeGroup ? `Filtro: ${selectedScopeGroup.name} (${selectedScopeGroup.sharePct}%) · ` : ''}Muestra N=${scopedRecords.length}/${records.length} · Madurez datos ${report.readinessPct}%.`
-            : `Cross-model quantitative consolidation across all 10 models · ${selectedScopeGroup ? `Scope: ${selectedScopeGroup.name} (${selectedScopeGroup.sharePct}%) · ` : ''}Sample N=${scopedRecords.length}/${records.length} · Data readiness ${report.readinessPct}%.`
+            ? `Consolidación cuantitativa transversal de los 10 modelos · ${selectedScopeGroup ? `Filtro: ${selectedScopeGroup.name} (${selectedScopeGroup.sharePct}%) · ` : ''}Universo N=${activeClient.activeUsers.toLocaleString()} · Muestra n=${scopedRecords.length.toLocaleString()}/${records.length.toLocaleString()} · Madurez datos ${report.readinessPct}%.`
+            : `Cross-model quantitative consolidation across all 10 models · ${selectedScopeGroup ? `Scope: ${selectedScopeGroup.name} (${selectedScopeGroup.sharePct}%) · ` : ''}Population N=${activeClient.activeUsers.toLocaleString()} · Sample n=${scopedRecords.length.toLocaleString()}/${records.length.toLocaleString()} · Data readiness ${report.readinessPct}%.`
         }
         actions={
           <>
@@ -345,7 +367,7 @@ export function GeneralAnalysisPage({
               {lang === 'es' ? 'Muestra Activa & Madurez' : 'Sample & Readiness'}
             </span>
             <span className="font-mono-tech" style={{ fontSize: '0.86rem', fontWeight: 700, color: 'var(--text-white)' }}>
-              N={records.length} · {report.readinessPct}%
+              n={records.length.toLocaleString()} · {report.readinessPct}%
             </span>
           </div>
 
@@ -383,13 +405,25 @@ export function GeneralAnalysisPage({
           <table className="tech-table">
             <thead>
               <tr>
-                <th>#</th>
-                <th>{lang === 'es' ? 'Modelo' : 'Model'}</th>
-                <th>{lang === 'es' ? 'Indicador Clave' : 'Key Metric'}</th>
-                <th style={{ textAlign: 'right' }}>{lang === 'es' ? 'Resultado' : 'Output'}</th>
-                <th>{lang === 'es' ? 'Línea Base / Referencia' : 'Baseline / Reference'}</th>
-                <th>{lang === 'es' ? 'Hallazgo Cruzado' : 'Cross-Model Note'}</th>
-                <th>{lang === 'es' ? 'Estado' : 'Status'}</th>
+                <SortableTh sortKey="code" sort={matrixSort}>#</SortableTh>
+                <SortableTh sortKey="name" sort={matrixSort}>
+                  {lang === 'es' ? 'Modelo' : 'Model'}
+                </SortableTh>
+                <SortableTh sortKey="metric" sort={matrixSort}>
+                  {lang === 'es' ? 'Indicador Clave' : 'Key Metric'}
+                </SortableTh>
+                <SortableTh sortKey="output" sort={matrixSort} align="right">
+                  {lang === 'es' ? 'Resultado' : 'Output'}
+                </SortableTh>
+                <SortableTh sortKey="baseline" sort={matrixSort}>
+                  {lang === 'es' ? 'Línea Base / Ref.' : 'Baseline / Ref.'}
+                </SortableTh>
+                <SortableTh sortKey="note" sort={matrixSort}>
+                  {lang === 'es' ? 'Hallazgo Cruzado' : 'Cross-Model Note'}
+                </SortableTh>
+                <SortableTh sortKey="status" sort={matrixSort}>
+                  {lang === 'es' ? 'Estado' : 'Status'}
+                </SortableTh>
                 <th style={{ textAlign: 'right' }}>{lang === 'es' ? 'Ir' : 'Open'}</th>
               </tr>
             </thead>

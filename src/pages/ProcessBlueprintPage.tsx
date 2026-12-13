@@ -2,7 +2,12 @@ import { useEffect, useMemo, useState } from 'react';
 import { ExpandableCard } from '../components/ExpandableCard';
 import { ReportHeader } from '../components/ReportHeader';
 import { SimulationDiagnosis } from '../components/SimulationDiagnosis';
-import { TablePagination, useTablePagination } from '../components/TablePagination';
+import {
+  SortableTh,
+  TablePagination,
+  useTablePagination,
+  useTableSort,
+} from '../components/TablePagination';
 import {
   type ClientDatasetProfile,
   type IndustryKey,
@@ -10,6 +15,10 @@ import {
   type SyntheticRecord,
   type ThemeMode,
 } from '../data/advisoryData';
+import {
+  buildInitialChecklistState,
+  summarizeParameterChecklist,
+} from '../data/parameterChecklistSchema';
 import {
   buildExecutiveReportMarkdown,
   industryIntakeSpecs,
@@ -26,7 +35,7 @@ interface ProcessBlueprintPageProps {
   records: SyntheticRecord[];
   checkedIntakeByClient: Record<string, string[]>;
   onToggleIntakeItem: (clientId: string, itemId: string) => void;
-  onNavigateModel: (route: ModelRouteRef | 'data') => void;
+  onNavigateModel: (route: ModelRouteRef | 'data' | 'parameters') => void;
   onOpenGeneralReport?: () => void;
 }
 
@@ -68,10 +77,35 @@ export function ProcessBlueprintPage({
   };
 
   const activeStep = pipelineSteps[selectedStepIdx] || pipelineSteps[0];
+  const parameterSummary = useMemo(() => {
+    const init = buildInitialChecklistState(activeClient, records.length);
+    return summarizeParameterChecklist(init.meta);
+  }, [activeClient, records.length]);
   const activeSpec = industryIntakeSpecs[previewIndustry];
-  const intakePag = useTablePagination(activeSpec.requirements, 5, previewIndustry);
   const clientSpec = industryIntakeSpecs[activeClient.industry];
   const checkedForClient = checkedIntakeByClient[activeClient.id] || [];
+  const intakeSortAccessors = useMemo(
+    () => ({
+      ok: (req: (typeof activeSpec.requirements)[number]) =>
+        previewIndustry === activeClient.industry && checkedForClient.includes(req.id),
+      tier: (req: (typeof activeSpec.requirements)[number]) => req.categoryLabel[lang],
+      field: (req: (typeof activeSpec.requirements)[number]) => req.fieldName[lang],
+      source: (req: (typeof activeSpec.requirements)[number]) => req.sourceSystem[lang],
+      models: (req: (typeof activeSpec.requirements)[number]) => req.feedsModels[lang],
+      fallback: (req: (typeof activeSpec.requirements)[number]) => req.assumptionFallback[lang],
+    }),
+    [previewIndustry, activeClient.industry, checkedForClient, lang]
+  );
+  const { sortedItems: sortedIntake, sort: intakeSort } = useTableSort(
+    activeSpec.requirements,
+    intakeSortAccessors,
+    previewIndustry
+  );
+  const intakePag = useTablePagination(
+    sortedIntake,
+    5,
+    `${previewIndustry}-${intakeSort.key}-${intakeSort.dir}`
+  );
   const checkedCount = clientSpec.requirements.filter((r) =>
     checkedForClient.includes(r.id)
   ).length;
@@ -457,10 +491,23 @@ export function ProcessBlueprintPage({
             <strong style={{ color: 'var(--text-white)' }}>{activeSpec.title[lang]}</strong>
             <span style={{ color: 'var(--text-muted)', marginLeft: '0.65rem' }}>
               {lang === 'es' ? 'Unidad:' : 'Time unit:'} {activeSpec.timeUnit[lang]} ·{' '}
-              {lang === 'es' ? 'Foco:' : 'Focus:'} {activeSpec.criticalMetrics[lang]}
+              {lang === 'es' ? 'Foco:' : 'Focus:'} {activeSpec.criticalMetrics[lang]} ·{' '}
+              <strong style={{ color: parameterSummary.readinessPct >= 75 ? emeraldColor : 'var(--coral)' }}>
+                {lang === 'es'
+                  ? `Checklist Parámetros: ${parameterSummary.verifiedCount}/${parameterSummary.totalCount} (${parameterSummary.readinessPct}%)`
+                  : `Parameters Checklist: ${parameterSummary.verifiedCount}/${parameterSummary.totalCount} (${parameterSummary.readinessPct}%)`}
+              </strong>
             </span>
           </div>
           <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+            <button
+              type="button"
+              className="btn-primary"
+              style={{ padding: '0.38rem 0.78rem', fontSize: '0.66rem' }}
+              onClick={() => onNavigateModel('parameters')}
+            >
+              {lang === 'es' ? 'Abrir Parámetros y Variables →' : 'Open Parameters & Variables →'}
+            </button>
             <button
               type="button"
               className="btn-outline"
@@ -484,14 +531,24 @@ export function ProcessBlueprintPage({
           <table className="tech-table">
             <thead>
               <tr>
-                <th style={{ width: '44px', textAlign: 'center' }}>
-                  {lang === 'es' ? 'OK' : 'OK'}
-                </th>
-                <th>{lang === 'es' ? 'Tipo de Insumo' : 'Input Tier'}</th>
-                <th>{lang === 'es' ? 'Información Requerida' : 'Required Data'}</th>
-                <th>{lang === 'es' ? 'Sistema / Fuente' : 'Source System'}</th>
-                <th>{lang === 'es' ? 'Modelos que Alimenta' : 'Feeds Models'}</th>
-                <th>{lang === 'es' ? 'Respaldo Pre-Campo [Mín, Moda, Máx]' : 'Pre-Field Fallback'}</th>
+                <SortableTh sortKey="ok" sort={intakeSort} align="center" style={{ width: '44px' }}>
+                  OK
+                </SortableTh>
+                <SortableTh sortKey="tier" sort={intakeSort}>
+                  {lang === 'es' ? 'Tipo de Insumo' : 'Input Tier'}
+                </SortableTh>
+                <SortableTh sortKey="field" sort={intakeSort}>
+                  {lang === 'es' ? 'Información Requerida' : 'Required Data'}
+                </SortableTh>
+                <SortableTh sortKey="source" sort={intakeSort}>
+                  {lang === 'es' ? 'Sistema / Fuente' : 'Source System'}
+                </SortableTh>
+                <SortableTh sortKey="models" sort={intakeSort}>
+                  {lang === 'es' ? 'Modelos que Alimenta' : 'Feeds Models'}
+                </SortableTh>
+                <SortableTh sortKey="fallback" sort={intakeSort}>
+                  {lang === 'es' ? 'Respaldo Pre-Campo' : 'Pre-Field Fallback'}
+                </SortableTh>
               </tr>
             </thead>
             <tbody>
@@ -525,15 +582,15 @@ export function ProcessBlueprintPage({
                         style={{ accentColor: 'var(--coral)', cursor: isSameIndustry ? 'pointer' : 'not-allowed' }}
                       />
                     </td>
-                    <td className="font-mono-tech" style={{ fontSize: '0.7rem', color: tierColor, fontWeight: 700 }}>
+                    <td className="font-mono-tech" style={{ fontSize: '0.68rem', color: tierColor, fontWeight: 700 }}>
                       {req.categoryLabel[lang]}
                     </td>
-                    <td style={{ fontWeight: 600, minWidth: '210px' }}>{req.fieldName[lang]}</td>
+                    <td style={{ fontWeight: 600 }}>{req.fieldName[lang]}</td>
                     <td style={{ color: 'var(--text-silver)' }}>{req.sourceSystem[lang]}</td>
-                    <td className="font-mono-tech" style={{ fontSize: '0.7rem', color: 'var(--text-silver)' }}>
+                    <td className="font-mono-tech" style={{ fontSize: '0.68rem', color: 'var(--text-silver)' }}>
                       {req.feedsModels[lang]}
                     </td>
-                    <td style={{ fontSize: '0.74rem', color: 'var(--text-muted)', minWidth: '210px' }}>
+                    <td style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>
                       {req.assumptionFallback[lang]}
                     </td>
                   </tr>
@@ -725,8 +782,8 @@ export function ProcessBlueprintPage({
         verdictTone={readinessPct >= 75 ? 'emerald' : 'coral'}
         executiveSummary={
           lang === 'es'
-            ? `El encadenamiento metodológico para ${activeClient.clientName.split('·')[0].trim()} cubre 6 pasos secuenciales sobre unidad temporal "${clientSpec.timeUnit.es}" con ${readinessPct}% de insumos confirmados (${checkedCount}/${clientSpec.requirements.length}) y muestra N=${records.length}.`
-            : `The 6-step modeling workflow for ${activeClient.clientName.split('·')[0].trim()} runs on "${clientSpec.timeUnit.en}" granularity with ${readinessPct}% verified inputs and sample N=${records.length}.`
+            ? `El encadenamiento metodológico para ${activeClient.clientName.split('·')[0].trim()} cubre 6 pasos secuenciales sobre unidad temporal "${clientSpec.timeUnit.es}" (universo N=${activeClient.activeUsers.toLocaleString()}) con ${readinessPct}% de insumos confirmados (${checkedCount}/${clientSpec.requirements.length}) y muestra n=${records.length.toLocaleString()}.`
+            : `The 6-step modeling workflow for ${activeClient.clientName.split('·')[0].trim()} runs on "${clientSpec.timeUnit.en}" granularity (population N=${activeClient.activeUsers.toLocaleString()}) with ${readinessPct}% verified inputs and sample n=${records.length.toLocaleString()}.`
         }
         assumptions={[
           {
@@ -742,8 +799,8 @@ export function ProcessBlueprintPage({
             value: `${reportSections.length} ${lang === 'es' ? 'secciones' : 'sections'}`,
           },
           {
-            label: lang === 'es' ? 'Muestra Activa' : 'Active Sample',
-            value: `N=${records.length}`,
+            label: lang === 'es' ? 'Población / Muestra' : 'Population / Sample',
+            value: `N=${activeClient.activeUsers.toLocaleString()} · n=${records.length.toLocaleString()}`,
           },
         ]}
         resultsSummary={[

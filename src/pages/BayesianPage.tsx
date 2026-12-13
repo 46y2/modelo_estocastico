@@ -3,7 +3,7 @@ import { ExpandableCard } from '../components/ExpandableCard';
 import { ReportHeader } from '../components/ReportHeader';
 import { ScopeFilterBar } from '../components/ScopeFilterBar';
 import { SimulationDiagnosis } from '../components/SimulationDiagnosis';
-import { TablePagination, useTablePagination } from '../components/TablePagination';
+import { SortableTh, TablePagination, useTablePagination, useTableSort } from '../components/TablePagination';
 import {
   type ClientDatasetProfile,
   type Language,
@@ -398,10 +398,26 @@ export function BayesianPage({
     };
   }, [metricDefaults, metricKey, sampleN, priorStrength, tauHetero, segmentsMeta, priorMean, obsMean, focusGroupId]);
 
-  const segRowsPag = useTablePagination(
+  const segRowsAccessors = useMemo(
+    () => ({
+      name: (r: (typeof bayesianStats.segRows)[number]) => r.name,
+      segPrior: (r: (typeof bayesianStats.segRows)[number]) => r.segPrior,
+      segObs: (r: (typeof bayesianStats.segRows)[number]) => r.segObs,
+      segN: (r: (typeof bayesianStats.segRows)[number]) => r.segN,
+      segPost: (r: (typeof bayesianStats.segRows)[number]) => r.segPost,
+      icLow: (r: (typeof bayesianStats.segRows)[number]) => r.icLow,
+    }),
+    []
+  );
+  const { sortedItems: sortedSegRows, sort: segRowsSort } = useTableSort(
     bayesianStats.segRows,
-    5,
+    segRowsAccessors,
     `${activeClient.id}-${metricKey}-${poolDim}`
+  );
+  const segRowsPag = useTablePagination(
+    sortedSegRows,
+    5,
+    `${activeClient.id}-${metricKey}-${poolDim}-${segRowsSort.key}-${segRowsSort.dir}`
   );
 
   const latestCrmPayload = useMemo(
@@ -1250,12 +1266,24 @@ export function BayesianPage({
               <table className="tech-table">
                 <thead>
                   <tr>
-                    <th>{lang === 'es' ? 'Segmento' : 'Segment'}</th>
-                    <th style={{ textAlign: 'right' }}>Prior</th>
-                    <th style={{ textAlign: 'right' }}>{lang === 'es' ? 'Obs. Campo' : 'Field Obs.'}</th>
-                    <th style={{ textAlign: 'right' }}>n Seg.</th>
-                    <th style={{ textAlign: 'right' }}>Posterior</th>
-                    <th style={{ textAlign: 'right' }}>IC 95%</th>
+                    <SortableTh sortKey="name" sort={segRowsSort}>
+                      {lang === 'es' ? 'Segmento' : 'Segment'}
+                    </SortableTh>
+                    <SortableTh sortKey="segPrior" sort={segRowsSort} align="right">
+                      Prior
+                    </SortableTh>
+                    <SortableTh sortKey="segObs" sort={segRowsSort} align="right">
+                      {lang === 'es' ? 'Obs. Campo' : 'Field Obs.'}
+                    </SortableTh>
+                    <SortableTh sortKey="segN" sort={segRowsSort} align="right">
+                      n Seg.
+                    </SortableTh>
+                    <SortableTh sortKey="segPost" sort={segRowsSort} align="right">
+                      Posterior
+                    </SortableTh>
+                    <SortableTh sortKey="icLow" sort={segRowsSort} align="right">
+                      IC 95%
+                    </SortableTh>
                   </tr>
                 </thead>
                 <tbody>

@@ -79,7 +79,8 @@ export function resolveActivePackageInfo(
     const lines: string[] = [
       `${lang === 'es' ? 'Paquete activo' : 'Active package'}: ${pkg.name}${pkg.version ? ` (${pkg.version})` : ''}`,
       `${lang === 'es' ? 'Origen' : 'Source'}: ${sourceBadge}${pkg.fileName && pkg.fileName !== pkg.name ? ` · ${pkg.fileName}` : ''}`,
-      `${lang === 'es' ? 'Registros activos' : 'Active records'}: N=${recordCount}`,
+      `${lang === 'es' ? 'Población total' : 'Total population'}: N=${client.activeUsers.toLocaleString()} ${client.monteCarlo.unitLabel}`,
+      `${lang === 'es' ? 'Muestra de calibración' : 'Calibration sample'}: n=${recordCount.toLocaleString()}`,
     ];
     if (fullTimeLabel) {
       lines.push(`${lang === 'es' ? 'Cargado' : 'Loaded'}: ${fullTimeLabel}`);
@@ -113,7 +114,8 @@ export function resolveActivePackageInfo(
     tooltip: [
       `${lang === 'es' ? 'Paquete activo' : 'Active package'}: ${defaultName}`,
       `${lang === 'es' ? 'Origen' : 'Source'}: ${client.dataSourceTag[lang]}`,
-      `${lang === 'es' ? 'Registros activos' : 'Active records'}: N=${recordCount}`,
+      `${lang === 'es' ? 'Población total' : 'Total population'}: N=${client.activeUsers.toLocaleString()} ${client.monteCarlo.unitLabel}`,
+      `${lang === 'es' ? 'Muestra de calibración' : 'Calibration sample'}: n=${recordCount.toLocaleString()}`,
     ].join('\n'),
   };
 }

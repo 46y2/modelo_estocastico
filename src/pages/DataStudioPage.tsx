@@ -9,10 +9,16 @@ import {
 import { ReportHeader } from '../components/ReportHeader';
 import { ScopeFilterBar } from '../components/ScopeFilterBar';
 import { SimulationDiagnosis } from '../components/SimulationDiagnosis';
-import { TablePagination, useTablePagination } from '../components/TablePagination';
+import {
+  SortableTh,
+  TablePagination,
+  useTablePagination,
+  useTableSort,
+} from '../components/TablePagination';
 import {
   type ClientDatasetProfile,
   clientPresets,
+  computeDefaultSampleSize,
   type DataPackageSourceType,
   type IndustryKey,
   type Language,
@@ -20,6 +26,10 @@ import {
   recordsToCsv,
   type SyntheticRecord,
 } from '../data/advisoryData';
+import {
+  buildInitialChecklistState,
+  summarizeParameterChecklist,
+} from '../data/parameterChecklistSchema';
 import { industryIntakeSpecs } from '../data/processArchitectureData';
 import {
   type AnalysisGroupItem,
@@ -34,8 +44,7 @@ interface DataStudioPageProps {
   clients: ClientDatasetProfile[];
   activeClient: ClientDatasetProfile;
   records: SyntheticRecord[];
-  checkedIntakeByClient: Record<string, string[]>;
-  onToggleIntakeItem: (clientId: string, itemId: string) => void;
+  onOpenParameters: () => void;
   onOpenProcessBlueprint: () => void;
   onSelectClient: (clientId: string) => void;
   onUpdateClient: (updated: ClientDatasetProfile) => void;
@@ -59,8 +68,7 @@ export function DataStudioPage({
   clients,
   activeClient,
   records,
-  checkedIntakeByClient,
-  onToggleIntakeItem,
+  onOpenParameters,
   onOpenProcessBlueprint,
   onSelectClient,
   onAddClient,
@@ -107,13 +115,37 @@ export function DataStudioPage({
     [records, selectedScopeGroup, activeClient]
   );
 
-  const recordsPag = useTablePagination(
-    filteredRecords,
-    10,
-    `${activeClient.id}-${scopeDim}-${scopeGroupId}-${filteredRecords.length}`
+  const recordsSortAccessors = useMemo(
+    () => ({
+      recordId: (r: SyntheticRecord) => r.recordId,
+      segment: (r: SyntheticRecord) => r.segment,
+      carrera: (r: SyntheticRecord) => `${r.carrera || ''} ${r.area || ''}`,
+      nivel: (r: SyntheticRecord) => `${r.nivel || ''} ${r.modalidad || ''}`,
+      tenureMonths: (r: SyntheticRecord) => r.tenureMonths,
+      monthlySpendUsd: (r: SyntheticRecord) => r.monthlySpendUsd,
+      engagementIdx: (r: SyntheticRecord) => r.engagementIdx,
+      belongingIdx: (r: SyntheticRecord) => r.belongingIdx,
+      churnRiskPct: (r: SyntheticRecord) => r.churnRiskPct,
+      status: (r: SyntheticRecord) => r.status,
+    }),
+    []
   );
+  const { sortedItems: sortedRecords, sort: recordsSort } = useTableSort(
+    filteredRecords,
+    recordsSortAccessors,
+    `${activeClient.id}-${scopeDim}-${scopeGroupId}`
+  );
+  const recordsPag = useTablePagination(
+    sortedRecords,
+    10,
+    `${activeClient.id}-${scopeDim}-${scopeGroupId}-${filteredRecords.length}-${recordsSort.key}-${recordsSort.dir}`
+  );
+
   const activeSpec = industryIntakeSpecs[activeClient.industry];
-  const intakePag = useTablePagination(activeSpec.requirements, 5, activeClient.industry);
+  const parameterSummary = useMemo(() => {
+    const init = buildInitialChecklistState(activeClient, records.length);
+    return summarizeParameterChecklist(init.meta);
+  }, [activeClient, records.length]);
 
   const handleDownloadCsv = () => {
     const csv = recordsToCsv(records);
@@ -232,7 +264,7 @@ export function DataStudioPage({
         name: `${newClientName.trim()} · Base`,
         sourceType: 'custom_client',
         loadedAt: new Date().toISOString(),
-        recordCount: 40,
+        recordCount: computeDefaultSampleSize(template.activeUsers),
       },
     };
     onAddClient(created);
@@ -261,8 +293,8 @@ export function DataStudioPage({
         title={`${lang === 'es' ? 'DATOS DE CLIENTES Y CALIBRACIÓN' : 'CLIENT DATA & CALIBRATION STUDIO'} · ${activeClient.clientName.split('·')[0].split('—')[0].trim()}`}
         description={`${activeClient.industryLabel[lang].toUpperCase()} · ${activeClient.dataSourceTag[lang]} · ${
           lang === 'es'
-            ? `Generación sintética, carga CSV/JSON y calibración transversal de modelos · Muestra N=${records.length}.`
-            : `Synthetic generation, CSV/JSON upload & cross-model calibration · Sample N=${records.length}.`
+            ? `Universo N=${activeClient.activeUsers.toLocaleString()} ${activeClient.monteCarlo.unitLabel} · Muestra de calibración n=${records.length.toLocaleString()} (±${computeSamplingStats(records.length, activeClient.activeUsers).me95Pct.toFixed(1)}%).`
+            : `Population N=${activeClient.activeUsers.toLocaleString()} ${activeClient.monteCarlo.unitLabel} · Calibration sample n=${records.length.toLocaleString()} (±${computeSamplingStats(records.length, activeClient.activeUsers).me95Pct.toFixed(1)}%).`
         }`}
         actions={
           <>
@@ -427,15 +459,22 @@ export function DataStudioPage({
           <div className="model-kpis-row">
             <div className="kpi-tile">
               <div className="kpi-tile-lbl">
-                {lang === 'es' ? 'REGISTROS EN VISTA' : 'RECORDS IN VIEW'}
+                {lang === 'es' ? 'POBLACIÓN EN ANÁLISIS (N)' : 'POPULATION IN SCOPE (N)'}
               </div>
-              <div className="kpi-tile-val">{filteredRecords.length}</div>
+              <div className="kpi-tile-val">
+                {(selectedScopeGroup
+                  ? selectedScopeGroup.usersCount
+                  : activeClient.activeUsers
+                ).toLocaleString()}
+              </div>
               <div className="kpi-tile-sub">
                 {selectedScopeGroup
-                  ? `${selectedScopeGroup.name} (${records.length} total)`
+                  ? lang === 'es'
+                    ? `${selectedScopeGroup.sharePct}% del universo · Muestra n=${filteredRecords.length.toLocaleString()}/${records.length.toLocaleString()}`
+                    : `${selectedScopeGroup.sharePct}% of universe · Sample n=${filteredRecords.length.toLocaleString()}/${records.length.toLocaleString()}`
                   : lang === 'es'
-                    ? 'Muestra activa en modelos'
-                    : 'Active model sample'}
+                    ? `Muestra calibración n=${records.length.toLocaleString()} · ±${computeSamplingStats(records.length, activeClient.activeUsers).me95Pct.toFixed(1)}%`
+                    : `Calibration sample n=${records.length.toLocaleString()} · ±${computeSamplingStats(records.length, activeClient.activeUsers).me95Pct.toFixed(1)}%`}
               </div>
             </div>
             <div className="kpi-tile ice-tile">
@@ -481,8 +520,8 @@ export function DataStudioPage({
                 }
                 badge={
                   <>
-                    {filteredRecords.length} {lang === 'es' ? 'FILAS' : 'ROWS'}
-                    {hasAcademic ? ` · ${schoolCount} ESCUELAS · ${careerCount} CARRERAS` : ''}
+                    {lang === 'es' ? 'MUESTRA' : 'SAMPLE'} n={filteredRecords.length.toLocaleString()} · N={(selectedScopeGroup ? selectedScopeGroup.usersCount : activeClient.activeUsers).toLocaleString()}
+                    {hasAcademic ? ` · ${schoolCount} ESC. · ${careerCount} CARR.` : ''}
                   </>
                 }
               >
@@ -490,20 +529,38 @@ export function DataStudioPage({
                   <table className="tech-table tech-table-compact">
                     <thead>
                       <tr>
-                        <th>ID</th>
-                        <th>{lang === 'es' ? 'Segmento' : 'Segment'}</th>
+                        <SortableTh sortKey="recordId" sort={recordsSort}>ID</SortableTh>
+                        <SortableTh sortKey="segment" sort={recordsSort}>
+                          {lang === 'es' ? 'Segmento' : 'Segment'}
+                        </SortableTh>
                         {hasAcademic && (
                           <>
-                            <th>{lang === 'es' ? 'Escuela / Carrera' : 'School / Program'}</th>
-                            <th>{lang === 'es' ? 'Nivel / Mod.' : 'Level / Mod.'}</th>
+                            <SortableTh sortKey="carrera" sort={recordsSort}>
+                              {lang === 'es' ? 'Escuela / Carrera' : 'School / Program'}
+                            </SortableTh>
+                            <SortableTh sortKey="nivel" sort={recordsSort}>
+                              {lang === 'es' ? 'Nivel / Mod.' : 'Level / Mod.'}
+                            </SortableTh>
                           </>
                         )}
-                        <th style={{ textAlign: 'right' }}>{lang === 'es' ? 'Mes' : 'Mo.'}</th>
-                        <th style={{ textAlign: 'right' }}>{lang === 'es' ? '$/Mes' : '$/Mo'}</th>
-                        <th style={{ textAlign: 'right' }}>Eng.</th>
-                        <th style={{ textAlign: 'right' }}>{lang === 'es' ? 'Pert.' : 'Bel.'}</th>
-                        <th style={{ textAlign: 'right' }}>Churn</th>
-                        <th>{lang === 'es' ? 'Estado' : 'Status'}</th>
+                        <SortableTh sortKey="tenureMonths" sort={recordsSort} align="right">
+                          {lang === 'es' ? 'Mes' : 'Mo.'}
+                        </SortableTh>
+                        <SortableTh sortKey="monthlySpendUsd" sort={recordsSort} align="right">
+                          {lang === 'es' ? '$/Mes' : '$/Mo'}
+                        </SortableTh>
+                        <SortableTh sortKey="engagementIdx" sort={recordsSort} align="right">
+                          Eng.
+                        </SortableTh>
+                        <SortableTh sortKey="belongingIdx" sort={recordsSort} align="right">
+                          {lang === 'es' ? 'Pert.' : 'Bel.'}
+                        </SortableTh>
+                        <SortableTh sortKey="churnRiskPct" sort={recordsSort} align="right">
+                          Churn
+                        </SortableTh>
+                        <SortableTh sortKey="status" sort={recordsSort}>
+                          {lang === 'es' ? 'Estado' : 'Status'}
+                        </SortableTh>
                       </tr>
                     </thead>
                     <tbody>
@@ -577,8 +634,8 @@ export function DataStudioPage({
                   style={{ fontSize: '0.7rem', color: 'var(--text-muted)', marginTop: '0.65rem' }}
                 >
                   {lang === 'es'
-                    ? `Total activo: ${filteredRecords.length} registros${selectedScopeGroup ? ` filtrados (${records.length} totales)` : ''}. Al subir datos de focus groups o encuestas cuantitativas en CSV/JSON, todos los módulos se recalibran en vivo.`
-                    : `Active total: ${filteredRecords.length} records${selectedScopeGroup ? ` filtered (${records.length} total)` : ''}. Upload CSV/JSON focus-group or survey outputs anytime to calibrate all models live.`}
+                    ? `Universo proyectado: N=${(selectedScopeGroup ? selectedScopeGroup.usersCount : activeClient.activeUsers).toLocaleString()} ${activeClient.monteCarlo.unitLabel} · Muestra de calibración activa: n=${filteredRecords.length.toLocaleString()}${selectedScopeGroup ? ` filtrados (${records.length.toLocaleString()} totales)` : ''} (±${computeSamplingStats(records.length, activeClient.activeUsers).me95Pct.toFixed(1)}% IC 95%).`
+                    : `Projected population: N=${(selectedScopeGroup ? selectedScopeGroup.usersCount : activeClient.activeUsers).toLocaleString()} ${activeClient.monteCarlo.unitLabel} · Active calibration sample: n=${filteredRecords.length.toLocaleString()}${selectedScopeGroup ? ` filtered (${records.length.toLocaleString()} total)` : ''} (±${computeSamplingStats(records.length, activeClient.activeUsers).me95Pct.toFixed(1)}% 95% CI).`}
                 </p>
               </ExpandableCard>
             );
@@ -598,11 +655,9 @@ export function DataStudioPage({
             onNotify={setImportFeedback}
           />
 
-          {/* Industry-Specific Required Information Checklist */}
+          {/* Consolidated Parameters & Variables Readiness Bridge (eliminates duplicate intake table) */}
           {(() => {
             const spec = activeSpec;
-            const checkedIds = checkedIntakeByClient[activeClient.id] || [];
-            const readyCount = spec.requirements.filter((r) => checkedIds.includes(r.id)).length;
             const handleDownloadIndustryCsv = () => {
               const csv = `${spec.sampleCsvHeader}\n${spec.sampleCsvRows.join('\n')}\n`;
               const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
@@ -614,141 +669,103 @@ export function DataStudioPage({
               URL.revokeObjectURL(url);
             };
             return (
-              <ExpandableCard
-                lang={lang}
-                style={{ marginTop: '1.25rem' }}
-                modalTitle={
-                  lang === 'es'
-                    ? `Insumos Requeridos · ${spec.title.es}`
-                    : `Required Client Intake · ${spec.title.en}`
-                }
-                title={
-                  lang === 'es'
-                    ? `INSUMOS REQUERIDOS · ${spec.title.es.toUpperCase()}`
-                    : `REQUIRED CLIENT INTAKE · ${spec.title.en.toUpperCase()}`
-                }
-                badge={
-                  <>
-                    {readyCount}/{spec.requirements.length}{' '}
-                    {lang === 'es' ? 'BLOQUES LISTOS' : 'BLOCKS READY'}
-                  </>
-                }
-              >
+              <div className="panel-card" style={{ marginTop: '1.25rem' }}>
+                <div className="panel-card-header">
+                  <span>
+                    {lang === 'es'
+                      ? `CHECKLIST CONSOLIDADO DE PARÁMETROS Y VARIABLES · ${spec.title.es.toUpperCase()}`
+                      : `CONSOLIDATED PARAMETERS & VARIABLES CHECKLIST · ${spec.title.en.toUpperCase()}`}
+                  </span>
+                  <span style={{ color: parameterSummary.readinessPct >= 75 ? '#4FD1A5' : 'var(--coral)' }}>
+                    {parameterSummary.verifiedCount}/{parameterSummary.totalCount}{' '}
+                    {lang === 'es' ? `VERIFICADOS (${parameterSummary.readinessPct}%)` : `VERIFIED (${parameterSummary.readinessPct}%)`}
+                  </span>
+                </div>
+
                 <div
                   style={{
                     display: 'flex',
                     flexWrap: 'wrap',
                     justifyContent: 'space-between',
                     alignItems: 'center',
-                    gap: '0.6rem',
-                    marginBottom: '0.75rem',
-                    fontSize: '0.76rem',
+                    gap: '0.85rem',
+                    fontSize: '0.78rem',
                     color: 'var(--text-silver)',
                   }}
                 >
-                  <span>
-                    <strong style={{ color: 'var(--text-white)' }}>
-                      {lang === 'es' ? 'Unidad de Tiempo: ' : 'Time Unit: '}
-                    </strong>
-                    {spec.timeUnit[lang]} ·{' '}
-                    <strong style={{ color: 'var(--text-white)' }}>
-                      {lang === 'es' ? 'Foco: ' : 'Focus: '}
-                    </strong>
-                    {spec.criticalMetrics[lang]}
-                  </span>
-                  <div style={{ display: 'flex', gap: '0.45rem', flexWrap: 'wrap' }}>
+                  <div style={{ flex: '1 1 360px', minWidth: 0 }}>
+                    <p style={{ margin: '0 0 0.45rem', lineHeight: 1.5 }}>
+                      {lang === 'es'
+                        ? 'Para evitar duplicidad de supuestos, todas las variables de entrada (población, segmentos y pesos, catálogo de beneficios, cohortes, Markov, colas, Monte Carlo, Bayes y EBITDA) se gestionan en una sola pauta interactiva con tooltips, propuesta automática del sistema y exportación/importación JSON para revisión AI.'
+                        : 'To avoid duplicate prompts, all input variables (population, segments & weights, benefits catalog, cohorts, Markov, queueing, Monte Carlo, Bayesian & EBITDA) are managed in one interactive checklist with tooltips, system proposals, and JSON export/import for AI review.'}
+                    </p>
+                    <div
+                      className="font-mono-tech"
+                      style={{
+                        display: 'flex',
+                        flexWrap: 'wrap',
+                        gap: '0.85rem',
+                        fontSize: '0.68rem',
+                        color: 'var(--text-muted)',
+                      }}
+                    >
+                      <span>
+                        <strong style={{ color: '#4FD1A5' }}>{parameterSummary.clientHardCount}</strong>{' '}
+                        {lang === 'es' ? 'Dato Cliente' : 'Client Hard'}
+                      </span>
+                      <span>
+                        <strong style={{ color: '#60A5FA' }}>{parameterSummary.openSourceCount}</strong>{' '}
+                        {lang === 'es' ? 'Fuente Abierta' : 'Open Source'}
+                      </span>
+                      <span>
+                        <strong style={{ color: '#F5B942' }}>{parameterSummary.proposedCount}</strong>{' '}
+                        {lang === 'es' ? 'Propuesto Sistema' : 'System Proposed'}
+                      </span>
+                      <span>
+                        <strong style={{ color: 'var(--coral)' }}>{parameterSummary.pendingCount}</strong>{' '}
+                        {lang === 'es' ? 'Pendientes' : 'Pending'}
+                      </span>
+                      <span>
+                        · {lang === 'es' ? 'Unidad:' : 'Time unit:'} {spec.timeUnit[lang]}
+                      </span>
+                    </div>
+                  </div>
+                  <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+                    <button
+                      type="button"
+                      className="btn-primary"
+                      style={{ padding: '0.45rem 0.85rem', fontSize: '0.68rem' }}
+                      onClick={onOpenParameters}
+                    >
+                      {lang === 'es' ? 'Abrir Parámetros y Variables →' : 'Open Parameters & Variables →'}
+                    </button>
                     <button
                       type="button"
                       className="btn-outline"
-                      style={{ padding: '0.35rem 0.7rem', fontSize: '0.66rem' }}
+                      style={{ padding: '0.45rem 0.72rem', fontSize: '0.68rem' }}
                       onClick={handleDownloadIndustryCsv}
                     >
                       {lang === 'es' ? 'Plantilla CSV Industria' : 'Industry CSV Template'}
                     </button>
                     <button
                       type="button"
-                      className="btn-primary"
-                      style={{ padding: '0.35rem 0.75rem', fontSize: '0.66rem' }}
+                      className="btn-outline"
+                      style={{ padding: '0.45rem 0.72rem', fontSize: '0.68rem' }}
                       onClick={onOpenProcessBlueprint}
                     >
-                      {lang === 'es' ? 'Ver Pipeline 6 Pasos e Informe →' : 'View 6-Step Pipeline & Report →'}
+                      {lang === 'es' ? 'Pipeline 6 Pasos →' : '6-Step Pipeline →'}
                     </button>
                   </div>
                 </div>
-
-                <div className="tech-table-wrap">
-                  <table className="tech-table">
-                    <thead>
-                      <tr>
-                        <th style={{ width: '40px', textAlign: 'center' }}>OK</th>
-                        <th>{lang === 'es' ? 'Tipo' : 'Tier'}</th>
-                        <th>{lang === 'es' ? 'Información Necesaria' : 'Required Data'}</th>
-                        <th>{lang === 'es' ? 'Fuente' : 'Source'}</th>
-                        <th>{lang === 'es' ? 'Modelos' : 'Models'}</th>
-                        <th>{lang === 'es' ? 'Supuesto Pre-Campo' : 'Pre-Field Fallback'}</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {intakePag.pageItems.map((req) => {
-                        const isChecked = checkedIds.includes(req.id);
-                        return (
-                          <tr key={req.id}>
-                            <td style={{ textAlign: 'center' }}>
-                              <input
-                                type="checkbox"
-                                checked={isChecked}
-                                aria-label={req.fieldName[lang]}
-                                onChange={() => onToggleIntakeItem(activeClient.id, req.id)}
-                                style={{ accentColor: 'var(--coral)', cursor: 'pointer' }}
-                              />
-                            </td>
-                            <td
-                              className="font-mono-tech"
-                              style={{
-                                fontSize: '0.68rem',
-                                color: req.category === 'field_assumption' ? 'var(--coral)' : 'var(--text-white)',
-                                fontWeight: 700,
-                              }}
-                            >
-                              {req.categoryLabel[lang]}
-                            </td>
-                            <td style={{ fontWeight: 600 }}>{req.fieldName[lang]}</td>
-                            <td style={{ color: 'var(--text-silver)' }}>{req.sourceSystem[lang]}</td>
-                            <td className="font-mono-tech" style={{ fontSize: '0.68rem' }}>
-                              {req.feedsModels[lang]}
-                            </td>
-                            <td style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
-                              {req.assumptionFallback[lang]}
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </div>
-                <TablePagination
-                  lang={lang}
-                  page={intakePag.page}
-                  pageSize={intakePag.pageSize}
-                  totalItems={intakePag.totalItems}
-                  totalPages={intakePag.totalPages}
-                  startIndex={intakePag.startIndex}
-                  endIndex={intakePag.endIndex}
-                  onPageChange={intakePag.setPage}
-                  onPageSizeChange={intakePag.setPageSize}
-                  pageSizeOptions={[5, 10]}
-                  itemLabel={{ es: 'insumos', en: 'inputs' }}
-                />
-              </ExpandableCard>
+              </div>
             );
           })()}
       </div>
 
       {(() => {
-        const spec = industryIntakeSpecs[activeClient.industry];
-        const checkedIds = checkedIntakeByClient[activeClient.id] || [];
-        const readyCount = spec.requirements.filter((r) => checkedIds.includes(r.id)).length;
-        const readinessPct = Math.round((readyCount / Math.max(1, spec.requirements.length)) * 100);
+        const readyCount = parameterSummary.verifiedCount;
+        const totalParamBlocks = parameterSummary.totalCount;
+        const readinessPct = parameterSummary.readinessPct;
 
         const stats = computeSamplingStats(liveSampleN, livePopulationN);
         const reqTargetN = requiredSampleSizeForError(targetErrorPct, livePopulationN);
@@ -766,8 +783,8 @@ export function DataStudioPage({
             verdictLabel={
               precisionMet && readinessPct >= 75
                 ? lang === 'es'
-                  ? `PRECISIÓN ±${targetErrorPct}% CUMPLIDA (${readinessPct}% INSUMOS)`
-                  : `±${targetErrorPct}% PRECISION MET (${readinessPct}% INTAKE)`
+                  ? `PRECISIÓN ±${targetErrorPct}% CUMPLIDA (${readinessPct}% PARÁMETROS)`
+                  : `±${targetErrorPct}% PRECISION MET (${readinessPct}% PARAMS)`
                 : lang === 'es'
                 ? `ERROR ACTUAL ±${stats.me95Pct.toFixed(1)}% · META ±${targetErrorPct}%`
                 : `CURRENT ±${stats.me95Pct.toFixed(1)}% · TARGET ±${targetErrorPct}%`
@@ -775,8 +792,8 @@ export function DataStudioPage({
             verdictTone={precisionMet ? 'emerald' : 'coral'}
             executiveSummary={
               lang === 'es'
-                ? `Con población total N=${stats.N.toLocaleString()} y muestra n=${stats.n}, el error estándar es ±${stats.sePct.toFixed(2)}% y el margen de error al 95% (con corrección de población finita) es ±${stats.me95Pct.toFixed(1)}%. Para la meta pedida de ±${targetErrorPct}% se requieren n=${reqTargetN.toLocaleString()} casos válidos${missingCases > 0 ? ` (faltan +${missingCases.toLocaleString()} registros)` : ' (meta alcanzada)'}. Madurez de insumos: ${readinessPct}% (${readyCount}/${spec.requirements.length} bloques).`
-                : `With total population N=${stats.N.toLocaleString()} and sample n=${stats.n}, standard error is ±${stats.sePct.toFixed(2)}% and 95% FPC margin of error is ±${stats.me95Pct.toFixed(1)}%. Target ±${targetErrorPct}% requires n=${reqTargetN.toLocaleString()} valid cases${missingCases > 0 ? ` (+${missingCases.toLocaleString()} needed)` : ' (target met)'}.`
+                ? `Con población total N=${stats.N.toLocaleString()} y muestra n=${stats.n}, el error estándar es ±${stats.sePct.toFixed(2)}% y el margen de error al 95% (con corrección de población finita) es ±${stats.me95Pct.toFixed(1)}%. Para la meta pedida de ±${targetErrorPct}% se requieren n=${reqTargetN.toLocaleString()} casos válidos${missingCases > 0 ? ` (faltan +${missingCases.toLocaleString()} registros)` : ' (meta alcanzada)'}. Madurez del checklist de parámetros: ${readinessPct}% (${readyCount}/${totalParamBlocks} verificados).`
+                : `With total population N=${stats.N.toLocaleString()} and sample n=${stats.n}, standard error is ±${stats.sePct.toFixed(2)}% and 95% FPC margin of error is ±${stats.me95Pct.toFixed(1)}%. Target ±${targetErrorPct}% requires n=${reqTargetN.toLocaleString()} valid cases${missingCases > 0 ? ` (+${missingCases.toLocaleString()} needed)` : ' (target met)'}. Parameter checklist readiness: ${readinessPct}% (${readyCount}/${totalParamBlocks} verified).`
             }
             assumptions={[
               {
@@ -840,12 +857,12 @@ export function DataStudioPage({
               {
                 title:
                   lang === 'es'
-                    ? 'Bloques de insumos pre-campo pendientes'
-                    : 'Pending pre-field data intake blocks',
+                    ? 'Parámetros de entrada pendientes de verificación'
+                    : 'Input parameters pending verification',
                 detail:
                   lang === 'es'
-                    ? `Con ${spec.requirements.length - readyCount} bloques aún pendientes de carga real (${readinessPct}% madurez), los modelos operan parcialmente con priors triangulares.`
-                    : `${spec.requirements.length - readyCount} data blocks still rely on triangular pre-field priors (${readinessPct}% readiness).`,
+                    ? `Con ${totalParamBlocks - readyCount} parámetros pendientes o propuestos (${readinessPct}% verificados en Parámetros y Variables), los modelos operan parcialmente con benchmarks de industria.`
+                    : `${totalParamBlocks - readyCount} parameters remain unverified (${readinessPct}% verified in Parameters & Variables), partially relying on industry benchmarks.`,
                 severity: readinessPct < 60 ? 'ALTO' : 'MEDIO',
               },
             ]}

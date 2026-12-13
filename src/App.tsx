@@ -50,6 +50,7 @@ import { GeneralAnalysisPage } from './pages/GeneralAnalysisPage';
 import { MarkovPage } from './pages/MarkovPage';
 import { ModelDetailPage } from './pages/ModelDetailPage';
 import { MonteCarloPage } from './pages/MonteCarloPage';
+import { ParametersPage } from './pages/ParametersPage';
 import { ProcessBlueprintPage } from './pages/ProcessBlueprintPage';
 import { QueueingPage } from './pages/QueueingPage';
 import {
@@ -60,6 +61,7 @@ import {
 
 export type PageRoute =
   | 'landing'
+  | 'parameters'
   | 'data'
   | 'process'
   | 'general'
@@ -84,6 +86,7 @@ interface TooltipState {
 
 const VALID_PAGE_ROUTES: ReadonlySet<PageRoute> = new Set<PageRoute>([
   'landing',
+  'parameters',
   'data',
   'process',
   'general',
@@ -131,7 +134,7 @@ export default function App() {
   const [clients, setClients] = useState<ClientDatasetProfile[]>(clientPresets);
   const [activeClientId, setActiveClientId] = useState<string>(clientPresets[0].id);
   const [recordsByClient, setRecordsByClient] = useState<Record<string, SyntheticRecord[]>>(() => ({
-    [clientPresets[0].id]: generateSyntheticDataset(clientPresets[0], 40),
+    [clientPresets[0].id]: generateSyntheticDataset(clientPresets[0]),
   }));
   const [checkedIntakeByClient, setCheckedIntakeByClient] = useState<Record<string, string[]>>(() => {
     try {
@@ -167,7 +170,7 @@ export default function App() {
   const t = translations[lang];
   const activeClient = clients.find((c) => c.id === activeClientId) || clients[0];
   const activeRecords = useMemo(
-    () => recordsByClient[activeClient.id] || generateSyntheticDataset(activeClient, 40),
+    () => recordsByClient[activeClient.id] || generateSyntheticDataset(activeClient),
     [recordsByClient, activeClient]
   );
   const activePillar = agendaPillars[selectedAgendaIdx];
@@ -359,7 +362,7 @@ export default function App() {
       if (target) {
         setRecordsByClient((prev) => ({
           ...prev,
-          [clientId]: generateSyntheticDataset(target, 40),
+          [clientId]: generateSyntheticDataset(target),
         }));
       }
     }
@@ -393,7 +396,7 @@ export default function App() {
     setActiveClientId(newClient.id);
     setRecordsByClient((prev) => ({
       ...prev,
-      [newClient.id]: generateSyntheticDataset(newClient, 40),
+      [newClient.id]: generateSyntheticDataset(newClient),
     }));
     queueWorkspaceSync(newClient, []);
   };
@@ -447,8 +450,8 @@ export default function App() {
             sourceInfo.name ||
             sourceInfo.fileName ||
             (lang === 'es'
-              ? `Dataset Cargado (N=${finalRows.length})`
-              : `Loaded Dataset (N=${finalRows.length})`),
+              ? `Dataset Cargado (n=${finalRows.length.toLocaleString()})`
+              : `Loaded Dataset (n=${finalRows.length.toLocaleString()})`),
           version: inferredVersion,
           sourceType: sourceInfo.sourceType || 'csv',
           loadedAt: new Date().toISOString(),
@@ -479,14 +482,14 @@ export default function App() {
           ),
         },
         dataSourceTag: {
-          es: `DATASET CARGADO (N = ${finalRows.length} REGISTROS CALIBRADOS)`,
-          en: `LOADED DATASET (N = ${finalRows.length} CALIBRATED RECORDS)`,
+          es: `DATASET CARGADO (n = ${finalRows.length.toLocaleString()} REGISTROS CALIBRADOS)`,
+          en: `LOADED DATASET (n = ${finalRows.length.toLocaleString()} CALIBRATED RECORDS)`,
         },
         activePackage: nextPackageMeta || {
           name:
             lang === 'es'
-              ? `Dataset Calibrado (N=${finalRows.length})`
-              : `Calibrated Dataset (N=${finalRows.length})`,
+              ? `Dataset Calibrado (n=${finalRows.length.toLocaleString()})`
+              : `Calibrated Dataset (n=${finalRows.length.toLocaleString()})`,
           sourceType: 'csv',
           loadedAt: new Date().toISOString(),
           recordCount: finalRows.length,
@@ -529,7 +532,7 @@ export default function App() {
     } else if (isNewClient) {
       setRecordsByClient((prev) => ({
         ...prev,
-        [updatedClient.id]: generateSyntheticDataset(updatedClient, 40),
+        [updatedClient.id]: generateSyntheticDataset(updatedClient),
       }));
     }
 
@@ -801,6 +804,14 @@ export default function App() {
               onClick={() => navigateTo('landing')}
             >
               {lang === 'es' ? 'Inicio' : 'Home'}
+            </button>
+
+            <button
+              type="button"
+              className={`nav-route-btn ${activePage === 'parameters' ? 'active' : ''}`}
+              onClick={() => navigateTo('parameters')}
+            >
+              {lang === 'es' ? 'Parámetros' : 'Parameters'}
             </button>
 
             <button
@@ -1078,6 +1089,13 @@ export default function App() {
                   onClick={() => navigateTo('landing')}
                 >
                   {lang === 'es' ? 'Inicio' : 'Home'}
+                </button>
+                <button
+                  type="button"
+                  className={`nav-route-btn ${activePage === 'parameters' ? 'active' : ''}`}
+                  onClick={() => navigateTo('parameters')}
+                >
+                  {lang === 'es' ? 'Parámetros y Variables' : 'Parameters & Variables'}
                 </button>
                 <button
                   type="button"
@@ -1447,6 +1465,14 @@ export default function App() {
                 </button>
                 <button
                   type="button"
+                  className={`profile-btn ${activePage === 'parameters' ? 'active' : ''}`}
+                  style={{ padding: '0.42rem 0.78rem', fontSize: '0.68rem' }}
+                  onClick={() => navigateTo('parameters')}
+                >
+                  {lang === 'es' ? 'Parámetros' : 'Parameters'}
+                </button>
+                <button
+                  type="button"
                   className={`profile-btn ${activePage === 'data' ? 'active' : ''}`}
                   style={{ padding: '0.42rem 0.78rem', fontSize: '0.68rem' }}
                   onClick={() => navigateTo('data')}
@@ -1552,14 +1578,24 @@ export default function App() {
             />
           )}
 
+          {activePage === 'parameters' && (
+            <ParametersPage
+              lang={lang}
+              activeClient={activeClient}
+              records={activeRecords}
+              onImportPackage={handleImportPackage}
+              onOpenDataStudio={() => navigateTo('data')}
+              onOpenGeneralReport={() => navigateTo('general')}
+            />
+          )}
+
           {activePage === 'data' && (
             <DataStudioPage
               lang={lang}
               clients={clients}
               activeClient={activeClient}
               records={activeRecords}
-              checkedIntakeByClient={checkedIntakeByClient}
-              onToggleIntakeItem={handleToggleIntakeItem}
+              onOpenParameters={() => navigateTo('parameters')}
               onOpenProcessBlueprint={() => navigateTo('process')}
               onSelectClient={handleSelectClient}
               onUpdateClient={handleUpdateClient}

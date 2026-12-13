@@ -3,7 +3,7 @@ import { ExpandableCard } from '../components/ExpandableCard';
 import { ReportHeader } from '../components/ReportHeader';
 import { ScopeFilterBar } from '../components/ScopeFilterBar';
 import { SimulationDiagnosis } from '../components/SimulationDiagnosis';
-import { TablePagination, useTablePagination } from '../components/TablePagination';
+import { SortableTh, TablePagination, useTablePagination, useTableSort } from '../components/TablePagination';
 import {
   type ClientDatasetProfile,
   type Language,
@@ -452,7 +452,27 @@ export function DiscreteChoicePage({
     retainedValue,
   ]);
 
-  const altPag = useTablePagination(choiceResults.withProbs, 5, `${activeClient.id}-${segmentKey}`);
+  const altAccessors = useMemo(
+    () => ({
+      name: (r: (typeof choiceResults.withProbs)[number]) => r.name,
+      V: (r: (typeof choiceResults.withProbs)[number]) => r.V,
+      frictionPenalty: (r: (typeof choiceResults.withProbs)[number]) => r.frictionPenalty,
+      prob: (r: (typeof choiceResults.withProbs)[number]) => r.prob,
+      users: (r: (typeof choiceResults.withProbs)[number]) => r.users,
+      cost: (r: (typeof choiceResults.withProbs)[number]) => r.cost,
+    }),
+    []
+  );
+  const { sortedItems: sortedAlts, sort: altSort } = useTableSort(
+    choiceResults.withProbs,
+    altAccessors,
+    `${activeClient.id}-${segmentKey}`
+  );
+  const altPag = useTablePagination(
+    sortedAlts,
+    5,
+    `${activeClient.id}-${segmentKey}-${altSort.key}-${altSort.dir}`
+  );
 
   const latestCrmPayload = useMemo(
     () => ({
@@ -1102,12 +1122,24 @@ export function DiscreteChoicePage({
               <table className="tech-table">
                 <thead>
                   <tr>
-                    <th>{lang === 'es' ? 'Alternativa' : 'Alternative'}</th>
-                    <th style={{ textAlign: 'right' }}>{lang === 'es' ? 'Utilidad Vj' : 'Utility Vj'}</th>
-                    <th style={{ textAlign: 'right' }}>{lang === 'es' ? 'Fricción' : 'Friction'}</th>
-                    <th style={{ textAlign: 'right' }}>{lang === 'es' ? 'Prob. Pj' : 'Share Pj'}</th>
-                    <th style={{ textAlign: 'right' }}>{activeClient.monteCarlo.unitLabel}</th>
-                    <th style={{ textAlign: 'right' }}>{lang === 'es' ? 'Costo Est.' : 'Est. Cost'}</th>
+                    <SortableTh sortKey="name" sort={altSort}>
+                      {lang === 'es' ? 'Alternativa' : 'Alternative'}
+                    </SortableTh>
+                    <SortableTh sortKey="V" sort={altSort} align="right">
+                      {lang === 'es' ? 'Utilidad Vj' : 'Utility Vj'}
+                    </SortableTh>
+                    <SortableTh sortKey="frictionPenalty" sort={altSort} align="right">
+                      {lang === 'es' ? 'Fricción' : 'Friction'}
+                    </SortableTh>
+                    <SortableTh sortKey="prob" sort={altSort} align="right">
+                      {lang === 'es' ? 'Prob. Pj' : 'Share Pj'}
+                    </SortableTh>
+                    <SortableTh sortKey="users" sort={altSort} align="right">
+                      {activeClient.monteCarlo.unitLabel}
+                    </SortableTh>
+                    <SortableTh sortKey="cost" sort={altSort} align="right">
+                      {lang === 'es' ? 'Costo Est.' : 'Est. Cost'}
+                    </SortableTh>
                   </tr>
                 </thead>
                 <tbody>

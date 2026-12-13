@@ -1,7 +1,7 @@
 import type { User } from 'firebase/auth';
 import { Check, RefreshCw, ShieldCheck, Trash2, UserPlus, X } from 'lucide-react';
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import { TablePagination, useTablePagination } from './TablePagination';
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
+import { SortableTh, TablePagination, useTablePagination, useTableSort } from './TablePagination';
 import type { Language } from '../data/advisoryData';
 import {
   SUPER_ADMIN_EMAIL,
@@ -38,7 +38,24 @@ export function AccessControlModal({
   const [inviteEmail, setInviteEmail] = useState('');
   const [inviteName, setInviteName] = useState('');
   const [inviteRole, setInviteRole] = useState<UserRole>('analyst');
-  const usersPag = useTablePagination(users, 10, users.length);
+  const usersSortAccessors = useMemo(
+    () => ({
+      user: (u: AuthorizedUserRecord) => `${u.displayName} ${u.email}`,
+      role: (u: AuthorizedUserRecord) => u.role,
+      active: (u: AuthorizedUserRecord) => u.active,
+    }),
+    []
+  );
+  const { sortedItems: sortedUsers, sort: usersSort } = useTableSort(
+    users,
+    usersSortAccessors,
+    users.length
+  );
+  const usersPag = useTablePagination(
+    sortedUsers,
+    10,
+    `${users.length}-${usersSort.key}-${usersSort.dir}`
+  );
 
   const loadData = useCallback(async () => {
     setLoading(true);
@@ -523,9 +540,15 @@ export function AccessControlModal({
               <table className="tech-table">
                 <thead>
                   <tr>
-                    <th>{lang === 'es' ? 'Usuario / Correo' : 'User / Email'}</th>
-                    <th>{lang === 'es' ? 'Rol' : 'Role'}</th>
-                    <th>{lang === 'es' ? 'Estado' : 'Status'}</th>
+                    <SortableTh sortKey="user" sort={usersSort}>
+                      {lang === 'es' ? 'Usuario / Correo' : 'User / Email'}
+                    </SortableTh>
+                    <SortableTh sortKey="role" sort={usersSort}>
+                      {lang === 'es' ? 'Rol' : 'Role'}
+                    </SortableTh>
+                    <SortableTh sortKey="active" sort={usersSort}>
+                      {lang === 'es' ? 'Estado' : 'Status'}
+                    </SortableTh>
                     <th style={{ textAlign: 'right' }}>{lang === 'es' ? 'Acciones' : 'Actions'}</th>
                   </tr>
                 </thead>

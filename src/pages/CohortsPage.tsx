@@ -2,7 +2,13 @@ import { Fragment, useEffect, useMemo, useState, type ChangeEvent, type MouseEve
 import { ExpandableCard } from '../components/ExpandableCard';
 import { ReportHeader } from '../components/ReportHeader';
 import { SimulationDiagnosis } from '../components/SimulationDiagnosis';
-import { TablePagination, useTablePagination } from '../components/TablePagination';
+import {
+  compareSortValues,
+  SortableTh,
+  TablePagination,
+  useTablePagination,
+  useTableSort,
+} from '../components/TablePagination';
 import {
   type ClientDatasetProfile,
   type Language,
@@ -760,15 +766,85 @@ export function CohortsPage({
       .filter((g): g is ComputedCohortGroup => g !== null);
   }, [isTwoLevelView, computedGroups, normalizedQuery]);
 
-  const groupsPag = useTablePagination(
+  type CohortSortKey =
+    | 'name'
+    | 'nuevos'
+    | 'm0'
+    | 'm1'
+    | 'm2'
+    | 'm3'
+    | 'm4'
+    | 'm5'
+    | 'm6'
+    | 'm7'
+    | 'm8'
+    | 'm9'
+    | 'm10'
+    | 'm11';
+
+  const getMonthSortVal = (row: { nuevos: number; simCurve: number[] }, mIdx: number) => {
+    const retPct = row.simCurve[mIdx] ?? 0;
+    if (metricMode === 'churn') return 100 - retPct;
+    if (metricMode === 'active') return Math.round(row.nuevos * (retPct / 100));
+    return retPct;
+  };
+
+  const cohortSortAccessors = useMemo<
+    Record<CohortSortKey, (row: { name: string; nuevos: number; simCurve: number[] }) => string | number>
+  >(
+    () => ({
+      name: (r) => r.name,
+      nuevos: (r) => r.nuevos,
+      m0: (r) => getMonthSortVal(r, 0),
+      m1: (r) => getMonthSortVal(r, 1),
+      m2: (r) => getMonthSortVal(r, 2),
+      m3: (r) => getMonthSortVal(r, 3),
+      m4: (r) => getMonthSortVal(r, 4),
+      m5: (r) => getMonthSortVal(r, 5),
+      m6: (r) => getMonthSortVal(r, 6),
+      m7: (r) => getMonthSortVal(r, 7),
+      m8: (r) => getMonthSortVal(r, 8),
+      m9: (r) => getMonthSortVal(r, 9),
+      m10: (r) => getMonthSortVal(r, 10),
+      m11: (r) => getMonthSortVal(r, 11),
+    }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [metricMode]
+  );
+
+  const { sortedItems: sortedGroupsRaw, sort: groupsSort } = useTableSort(
     filteredGroups,
+    cohortSortAccessors,
+    `${activeClient.id}-${view}`
+  );
+  const sortedGroups = useMemo(() => {
+    if (!groupsSort.key) return sortedGroupsRaw;
+    const getter = cohortSortAccessors[groupsSort.key];
+    return sortedGroupsRaw.map((grp) => ({
+      ...grp,
+      children: [...grp.children].sort((a, b) =>
+        compareSortValues(getter(a), getter(b), groupsSort.dir)
+      ),
+    }));
+  }, [sortedGroupsRaw, groupsSort.key, groupsSort.dir, cohortSortAccessors]);
+
+  const { sortedItems: sortedLeaves, sort: leavesSort } = useTableSort(
+    computedLeaves,
+    cohortSortAccessors,
+    `${activeClient.id}-${view}`
+  );
+
+  const activeCohortSort = isTwoLevelView ? groupsSort : leavesSort;
+
+  const groupsPag = useTablePagination(
+    sortedGroups,
     5,
-    `${activeClient.id}-${view}-${normalizedQuery}`
+    `${activeClient.id}-${view}-${normalizedQuery}-${groupsSort.key}-${groupsSort.dir}`
   );
   const leavesPag = useTablePagination(
-    computedLeaves,
+    sortedLeaves,
     10,
-    `${activeClient.id}-${view}`
+    `${activeClient.id}-${view}-${leavesSort.key}-${leavesSort.dir}`
   );
 
   // Determine active leaves for KPI & Survival Curve (NEVER double-counting parents + children)
@@ -1846,44 +1922,57 @@ export function CohortsPage({
             )}
 
             <div className="tech-table-wrap" style={{ maxHeight: '590px', overflowY: 'auto' }}>
-              <table className="tech-table" style={{ minWidth: '740px' }}>
+              <table className="tech-table cohort-matrix-table">
                 <thead>
                   <tr>
-                    <th
+                    <SortableTh
+                      sortKey="name"
+                      sort={activeCohortSort}
                       style={{
                         position: 'sticky',
                         top: 0,
                         left: 0,
                         zIndex: 25,
                         background: 'var(--bg-panel)',
-                        minWidth: '215px',
                       }}
                     >
                       {isTwoLevelView
                         ? lang === 'es'
-                          ? 'Nivel 1 (Dimensión) / Nivel 2 (Carrera)'
-                          : 'Level 1 (Dimension) / Level 2 (Program)'
+                          ? 'Nivel 1 / Carrera'
+                          : 'Level 1 / Program'
                         : lang === 'es'
                         ? 'Cohorte / Perfil'
                         : 'Cohort / Profile'}
-                    </th>
-                    <th style={{ position: 'sticky', top: 0, zIndex: 20, background: 'var(--bg-panel)', textAlign: 'center', width: '62px' }}>
+                    </SortableTh>
+                    <SortableTh
+                      sortKey="nuevos"
+                      sort={activeCohortSort}
+                      align="center"
+                      style={{
+                        position: 'sticky',
+                        top: 0,
+                        zIndex: 20,
+                        background: 'var(--bg-panel)',
+                      }}
+                    >
                       {lang === 'es' ? 'Nuevos' : 'Size'}
-                    </th>
+                    </SortableTh>
                     {Array.from({ length: 12 }, (_, i) => (
-                      <th
+                      <SortableTh
                         key={i}
+                        sortKey={`m${i}` as CohortSortKey}
+                        sort={activeCohortSort}
+                        align="center"
+                        className="cohort-month-th"
                         style={{
                           position: 'sticky',
                           top: 0,
                           zIndex: 20,
                           background: 'var(--bg-panel)',
-                          textAlign: 'center',
-                          padding: '0.65rem 0.25rem',
                         }}
                       >
                         M{i + 1}
-                      </th>
+                      </SortableTh>
                     ))}
                   </tr>
                 </thead>
@@ -1915,10 +2004,10 @@ export function CohortsPage({
                                   background: isGrpSelected ? 'var(--bg-card-elevated)' : 'var(--bg-panel)',
                                   borderRight: '1px solid var(--border-hairline)',
                                   borderTop: '1px solid var(--border-strong)',
-                                  padding: '0.52rem 0.65rem',
+                                  padding: '0.38rem 0.42rem',
                                 }}
                               >
-                                <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                                <div style={{ display: 'flex', alignItems: 'center', gap: '0.32rem', minWidth: 0 }}>
                                   <button
                                     type="button"
                                     aria-label={expanded ? 'Collapse group' : 'Expand group'}
@@ -1928,13 +2017,13 @@ export function CohortsPage({
                                     }}
                                     className="font-mono-tech"
                                     style={{
-                                      width: '20px',
-                                      height: '20px',
+                                      width: '18px',
+                                      height: '18px',
                                       borderRadius: '4px',
                                       border: '1px solid var(--border-hairline)',
                                       background: 'var(--bg-card)',
                                       color: 'var(--text-white)',
-                                      fontSize: '0.68rem',
+                                      fontSize: '0.64rem',
                                       cursor: 'pointer',
                                       display: 'inline-flex',
                                       alignItems: 'center',
@@ -1955,16 +2044,10 @@ export function CohortsPage({
                                         display: 'flex',
                                         alignItems: 'center',
                                         justifyContent: 'space-between',
-                                        gap: '0.35rem',
+                                        gap: '0.25rem',
                                       }}
                                     >
-                                      <span
-                                        style={{
-                                          fontWeight: 700,
-                                          fontSize: '0.78rem',
-                                          color: 'var(--text-white)',
-                                        }}
-                                      >
+                                      <span className="cohort-name-primary">
                                         {grp.name}
                                       </span>
                                       {isGrpSelected && (
@@ -1979,16 +2062,7 @@ export function CohortsPage({
                                         />
                                       )}
                                     </div>
-                                    <div
-                                      className="font-mono-tech"
-                                      style={{
-                                        fontSize: '0.61rem',
-                                        color: 'var(--text-muted)',
-                                        whiteSpace: 'nowrap',
-                                        overflow: 'hidden',
-                                        textOverflow: 'ellipsis',
-                                      }}
-                                    >
+                                    <div className="font-mono-tech cohort-name-sub" title={grp.profile}>
                                       {grp.profile}
                                     </div>
                                   </div>
@@ -1996,14 +2070,10 @@ export function CohortsPage({
                               </td>
 
                               <td
-                                className="font-mono-tech"
+                                className="font-mono-tech cohort-size-cell"
                                 style={{
-                                  textAlign: 'center',
-                                  fontWeight: 700,
-                                  fontSize: '0.74rem',
                                   color: 'var(--text-white)',
                                   borderTop: '1px solid var(--border-strong)',
-                                  padding: '0.45rem 0.35rem',
                                 }}
                               >
                                 {grp.nuevos.toLocaleString()}
@@ -2035,22 +2105,17 @@ export function CohortsPage({
                                       setHoverCell((prev) => ({ ...prev, visible: false }))
                                     }
                                     style={{
-                                      padding: '2px',
+                                      padding: '1.5px',
                                       textAlign: 'center',
                                       borderTop: '1px solid var(--border-strong)',
                                     }}
                                   >
                                     <div
-                                      className="font-mono-tech"
+                                      className="font-mono-tech cohort-heat-cell"
                                       style={{
                                         backgroundColor: cellStyle.bg,
                                         color: cellStyle.text,
-                                        borderRadius: '5px',
-                                        padding: '0.38rem 0.15rem',
                                         fontWeight: 800,
-                                        fontSize: '0.68rem',
-                                        cursor: 'pointer',
-                                        userSelect: 'none',
                                       }}
                                     >
                                       {displayVal}
@@ -2102,7 +2167,7 @@ export function CohortsPage({
                                           ? 'var(--bg-card-elevated)'
                                           : 'var(--bg-card)',
                                         borderRight: '1px solid var(--border-hairline)',
-                                        padding: '0.42rem 0.65rem 0.42rem 1.75rem',
+                                        padding: '0.32rem 0.42rem 0.32rem 1.05rem',
                                       }}
                                     >
                                       <div
@@ -2110,17 +2175,11 @@ export function CohortsPage({
                                           display: 'flex',
                                           alignItems: 'center',
                                           justifyContent: 'space-between',
-                                          gap: '0.35rem',
+                                          gap: '0.25rem',
                                         }}
                                       >
-                                        <span
-                                          style={{
-                                            fontWeight: 600,
-                                            fontSize: '0.73rem',
-                                            color: 'var(--text-silver)',
-                                          }}
-                                        >
-                                          <span style={{ color: 'var(--text-muted)', marginRight: '0.3rem' }}>
+                                        <span className="cohort-name-child">
+                                          <span style={{ color: 'var(--text-muted)', marginRight: '0.22rem' }}>
                                             ↳
                                           </span>
                                           {row.name}
@@ -2138,15 +2197,8 @@ export function CohortsPage({
                                         )}
                                       </div>
                                       <div
-                                        style={{
-                                          fontSize: '0.61rem',
-                                          color: 'var(--text-muted)',
-                                          maxWidth: '210px',
-                                          whiteSpace: 'nowrap',
-                                          overflow: 'hidden',
-                                          textOverflow: 'ellipsis',
-                                          paddingLeft: '0.85rem',
-                                        }}
+                                        className="cohort-name-sub"
+                                        style={{ paddingLeft: '0.65rem' }}
                                         title={row.profile}
                                       >
                                         {row.profile}
@@ -2154,14 +2206,8 @@ export function CohortsPage({
                                     </td>
 
                                     <td
-                                      className="font-mono-tech"
-                                      style={{
-                                        textAlign: 'center',
-                                        fontWeight: 600,
-                                        fontSize: '0.71rem',
-                                        color: 'var(--text-silver)',
-                                        padding: '0.38rem 0.35rem',
-                                      }}
+                                      className="font-mono-tech cohort-size-cell"
+                                      style={{ color: 'var(--text-silver)', fontWeight: 600 }}
                                     >
                                       {row.nuevos}
                                     </td>
@@ -2184,20 +2230,13 @@ export function CohortsPage({
                                           onMouseLeave={() =>
                                             setHoverCell((prev) => ({ ...prev, visible: false }))
                                           }
-                                          style={{ padding: '2px', textAlign: 'center' }}
+                                          style={{ padding: '1.5px', textAlign: 'center' }}
                                         >
                                           <div
-                                            className="font-mono-tech"
+                                            className="font-mono-tech cohort-heat-cell-child"
                                             style={{
                                               backgroundColor: cellStyle.bg,
                                               color: cellStyle.text,
-                                              borderRadius: '4px',
-                                              padding: '0.32rem 0.12rem',
-                                              fontWeight: 700,
-                                              fontSize: '0.65rem',
-                                              cursor: 'pointer',
-                                              userSelect: 'none',
-                                              opacity: 0.94,
                                             }}
                                           >
                                             {displayVal}
@@ -2236,7 +2275,7 @@ export function CohortsPage({
                                   ? 'var(--bg-card-elevated)'
                                   : 'var(--bg-card)',
                                 borderRight: '1px solid var(--border-hairline)',
-                                padding: '0.52rem 0.7rem',
+                                padding: '0.38rem 0.45rem',
                               }}
                             >
                               <div
@@ -2244,16 +2283,10 @@ export function CohortsPage({
                                   display: 'flex',
                                   alignItems: 'center',
                                   justifyContent: 'space-between',
-                                  gap: '0.35rem',
+                                  gap: '0.25rem',
                                 }}
                               >
-                                <span
-                                  style={{
-                                    fontWeight: 700,
-                                    fontSize: '0.78rem',
-                                    color: 'var(--text-white)',
-                                  }}
-                                >
+                                <span className="cohort-name-primary">
                                   {row.name}
                                 </span>
                                 {isSelected && (
@@ -2268,30 +2301,14 @@ export function CohortsPage({
                                   />
                                 )}
                               </div>
-                              <div
-                                style={{
-                                  fontSize: '0.64rem',
-                                  color: 'var(--text-muted)',
-                                  maxWidth: '205px',
-                                  whiteSpace: 'nowrap',
-                                  overflow: 'hidden',
-                                  textOverflow: 'ellipsis',
-                                }}
-                                title={row.profile}
-                              >
+                              <div className="cohort-name-sub" title={row.profile}>
                                 {row.profile}
                               </div>
                             </td>
 
                             <td
-                              className="font-mono-tech"
-                              style={{
-                                textAlign: 'center',
-                                fontWeight: 600,
-                                fontSize: '0.74rem',
-                                color: 'var(--text-silver)',
-                                padding: '0.45rem 0.35rem',
-                              }}
+                              className="font-mono-tech cohort-size-cell"
+                              style={{ color: 'var(--text-silver)', fontWeight: 600 }}
                             >
                               {row.nuevos}
                             </td>
@@ -2314,19 +2331,13 @@ export function CohortsPage({
                                   onMouseLeave={() =>
                                     setHoverCell((prev) => ({ ...prev, visible: false }))
                                   }
-                                  style={{ padding: '2px', textAlign: 'center' }}
+                                  style={{ padding: '1.5px', textAlign: 'center' }}
                                 >
                                   <div
-                                    className="font-mono-tech"
+                                    className="font-mono-tech cohort-heat-cell"
                                     style={{
                                       backgroundColor: cellStyle.bg,
                                       color: cellStyle.text,
-                                      borderRadius: '5px',
-                                      padding: '0.38rem 0.15rem',
-                                      fontWeight: 700,
-                                      fontSize: '0.68rem',
-                                      cursor: 'pointer',
-                                      userSelect: 'none',
                                     }}
                                   >
                                     {displayVal}

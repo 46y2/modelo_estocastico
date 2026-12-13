@@ -3,7 +3,7 @@ import { ExpandableCard } from '../components/ExpandableCard';
 import { ReportHeader } from '../components/ReportHeader';
 import { ScopeFilterBar } from '../components/ScopeFilterBar';
 import { SimulationDiagnosis } from '../components/SimulationDiagnosis';
-import { TablePagination, useTablePagination } from '../components/TablePagination';
+import { SortableTh, TablePagination, useTablePagination, useTableSort } from '../components/TablePagination';
 import {
   type ClientDatasetProfile,
   type Language,
@@ -447,20 +447,83 @@ export function ModelDetailPage({
     lang,
   ]);
 
-  const benefitMatrixPag = useTablePagination(
+  const benefitMatrixAccessors = useMemo(() => {
+    const map: Record<string, (b: (typeof activeClient.benefits)[number]) => string | number> = {
+      benefit: (b) => b.name[lang],
+      coverage: (b) => {
+        const assignedIds = getEffectiveMap[b.id] || [];
+        return benefitGroups
+          .filter((g) => assignedIds.includes(g.id))
+          .reduce((s, g) => s + g.sharePct, 0);
+      },
+    };
+    benefitGroups.forEach((g) => {
+      map[`group_${g.id}`] = (b) => {
+        const assignedIds = getEffectiveMap[b.id] || [];
+        const aff = computeBenefitGroupAffinity(b, g);
+        return (assignedIds.includes(g.id) ? 10 : 0) + aff;
+      };
+    });
+    return map;
+  }, [benefitGroups, getEffectiveMap, lang]);
+
+  const { sortedItems: sortedBenefitsMatrix, sort: benefitMatrixSort } = useTableSort(
     activeClient.benefits,
-    5,
+    benefitMatrixAccessors,
     `${activeClient.id}-${benefitDimension}-mat`
   );
-  const benefitRoiPag = useTablePagination(
+  const benefitMatrixPag = useTablePagination(
+    sortedBenefitsMatrix,
+    5,
+    `${activeClient.id}-${benefitDimension}-mat-${benefitMatrixSort.key}-${benefitMatrixSort.dir}`
+  );
+
+  const benefitRoiAccessors = useMemo(
+    () => ({
+      name: (r: (typeof benefitModel.current.perGroup)[number]) => r.group.name,
+      usersCount: (r: (typeof benefitModel.current.perGroup)[number]) => r.group.usersCount,
+      benefitsCount: (r: (typeof benefitModel.current.perGroup)[number]) => r.assignedBenefits.length,
+      avgAffinity: (r: (typeof benefitModel.current.perGroup)[number]) =>
+        r.assignedBenefits.length > 0 ? r.avgAffinity : -1,
+      newRetention: (r: (typeof benefitModel.current.perGroup)[number]) => r.newRetention,
+      annualCostM: (r: (typeof benefitModel.current.perGroup)[number]) => r.annualCostM,
+      netBenefitM: (r: (typeof benefitModel.current.perGroup)[number]) => r.netBenefitM,
+      roi: (r: (typeof benefitModel.current.perGroup)[number]) => r.roi,
+    }),
+    []
+  );
+  const { sortedItems: sortedBenefitRoi, sort: benefitRoiSort } = useTableSort(
     benefitModel.current.perGroup,
-    10,
+    benefitRoiAccessors,
     `${activeClient.id}-${benefitDimension}-roi`
   );
-  const segProfilesPag = useTablePagination(
-    segGroups,
+  const benefitRoiPag = useTablePagination(
+    sortedBenefitRoi,
     10,
+    `${activeClient.id}-${benefitDimension}-roi-${benefitRoiSort.key}-${benefitRoiSort.dir}`
+  );
+
+  const segProfilesAccessors = useMemo(
+    () => ({
+      name: (g: (typeof segGroups)[number]) => g.name,
+      topCross: (g: (typeof segGroups)[number]) => g.crossBreakdown[0]?.label || '',
+      sharePct: (g: (typeof segGroups)[number]) => g.sharePct,
+      arpuAnnual: (g: (typeof segGroups)[number]) => g.arpuAnnual,
+      baseChurnPct: (g: (typeof segGroups)[number]) => g.baseChurnPct,
+      belongingScore: (g: (typeof segGroups)[number]) => g.belongingScore,
+      primaryDriver: (g: (typeof segGroups)[number]) => g.primaryDriver,
+    }),
+    []
+  );
+  const { sortedItems: sortedSegProfiles, sort: segProfilesSort } = useTableSort(
+    segGroups,
+    segProfilesAccessors,
     `${activeClient.id}-${segDimension}-seg`
+  );
+  const segProfilesPag = useTablePagination(
+    sortedSegProfiles,
+    10,
+    `${activeClient.id}-${segDimension}-seg-${segProfilesSort.key}-${segProfilesSort.dir}`
   );
 
   const toggleBenefitGlobal = (id: string) => {
@@ -660,8 +723,8 @@ export function ModelDetailPage({
           : 'Targeted Benefit Optimizer by Segment & Cohort',
       desc:
         lang === 'es'
-          ? `Asignación diferencial de beneficios por afinidad de Segmento Latente o Cohorte (${activeClient.activeUsers.toLocaleString()} ${activeClient.monteCarlo.unitLabel} · Muestra N=${records.length}).`
-          : `Differential benefit targeting by Latent Segment or Cohort affinity across ${activeClient.activeUsers.toLocaleString()} ${activeClient.monteCarlo.unitLabel} · Sample N=${records.length}.`,
+          ? `Asignación diferencial de beneficios por afinidad de Segmento Latente o Cohorte (N=${activeClient.activeUsers.toLocaleString()} ${activeClient.monteCarlo.unitLabel} · Muestra n=${records.length.toLocaleString()}).`
+          : `Differential benefit targeting by Latent Segment or Cohort affinity across N=${activeClient.activeUsers.toLocaleString()} ${activeClient.monteCarlo.unitLabel} · Sample n=${records.length.toLocaleString()}.`,
     },
     segmentation: {
       code: 'MODELO 03 · UNIFIED SEGMENT & COHORT PROFILING',
@@ -671,8 +734,8 @@ export function ModelDetailPage({
           : 'Latent Segmentation, Cohorts & Qualitative Guide',
       desc:
         lang === 'es'
-          ? `Mapeo 2D de engagement vs riesgo de fuga alternando Segmentos K-Means y Cohortes académicas (${activeClient.activeUsers.toLocaleString()} ${activeClient.monteCarlo.unitLabel} · N=${records.length}).`
-          : `2D engagement vs churn risk map switching cleanly between K-Means Segments and Cohorts (${activeClient.activeUsers.toLocaleString()} ${activeClient.monteCarlo.unitLabel} · N=${records.length}).`,
+          ? `Mapeo 2D de engagement vs riesgo de fuga alternando Segmentos K-Means y Cohortes académicas (N=${activeClient.activeUsers.toLocaleString()} ${activeClient.monteCarlo.unitLabel} · Muestra n=${records.length.toLocaleString()}).`
+          : `2D engagement vs churn risk map switching cleanly between K-Means Segments and Cohorts (N=${activeClient.activeUsers.toLocaleString()} ${activeClient.monteCarlo.unitLabel} · Sample n=${records.length.toLocaleString()}).`,
     },
     ebitda: {
       code: 'MODELO 10 · EBITDA BRIDGE & VALUATION WATERFALL',
@@ -991,25 +1054,32 @@ export function ModelDetailPage({
                 }
               >
                 <div className="tech-table-wrap">
-                  <table className="tech-table" style={{ minWidth: '640px' }}>
+                  <table className="tech-table benefit-matrix-table">
                     <thead>
                       <tr>
-                        <th style={{ minWidth: '175px' }}>
+                        <SortableTh sortKey="benefit" sort={benefitMatrixSort}>
                           {lang === 'es' ? 'Beneficio ($/mes)' : 'Benefit ($/mo)'}
-                        </th>
+                        </SortableTh>
                         {benefitGroups.map((g) => (
-                          <th key={g.id} style={{ textAlign: 'center', minWidth: '105px' }}>
-                            <div style={{ fontWeight: 700, color: 'var(--text-white)', fontSize: '0.72rem' }}>
-                              {g.name}
+                          <SortableTh
+                            key={g.id}
+                            sortKey={`group_${g.id}`}
+                            sort={benefitMatrixSort}
+                            align="center"
+                          >
+                            <div>
+                              <div style={{ fontWeight: 700, color: 'var(--text-white)' }}>
+                                {g.name}
+                              </div>
+                              <div className="font-mono-tech" style={{ fontSize: '0.56rem', color: 'var(--text-muted)', fontWeight: 500 }}>
+                                {g.sharePct}% · {g.baseChurnPct}%
+                              </div>
                             </div>
-                            <div className="font-mono-tech" style={{ fontSize: '0.6rem', color: 'var(--text-muted)', fontWeight: 500 }}>
-                              {g.sharePct}% · Churn {g.baseChurnPct}%
-                            </div>
-                          </th>
+                          </SortableTh>
                         ))}
-                        <th style={{ textAlign: 'right' }}>
+                        <SortableTh sortKey="coverage" sort={benefitMatrixSort} align="right">
                           {lang === 'es' ? 'Cobertura' : 'Coverage'}
-                        </th>
+                        </SortableTh>
                       </tr>
                     </thead>
                     <tbody>
@@ -1021,10 +1091,10 @@ export function ModelDetailPage({
                         return (
                           <tr key={b.id}>
                             <td>
-                              <div style={{ fontWeight: 600, fontSize: '0.78rem', color: 'var(--text-white)' }}>
+                              <div style={{ fontWeight: 600, color: 'var(--text-white)' }}>
                                 {b.name[lang]}
                               </div>
-                              <div className="font-mono-tech" style={{ fontSize: '0.62rem', color: 'var(--text-muted)' }}>
+                              <div className="font-mono-tech" style={{ fontSize: '0.58rem', color: 'var(--text-muted)' }}>
                                 ${b.costPerUserMonthly}/mes · Ret +{b.retentionLiftPts}p
                               </div>
                             </td>
@@ -1033,14 +1103,12 @@ export function ModelDetailPage({
                               const aff = computeBenefitGroupAffinity(b, g);
                               const isHighAff = aff >= 1.05;
                               return (
-                                <td key={g.id} style={{ textAlign: 'center', padding: '0.32rem' }}>
+                                <td key={g.id} style={{ textAlign: 'center', padding: '0.24rem 0.18rem' }}>
                                   <button
                                     type="button"
                                     onClick={() => toggleCellAssignment(b.id, g.id)}
-                                    className="font-mono-tech"
+                                    className="font-mono-tech benefit-cell-btn"
                                     style={{
-                                      width: '100%',
-                                      padding: '0.38rem 0.25rem',
                                       borderRadius: '6px',
                                       border: isAssigned
                                         ? isHighAff
@@ -1057,7 +1125,6 @@ export function ModelDetailPage({
                                           ? '#10B981'
                                           : 'var(--coral)'
                                         : 'var(--text-muted)',
-                                      fontSize: '0.68rem',
                                       fontWeight: isAssigned ? 700 : 500,
                                       cursor: 'pointer',
                                       transition: 'all 0.14s ease',
@@ -1268,14 +1335,30 @@ export function ModelDetailPage({
                   <table className="tech-table">
                     <thead>
                       <tr>
-                        <th>{dimensionTabs.find((d) => d.key === benefitDimension)?.shortLabel}</th>
-                        <th style={{ textAlign: 'right' }}>{lang === 'es' ? 'Base' : 'Users'}</th>
-                        <th style={{ textAlign: 'right' }}>{lang === 'es' ? 'Benef.' : 'Perks'}</th>
-                        <th style={{ textAlign: 'right' }}>{lang === 'es' ? 'Afinidad' : 'Affinity'}</th>
-                        <th style={{ textAlign: 'right' }}>{lang === 'es' ? 'Ret. Base → Proy.' : 'Ret. Base → Proy.'}</th>
-                        <th style={{ textAlign: 'right' }}>{lang === 'es' ? 'Costo ($M)' : 'Cost ($M)'}</th>
-                        <th style={{ textAlign: 'right' }}>{lang === 'es' ? 'Margen Neto' : 'Net Margin'}</th>
-                        <th style={{ textAlign: 'right' }}>ROI</th>
+                        <SortableTh sortKey="name" sort={benefitRoiSort}>
+                          {dimensionTabs.find((d) => d.key === benefitDimension)?.shortLabel}
+                        </SortableTh>
+                        <SortableTh sortKey="usersCount" sort={benefitRoiSort} align="right">
+                          {lang === 'es' ? 'Base' : 'Users'}
+                        </SortableTh>
+                        <SortableTh sortKey="benefitsCount" sort={benefitRoiSort} align="right">
+                          {lang === 'es' ? 'Benef.' : 'Perks'}
+                        </SortableTh>
+                        <SortableTh sortKey="avgAffinity" sort={benefitRoiSort} align="right">
+                          {lang === 'es' ? 'Afinidad' : 'Affinity'}
+                        </SortableTh>
+                        <SortableTh sortKey="newRetention" sort={benefitRoiSort} align="right">
+                          {lang === 'es' ? 'Ret. Base → Proy.' : 'Ret. Base → Proy.'}
+                        </SortableTh>
+                        <SortableTh sortKey="annualCostM" sort={benefitRoiSort} align="right">
+                          {lang === 'es' ? 'Costo ($M)' : 'Cost ($M)'}
+                        </SortableTh>
+                        <SortableTh sortKey="netBenefitM" sort={benefitRoiSort} align="right">
+                          {lang === 'es' ? 'Margen Neto' : 'Net Margin'}
+                        </SortableTh>
+                        <SortableTh sortKey="roi" sort={benefitRoiSort} align="right">
+                          ROI
+                        </SortableTh>
                       </tr>
                     </thead>
                     <tbody>
@@ -1295,10 +1378,10 @@ export function ModelDetailPage({
                             }}
                           >
                             <td>
-                              <div style={{ fontWeight: 700, fontSize: '0.8rem', color: 'var(--text-white)' }}>
+                              <div style={{ fontWeight: 700, color: 'var(--text-white)' }}>
                                 {row.group.name}
                               </div>
-                              <div className="font-mono-tech" style={{ fontSize: '0.62rem', color: 'var(--text-muted)' }}>
+                              <div className="font-mono-tech" style={{ fontSize: '0.6rem', color: 'var(--text-muted)' }}>
                                 {row.group.crossBreakdown
                                   .slice(0, 2)
                                   .map((c) => `${c.label} ${c.pct}%`)
@@ -1644,14 +1727,14 @@ export function ModelDetailPage({
                   <table className="tech-table">
                     <thead>
                       <tr>
-                        <th>
+                        <SortableTh sortKey="name" sort={segProfilesSort}>
                           {segDimension === 'segment'
                             ? lang === 'es'
                               ? 'Segmento'
                               : 'Segment'
                             : dimensionTabs.find((d) => d.key === segDimension)?.shortLabel}
-                        </th>
-                        <th>
+                        </SortableTh>
+                        <SortableTh sortKey="topCross" sort={segProfilesSort}>
                           {segDimension === 'segment'
                             ? lang === 'es'
                               ? 'Cohortes Predominantes'
@@ -1659,12 +1742,22 @@ export function ModelDetailPage({
                             : lang === 'es'
                             ? 'Segmentos Predominantes'
                             : 'Top Segments Inside'}
-                        </th>
-                        <th style={{ textAlign: 'right' }}>Share</th>
-                        <th style={{ textAlign: 'right' }}>ARPU</th>
-                        <th style={{ textAlign: 'right' }}>Churn</th>
-                        <th style={{ textAlign: 'right' }}>{lang === 'es' ? 'Pert.' : 'Belong.'}</th>
-                        <th>{lang === 'es' ? 'Driver Principal & Guía Focus Group' : 'Primary Driver & Probe'}</th>
+                        </SortableTh>
+                        <SortableTh sortKey="sharePct" sort={segProfilesSort} align="right">
+                          Share
+                        </SortableTh>
+                        <SortableTh sortKey="arpuAnnual" sort={segProfilesSort} align="right">
+                          ARPU
+                        </SortableTh>
+                        <SortableTh sortKey="baseChurnPct" sort={segProfilesSort} align="right">
+                          Churn
+                        </SortableTh>
+                        <SortableTh sortKey="belongingScore" sort={segProfilesSort} align="right">
+                          {lang === 'es' ? 'Pert.' : 'Belong.'}
+                        </SortableTh>
+                        <SortableTh sortKey="primaryDriver" sort={segProfilesSort}>
+                          {lang === 'es' ? 'Driver Principal & Guía Focus Group' : 'Primary Driver & Probe'}
+                        </SortableTh>
                       </tr>
                     </thead>
                     <tbody>
@@ -1672,17 +1765,17 @@ export function ModelDetailPage({
                         <tr key={grp.id}>
                           <td>
                             <div style={{ fontWeight: 700 }}>{grp.name}</div>
-                            <div className="font-mono-tech" style={{ fontSize: '0.62rem', color: 'var(--text-muted)' }}>
+                            <div className="font-mono-tech" style={{ fontSize: '0.6rem', color: 'var(--text-muted)' }}>
                               {grp.usersCount.toLocaleString()} {activeClient.monteCarlo.unitLabel}
                             </div>
                           </td>
                           <td>
-                            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem' }}>
+                            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.16rem' }}>
                               {grp.crossBreakdown.slice(0, 3).map((cb) => (
                                 <span
                                   key={cb.label}
                                   className="font-mono-tech"
-                                  style={{ fontSize: '0.67rem', color: 'var(--text-silver)' }}
+                                  style={{ fontSize: '0.63rem', color: 'var(--text-silver)' }}
                                 >
                                   • {cb.label} ({cb.pct}%)
                                 </span>
@@ -1702,12 +1795,12 @@ export function ModelDetailPage({
                           </td>
                           <td className="num-cell">{grp.belongingScore}/100</td>
                           <td>
-                            <div style={{ fontSize: '0.82rem', color: 'var(--text-white)' }}>
+                            <div style={{ color: 'var(--text-white)' }}>
                               {grp.primaryDriver}
                             </div>
                             <div
                               className="font-mono-tech"
-                              style={{ fontSize: '0.7rem', color: 'var(--coral)', marginTop: '0.2rem' }}
+                              style={{ fontSize: '0.64rem', color: 'var(--coral)', marginTop: '0.18rem' }}
                             >
                               {grp.surveyProbe}
                             </div>

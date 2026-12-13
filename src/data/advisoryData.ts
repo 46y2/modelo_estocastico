@@ -167,6 +167,17 @@ export interface DataPackageMeta {
   fileName?: string;
 }
 
+export type ParameterProvenance =
+  | 'client_hard'
+  | 'open_source'
+  | 'system_proposed'
+  | 'pending';
+
+export interface ParameterChecklistEntry {
+  verified: boolean;
+  source: ParameterProvenance;
+}
+
 export interface ClientDatasetProfile {
   id: string;
   clientName: string;
@@ -189,6 +200,7 @@ export interface ClientDatasetProfile {
   monteCarlo: MonteCarloConfig;
   importedModels?: ImportedModelOverrides;
   activePackage?: DataPackageMeta;
+  parameterChecklist?: Record<string, ParameterChecklistEntry>;
 }
 
 export interface SyntheticRecord {
@@ -1132,7 +1144,17 @@ export const clientPresets: ClientDatasetProfile[] = [
   },
 ];
 
-export function generateSyntheticDataset(profile: ClientDatasetProfile, rowCount = 40): SyntheticRecord[] {
+export function computeDefaultSampleSize(populationN: number, targetErrorPct = 3): number {
+  const N = Math.max(2, Math.round(populationN));
+  const e = Math.max(0.5, targetErrorPct) / 100;
+  const n0 = (1.96 * 1.96 * 0.25) / (e * e);
+  return Math.min(N, Math.ceil(n0 / (1 + (n0 - 1) / N)));
+}
+
+export function generateSyntheticDataset(
+  profile: ClientDatasetProfile,
+  rowCount = computeDefaultSampleSize(profile.activeUsers)
+): SyntheticRecord[] {
   const rows: SyntheticRecord[] = [];
   const totalShare = profile.segments.reduce((acc, s) => acc + s.sharePct, 0) || 100;
 

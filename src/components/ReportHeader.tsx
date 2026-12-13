@@ -34,7 +34,7 @@ export function ReportHeader({ eyebrow, title, description, actions }: ReportHea
       {pkgInfo.versionTag && <span className="data-package-tag">{pkgInfo.versionTag}</span>}
       <span className="data-package-tag muted">{pkgInfo.sourceBadge}</span>
       <span className="data-package-meta">
-        N={pkgInfo.recordCount}
+        N={pkgCtx.activeClient.activeUsers.toLocaleString()} · n={pkgInfo.recordCount.toLocaleString()}
         {pkgInfo.loadedShortTime ? ` · ${pkgInfo.loadedShortTime}` : ''}
       </span>
     </>

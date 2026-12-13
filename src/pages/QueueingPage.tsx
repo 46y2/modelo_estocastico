@@ -3,7 +3,7 @@ import { ExpandableCard } from '../components/ExpandableCard';
 import { ReportHeader } from '../components/ReportHeader';
 import { ScopeFilterBar } from '../components/ScopeFilterBar';
 import { SimulationDiagnosis } from '../components/SimulationDiagnosis';
-import { TablePagination, useTablePagination } from '../components/TablePagination';
+import { SortableTh, TablePagination, useTablePagination, useTableSort } from '../components/TablePagination';
 import {
   type ClientDatasetProfile,
   type Language,
@@ -415,7 +415,26 @@ export function QueueingPage({
     };
   }, [lambda, mu, servers, patience, abandonCost, serverCost]);
 
-  const capPag = useTablePagination(qMetrics.capacityRows, 5, `${activeClient.id}-${processKey}`);
+  const capAccessors = useMemo(
+    () => ({
+      cVal: (r: (typeof qMetrics.capacityRows)[number]) => r.cVal,
+      rhoPct: (r: (typeof qMetrics.capacityRows)[number]) => r.rhoPct,
+      wqHours: (r: (typeof qMetrics.capacityRows)[number]) => r.wqHours,
+      abandonPct: (r: (typeof qMetrics.capacityRows)[number]) => r.abandonPct,
+      totalMonthly: (r: (typeof qMetrics.capacityRows)[number]) => r.totalMonthly,
+    }),
+    []
+  );
+  const { sortedItems: sortedCapRows, sort: capSort } = useTableSort(
+    qMetrics.capacityRows,
+    capAccessors,
+    `${activeClient.id}-${processKey}`
+  );
+  const capPag = useTablePagination(
+    sortedCapRows,
+    5,
+    `${activeClient.id}-${processKey}-${capSort.key}-${capSort.dir}`
+  );
 
   const latestCrmPayload = useMemo(
     () => ({
@@ -1126,11 +1145,21 @@ export function QueueingPage({
                 <table className="tech-table">
                   <thead>
                     <tr>
-                      <th>{lang === 'es' ? 'Servidores (c)' : 'Servers (c)'}</th>
-                      <th style={{ textAlign: 'right' }}>{lang === 'es' ? 'Utilización ρ' : 'Utilization ρ'}</th>
-                      <th style={{ textAlign: 'right' }}>Wq</th>
-                      <th style={{ textAlign: 'right' }}>{lang === 'es' ? 'Abandono' : 'Abandon'}</th>
-                      <th style={{ textAlign: 'right' }}>{lang === 'es' ? 'Costo Mensual Total' : 'Total Monthly Cost'}</th>
+                      <SortableTh sortKey="cVal" sort={capSort}>
+                        {lang === 'es' ? 'Servidores (c)' : 'Servers (c)'}
+                      </SortableTh>
+                      <SortableTh sortKey="rhoPct" sort={capSort} align="right">
+                        {lang === 'es' ? 'Utilización ρ' : 'Utilization ρ'}
+                      </SortableTh>
+                      <SortableTh sortKey="wqHours" sort={capSort} align="right">
+                        Wq
+                      </SortableTh>
+                      <SortableTh sortKey="abandonPct" sort={capSort} align="right">
+                        {lang === 'es' ? 'Abandono' : 'Abandon'}
+                      </SortableTh>
+                      <SortableTh sortKey="totalMonthly" sort={capSort} align="right">
+                        {lang === 'es' ? 'Costo Mensual Total' : 'Total Monthly Cost'}
+                      </SortableTh>
                     </tr>
                   </thead>
                   <tbody>

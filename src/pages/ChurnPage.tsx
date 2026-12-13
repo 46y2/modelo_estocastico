@@ -3,7 +3,7 @@ import { ExpandableCard } from '../components/ExpandableCard';
 import { ReportHeader } from '../components/ReportHeader';
 import { ScopeFilterBar } from '../components/ScopeFilterBar';
 import { SimulationDiagnosis } from '../components/SimulationDiagnosis';
-import { TablePagination, useTablePagination } from '../components/TablePagination';
+import { SortableTh, TablePagination, useTablePagination, useTableSort } from '../components/TablePagination';
 import {
   type ClientDatasetProfile,
   type Language,
@@ -940,7 +940,26 @@ export function ChurnPage({
     },
   ];
 
-  const dictPag = useTablePagination(dictionaryRows, 5, activeClient.id);
+  const dictAccessors = useMemo(
+    () => ({
+      name: (r: (typeof dictionaryRows)[number]) => r.name,
+      dist: (r: (typeof dictionaryRows)[number]) => r.dist,
+      base: (r: (typeof dictionaryRows)[number]) => r.base,
+      effect: (r: (typeof dictionaryRows)[number]) => r.effect,
+      role: (r: (typeof dictionaryRows)[number]) => r.role,
+    }),
+    []
+  );
+  const { sortedItems: sortedDictRows, sort: dictSort } = useTableSort(
+    dictionaryRows,
+    dictAccessors,
+    activeClient.id
+  );
+  const dictPag = useTablePagination(
+    sortedDictRows,
+    5,
+    `${activeClient.id}-${dictSort.key}-${dictSort.dir}`
+  );
 
   return (
     <div className="site-container">
@@ -1548,11 +1567,21 @@ export function ChurnPage({
               <table className="tech-table">
                 <thead>
                   <tr>
-                    <th>{lang === 'es' ? 'Variable Modelo' : 'Model Feature'}</th>
-                    <th>{lang === 'es' ? 'Distribución' : 'Distribution'}</th>
-                    <th>{lang === 'es' ? 'Parámetros Base' : 'Baseline'}</th>
-                    <th>{lang === 'es' ? 'Efecto Log-Odds' : 'Log-Odds Effect'}</th>
-                    <th>{lang === 'es' ? 'Rol en Programa de Beneficios I09' : 'Role in I09 Benefits'}</th>
+                    <SortableTh sortKey="name" sort={dictSort}>
+                      {lang === 'es' ? 'Variable Modelo' : 'Model Feature'}
+                    </SortableTh>
+                    <SortableTh sortKey="dist" sort={dictSort}>
+                      {lang === 'es' ? 'Distribución' : 'Distribution'}
+                    </SortableTh>
+                    <SortableTh sortKey="base" sort={dictSort}>
+                      {lang === 'es' ? 'Parámetros Base' : 'Baseline'}
+                    </SortableTh>
+                    <SortableTh sortKey="effect" sort={dictSort}>
+                      {lang === 'es' ? 'Efecto Log-Odds' : 'Log-Odds Effect'}
+                    </SortableTh>
+                    <SortableTh sortKey="role" sort={dictSort}>
+                      {lang === 'es' ? 'Rol en Programa de Beneficios I09' : 'Role in I09 Benefits'}
+                    </SortableTh>
                   </tr>
                 </thead>
                 <tbody>
@@ -1561,14 +1590,13 @@ export function ChurnPage({
                       <td className="font-mono-tech" style={{ fontWeight: 700 }}>
                         {row.name}
                       </td>
-                      <td className="font-mono-tech" style={{ fontSize: '0.72rem', color: 'var(--text-silver)' }}>
+                      <td className="font-mono-tech" style={{ color: 'var(--text-silver)' }}>
                         {row.dist}
                       </td>
-                      <td style={{ fontSize: '0.78rem' }}>{row.base}</td>
+                      <td>{row.base}</td>
                       <td
                         className="font-mono-tech"
                         style={{
-                          fontSize: '0.74rem',
                           fontWeight: 700,
                           color:
                             row.tone === 'coral'
@@ -1580,7 +1608,7 @@ export function ChurnPage({
                       >
                         {row.effect}
                       </td>
-                      <td style={{ fontSize: '0.78rem', color: 'var(--text-silver)' }}>{row.role}</td>
+                      <td style={{ color: 'var(--text-silver)' }}>{row.role}</td>
                     </tr>
                   ))}
                 </tbody>

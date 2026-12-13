@@ -747,7 +747,7 @@ export function PopulationModeler({
       }
       badge={
         <>
-          {drafts.length} {lang === 'es' ? 'SEGMENTOS' : 'SEGMENTS'} · N={targetSampleN}
+          {drafts.length} {lang === 'es' ? 'SEG.' : 'SEG.'} · N={activeUsersDraft.toLocaleString()} · n={targetSampleN.toLocaleString()}
           {hasChanges ? (lang === 'es' ? ' · MODIFICADO' : ' · MODIFIED') : ''}
         </>
       }
@@ -766,7 +766,7 @@ export function PopulationModeler({
               <div className="pop-slider-field">
                 <div className="pop-slider-top">
                   <label htmlFor="pop-active-users">
-                    {lang === 'es' ? 'Usuarios / Alumnos' : 'Active Users'}
+                    {lang === 'es' ? 'Población total (N)' : 'Total population (N)'}
                   </label>
                 </div>
                 <input

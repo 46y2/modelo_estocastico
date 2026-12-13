@@ -722,9 +722,56 @@ export function importUnifiedJsonPackage(
     importedModules.push('EBITDA Bridge');
   }
 
+  // Restore parameter checklist provenance metadata if present
+  const rawChecklistMeta = root.parameter_checklist_meta as Record<string, unknown> | undefined;
+  const rawChecklistStatus = root.parameter_checklist_status as Record<string, unknown> | undefined;
+  let importedChecklist = baseClient.parameterChecklist;
+  const validSources = new Set(['client_hard', 'open_source', 'system_proposed', 'pending']);
+
+  if (rawChecklistMeta && typeof rawChecklistMeta === 'object') {
+    const parsed: Record<string, { verified: boolean; source: 'client_hard' | 'open_source' | 'system_proposed' | 'pending' }> = {};
+    Object.entries(rawChecklistMeta).forEach(([k, v]) => {
+      if (v && typeof v === 'object') {
+        const entry = v as Record<string, unknown>;
+        const src = String(entry.source || 'system_proposed');
+        parsed[k] = {
+          verified: Boolean(entry.verified),
+          source: (validSources.has(src) ? src : 'system_proposed') as
+            | 'client_hard'
+            | 'open_source'
+            | 'system_proposed'
+            | 'pending',
+        };
+      }
+    });
+    if (Object.keys(parsed).length > 0) {
+      importedChecklist = parsed;
+    }
+  } else if (rawChecklistStatus && typeof rawChecklistStatus === 'object') {
+    const parsed: Record<string, { verified: boolean; source: 'client_hard' | 'open_source' | 'system_proposed' | 'pending' }> = {};
+    Object.entries(rawChecklistStatus).forEach(([k, v]) => {
+      if (v && typeof v === 'object') {
+        const entry = v as Record<string, unknown>;
+        const src = String(entry.source || 'system_proposed');
+        parsed[k] = {
+          verified: Boolean(entry.verified),
+          source: (validSources.has(src) ? src : 'system_proposed') as
+            | 'client_hard'
+            | 'open_source'
+            | 'system_proposed'
+            | 'pending',
+        };
+      }
+    });
+    if (Object.keys(parsed).length > 0) {
+      importedChecklist = parsed;
+    }
+  }
+
   baseClient = {
     ...baseClient,
     importedModels: overrides,
+    ...(importedChecklist ? { parameterChecklist: importedChecklist } : {}),
     dataSourceTag: {
       es: `PAQUETE JSON INTEGRADO · ${importedModules.length} MÓDULOS CALIBRADOS`,
       en: `INTEGRATED JSON PACKAGE · ${importedModules.length} MODULES CALIBRATED`,

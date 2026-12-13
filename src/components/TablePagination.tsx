@@ -1,6 +1,152 @@
-import { ChevronLeft, ChevronRight } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { ArrowDown, ArrowUp, ArrowUpDown, ChevronLeft, ChevronRight } from 'lucide-react';
+import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react';
 import type { Language } from '../data/advisoryData';
+
+export type SortDirection = 'asc' | 'desc';
+
+export interface TableSortState<K extends string = string> {
+  key: K | null;
+  dir: SortDirection;
+  toggle: (key: K) => void;
+  reset: () => void;
+}
+
+export function compareSortValues(
+  a: string | number | boolean | null | undefined,
+  b: string | number | boolean | null | undefined,
+  dir: SortDirection
+): number {
+  const mult = dir === 'asc' ? 1 : -1;
+  if (a == null && b == null) return 0;
+  if (a == null) return 1;
+  if (b == null) return -1;
+  if (typeof a === 'number' && typeof b === 'number') {
+    const safeA = Number.isFinite(a) ? a : -Infinity;
+    const safeB = Number.isFinite(b) ? b : -Infinity;
+    return (safeA - safeB) * mult;
+  }
+  if (typeof a === 'boolean' && typeof b === 'boolean') {
+    return (Number(a) - Number(b)) * mult;
+  }
+
+  const strA = String(a).trim();
+  const strB = String(b).trim();
+  const numRx = /^[+-]?\s*\$?\s*([0-9]+(?:[.,][0-9]+)*)\s*(%|x|pp|m|h|b|k|M|MM|USD|CLP)?$/i;
+  const mA = strA.match(numRx);
+  const mB = strB.match(numRx);
+  if (mA && mB) {
+    const parseNum = (raw: string) => {
+      const sign = raw.trim().startsWith('-') ? -1 : 1;
+      const digits = raw.replace(/[^0-9.,]/g, '');
+      const normalized =
+        digits.includes(',') && digits.includes('.')
+          ? digits.replace(/,/g, '')
+          : digits.includes(',') && digits.split(',')[1]?.length === 3
+          ? digits.replace(/,/g, '')
+          : digits.replace(',', '.');
+      return sign * Number(normalized);
+    };
+    const nA = parseNum(strA);
+    const nB = parseNum(strB);
+    if (Number.isFinite(nA) && Number.isFinite(nB)) {
+      return (nA - nB) * mult;
+    }
+  }
+
+  return strA.localeCompare(strB, undefined, { numeric: true, sensitivity: 'base' }) * mult;
+}
+
+export function useTableSort<T, K extends string>(
+  items: T[],
+  accessors: Record<K, (row: T) => string | number | boolean | null | undefined>,
+  resetKey?: string | number
+): { sortedItems: T[]; sort: TableSortState<K> } {
+  const [sortKey, setSortKey] = useState<K | null>(null);
+  const [sortDir, setSortDir] = useState<SortDirection>('asc');
+
+  useEffect(() => {
+    setSortKey(null);
+    setSortDir('asc');
+  }, [resetKey]);
+
+  const toggle = (key: K) => {
+    if (sortKey === key) {
+      if (sortDir === 'asc') {
+        setSortDir('desc');
+      } else {
+        setSortKey(null);
+        setSortDir('asc');
+      }
+    } else {
+      setSortKey(key);
+      setSortDir('asc');
+    }
+  };
+
+  const reset = () => {
+    setSortKey(null);
+    setSortDir('asc');
+  };
+
+  const sortedItems = useMemo(() => {
+    if (!sortKey) return items;
+    const getter = accessors[sortKey];
+    if (!getter) return items;
+    return [...items].sort((a, b) => compareSortValues(getter(a), getter(b), sortDir));
+  }, [items, sortKey, sortDir, accessors]);
+
+  return {
+    sortedItems,
+    sort: { key: sortKey, dir: sortDir, toggle, reset },
+  };
+}
+
+interface SortableThProps<K extends string> {
+  sortKey: K;
+  sort: TableSortState<K>;
+  align?: 'left' | 'right' | 'center';
+  className?: string;
+  style?: CSSProperties;
+  children: ReactNode;
+}
+
+export function SortableTh<K extends string>({
+  sortKey,
+  sort,
+  align = 'left',
+  className = '',
+  style,
+  children,
+}: SortableThProps<K>) {
+  const isActive = sort.key === sortKey;
+  const ariaSort = isActive ? (sort.dir === 'asc' ? 'ascending' : 'descending') : 'none';
+  return (
+    <th
+      aria-sort={ariaSort}
+      className={`sortable-th ${isActive ? 'sort-active' : ''} ${className}`.trim()}
+      style={{ textAlign: align, ...style }}
+    >
+      <button
+        type="button"
+        className={`sort-th-btn sort-align-${align}`}
+        onClick={() => sort.toggle(sortKey)}
+      >
+        <span className="sort-th-label">{children}</span>
+        <span className="sort-th-icon" aria-hidden="true">
+          {isActive ? (
+            sort.dir === 'asc' ? (
+              <ArrowUp size={10} />
+            ) : (
+              <ArrowDown size={10} />
+            )
+          ) : (
+            <ArrowUpDown size={10} />
+          )}
+        </span>
+      </button>
+    </th>
+  );
+}
 
 export interface TablePaginationState<T> {
   page: number;

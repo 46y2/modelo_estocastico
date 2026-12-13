@@ -3,7 +3,7 @@ import { ExpandableCard } from '../components/ExpandableCard';
 import { ReportHeader } from '../components/ReportHeader';
 import { ScopeFilterBar } from '../components/ScopeFilterBar';
 import { SimulationDiagnosis } from '../components/SimulationDiagnosis';
-import { TablePagination, useTablePagination } from '../components/TablePagination';
+import { SortableTh, TablePagination, useTablePagination, useTableSort } from '../components/TablePagination';
 import {
   type ClientDatasetProfile,
   type Language,
@@ -494,7 +494,56 @@ export function MarkovPage({
     () => sim.ben.P.map((row, idx) => ({ idx, row })),
     [sim.ben.P]
   );
-  const transitionPag = useTablePagination(transitionRows, 5, activeClient.id);
+  const transitionAccessors = useMemo(
+    () => ({
+      state: (r: { idx: number; row: number[] }) => r.idx,
+      c0: (r: { idx: number; row: number[] }) => r.row[0],
+      c1: (r: { idx: number; row: number[] }) => r.row[1],
+      c2: (r: { idx: number; row: number[] }) => r.row[2],
+      c3: (r: { idx: number; row: number[] }) => r.row[3],
+      c4: (r: { idx: number; row: number[] }) => r.row[4],
+    }),
+    []
+  );
+  const { sortedItems: sortedTransitionRows, sort: transitionSort } = useTableSort(
+    transitionRows,
+    transitionAccessors,
+    activeClient.id
+  );
+  const transitionPag = useTablePagination(
+    sortedTransitionRows,
+    5,
+    `${activeClient.id}-${transitionSort.key}-${transitionSort.dir}`
+  );
+
+  const fundamentalRows = useMemo(
+    () =>
+      [0, 1, 2].map((i) => ({
+        idx: i,
+        n0: sim.benAna.N[i][0],
+        n1: sim.benAna.N[i][1],
+        n2: sim.benAna.N[i][2],
+        b0: sim.benAna.B[i][0],
+        b1: sim.benAna.B[i][1],
+      })),
+    [sim.benAna]
+  );
+  const fundamentalAccessors = useMemo(
+    () => ({
+      state: (r: (typeof fundamentalRows)[number]) => r.idx,
+      n0: (r: (typeof fundamentalRows)[number]) => r.n0,
+      n1: (r: (typeof fundamentalRows)[number]) => r.n1,
+      n2: (r: (typeof fundamentalRows)[number]) => r.n2,
+      b0: (r: (typeof fundamentalRows)[number]) => r.b0,
+      b1: (r: (typeof fundamentalRows)[number]) => r.b1,
+    }),
+    []
+  );
+  const { sortedItems: sortedFundamentalRows, sort: fundamentalSort } = useTableSort(
+    fundamentalRows,
+    fundamentalAccessors,
+    activeClient.id
+  );
 
   const latestCrmPayload = useMemo(
     () => ({
@@ -1333,11 +1382,18 @@ export function MarkovPage({
                 <table className="tech-table">
                   <thead>
                     <tr>
-                      <th>{lang === 'es' ? 'Desde \\ Hacia' : 'From \\ To'}</th>
-                      {stateLabels.map((lbl) => (
-                        <th key={lbl} style={{ textAlign: 'right' }}>
+                      <SortableTh sortKey="state" sort={transitionSort}>
+                        {lang === 'es' ? 'Desde \\ Hacia' : 'From \\ To'}
+                      </SortableTh>
+                      {stateLabels.map((lbl, idx) => (
+                        <SortableTh
+                          key={lbl}
+                          sortKey={`c${idx}` as 'c0' | 'c1' | 'c2' | 'c3' | 'c4'}
+                          sort={transitionSort}
+                          align="right"
+                        >
                           {lbl}
-                        </th>
+                        </SortableTh>
                       ))}
                     </tr>
                   </thead>
@@ -1405,26 +1461,38 @@ export function MarkovPage({
                 <table className="tech-table">
                   <thead>
                     <tr>
-                      <th>{lang === 'es' ? 'Estado Inicial' : 'Initial State'}</th>
-                      <th style={{ textAlign: 'right' }}>N→S0</th>
-                      <th style={{ textAlign: 'right' }}>N→S1</th>
-                      <th style={{ textAlign: 'right' }}>N→S2</th>
-                      <th style={{ textAlign: 'right' }}>B·{lang === 'es' ? 'Des.' : 'Ch.'}</th>
-                      <th style={{ textAlign: 'right' }}>B·{lang === 'es' ? 'Egr.' : 'Gr.'}</th>
+                      <SortableTh sortKey="state" sort={fundamentalSort}>
+                        {lang === 'es' ? 'Estado Inicial' : 'Initial State'}
+                      </SortableTh>
+                      <SortableTh sortKey="n0" sort={fundamentalSort} align="right">
+                        N→S0
+                      </SortableTh>
+                      <SortableTh sortKey="n1" sort={fundamentalSort} align="right">
+                        N→S1
+                      </SortableTh>
+                      <SortableTh sortKey="n2" sort={fundamentalSort} align="right">
+                        N→S2
+                      </SortableTh>
+                      <SortableTh sortKey="b0" sort={fundamentalSort} align="right">
+                        B·{lang === 'es' ? 'Des.' : 'Ch.'}
+                      </SortableTh>
+                      <SortableTh sortKey="b1" sort={fundamentalSort} align="right">
+                        B·{lang === 'es' ? 'Egr.' : 'Gr.'}
+                      </SortableTh>
                     </tr>
                   </thead>
                   <tbody>
-                    {[0, 1, 2].map((i) => (
-                      <tr key={i}>
-                        <td style={{ fontWeight: 700 }}>{stateLabels[i]}</td>
-                        <td className="num-cell">{sim.benAna.N[i][0].toFixed(2)}</td>
-                        <td className="num-cell">{sim.benAna.N[i][1].toFixed(2)}</td>
-                        <td className="num-cell">{sim.benAna.N[i][2].toFixed(2)}</td>
+                    {sortedFundamentalRows.map((row) => (
+                      <tr key={row.idx}>
+                        <td style={{ fontWeight: 700 }}>{stateLabels[row.idx]}</td>
+                        <td className="num-cell">{row.n0.toFixed(2)}</td>
+                        <td className="num-cell">{row.n1.toFixed(2)}</td>
+                        <td className="num-cell">{row.n2.toFixed(2)}</td>
                         <td className="num-cell" style={{ color: 'var(--coral)', fontWeight: 700 }}>
-                          {(sim.benAna.B[i][0] * 100).toFixed(1)}%
+                          {(row.b0 * 100).toFixed(1)}%
                         </td>
                         <td className="num-cell" style={{ color: emeraldColor, fontWeight: 700 }}>
-                          {(sim.benAna.B[i][1] * 100).toFixed(1)}%
+                          {(row.b1 * 100).toFixed(1)}%
                         </td>
                       </tr>
                     ))}
