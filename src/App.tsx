@@ -790,7 +790,7 @@ export default function App() {
             aria-label="46 & 2 Home"
             onClick={() => navigateTo('landing')}
           >
-            <OfficialLogo width={84} height={40} />
+            <OfficialLogo width={76} height={34} />
             <div className="brand-sub">{t.brandSub}</div>
           </button>
 
@@ -1699,14 +1699,13 @@ export default function App() {
               </p>
             </div>
 
-            <div>
+            <div className="footer-globe-block">
               <div
-                className="font-mono-tech"
+                className="font-mono-tech footer-globe-title"
                 style={{
                   fontSize: '0.72rem',
                   letterSpacing: '0.14em',
                   color: 'var(--text-silver)',
-                  marginBottom: '0.65rem',
                 }}
               >
                 {t.footerOfficesTitle}

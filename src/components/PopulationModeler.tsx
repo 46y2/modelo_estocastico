@@ -146,22 +146,23 @@ function generateModeledRecords(
     counts[order[i % order.length].idx] += 1;
   }
 
-  const assignedSegments: ClientSegment[] = [];
-  modeledSegments.forEach((seg, sIdx) => {
-    for (let k = 0; k < counts[sIdx]; k++) {
-      assignedSegments.push(seg);
-    }
-  });
-
+  // O(n) exact proportional interleaving across segments (scales smoothly up to n=9,600+)
   const interleaved: ClientSegment[] = [];
-  const stride = Math.max(1, Math.floor(rowCount / Math.max(1, modeledSegments.length)));
-  const used = new Array<boolean>(assignedSegments.length).fill(false);
-  let cursor = 0;
-  for (let i = 0; i < assignedSegments.length; i++) {
-    while (used[cursor]) cursor = (cursor + 1) % assignedSegments.length;
-    interleaved.push(assignedSegments[cursor]);
-    used[cursor] = true;
-    cursor = (cursor + stride) % assignedSegments.length;
+  const emitted = new Array<number>(modeledSegments.length).fill(0);
+  for (let i = 0; i < rowCount; i++) {
+    let bestIdx = 0;
+    let bestDeficit = -Infinity;
+    for (let s = 0; s < modeledSegments.length; s++) {
+      if (emitted[s] >= counts[s]) continue;
+      const targetSoFar = ((i + 1) * counts[s]) / rowCount;
+      const deficit = targetSoFar - emitted[s];
+      if (deficit > bestDeficit) {
+        bestDeficit = deficit;
+        bestIdx = s;
+      }
+    }
+    interleaved.push(modeledSegments[bestIdx]);
+    emitted[bestIdx] += 1;
   }
 
   const isEdu = client.industry === 'education';
@@ -242,9 +243,20 @@ export function PopulationModeler({
   const [metricAxis, setMetricAxis] = useState<MetricAxisKey>('churn');
   const [activeUsersDraft, setActiveUsersDraft] = useState<number>(activeClient.activeUsers);
   const [volatilityDraft, setVolatilityDraft] = useState<number>(activeClient.volatilityPct);
-  const [targetSampleN, setTargetSampleN] = useState<number>(() =>
-    clamp(records.length || 100, 25, 600)
+  const minSampleN = Math.min(25, Math.max(10, activeUsersDraft));
+  const req1PctN = useMemo(
+    () => requiredSampleSizeForError(1, activeUsersDraft),
+    [activeUsersDraft]
   );
+  const maxSampleN = Math.max(minSampleN, Math.min(activeUsersDraft, req1PctN));
+
+  const [targetSampleN, setTargetSampleN] = useState<number>(() => {
+    const initialMax = Math.max(
+      25,
+      Math.min(activeClient.activeUsers, requiredSampleSizeForError(1, activeClient.activeUsers))
+    );
+    return clamp(records.length || 100, Math.min(25, activeClient.activeUsers), initialMax);
+  });
   const [scenarioTag, setScenarioTag] = useState<string>(
     lang === 'es' ? 'poblacion_modelada_v1' : 'modeled_population_v1'
   );
@@ -252,10 +264,15 @@ export function PopulationModeler({
   const [showSubCurves, setShowSubCurves] = useState<boolean>(true);
 
   useEffect(() => {
+    const nextMax = Math.max(
+      25,
+      Math.min(activeClient.activeUsers, requiredSampleSizeForError(1, activeClient.activeUsers))
+    );
+    const nextMin = Math.min(25, Math.max(10, activeClient.activeUsers));
     setDrafts(segmentsToDraft(activeClient.segments));
     setActiveUsersDraft(activeClient.activeUsers);
     setVolatilityDraft(activeClient.volatilityPct);
-    setTargetSampleN(clamp(records.length || 100, 25, 600));
+    setTargetSampleN(clamp(records.length || 100, nextMin, nextMax));
   }, [
     activeClient.id,
     activeClient.segments,
@@ -263,6 +280,11 @@ export function PopulationModeler({
     activeClient.volatilityPct,
     records.length,
   ]);
+
+  // Keep targetSampleN within dynamic [minSampleN, maxSampleN] if user edits population N
+  useEffect(() => {
+    setTargetSampleN((prev) => clamp(prev, minSampleN, maxSampleN));
+  }, [minSampleN, maxSampleN]);
 
   useEffect(() => {
     onSamplingPreviewChange?.(targetSampleN, activeUsersDraft);
@@ -488,7 +510,7 @@ export function PopulationModeler({
     if (drafts.length !== activeClient.segments.length) return true;
     if (activeUsersDraft !== activeClient.activeUsers) return true;
     if (Math.abs(volatilityDraft - activeClient.volatilityPct) > 0.05) return true;
-    if (targetSampleN !== clamp(records.length || 100, 25, 600)) return true;
+    if (targetSampleN !== clamp(records.length || 100, minSampleN, maxSampleN)) return true;
     return drafts.some((d, idx) => {
       const orig = activeClient.segments[idx];
       if (!orig) return true;
@@ -511,6 +533,8 @@ export function PopulationModeler({
     volatilityDraft,
     normalizedShares,
     targetSampleN,
+    minSampleN,
+    maxSampleN,
     records.length,
   ]);
 
@@ -600,10 +624,15 @@ export function PopulationModeler({
   };
 
   const handleReset = () => {
+    const baseMax = Math.max(
+      25,
+      Math.min(activeClient.activeUsers, requiredSampleSizeForError(1, activeClient.activeUsers))
+    );
+    const baseMin = Math.min(25, Math.max(10, activeClient.activeUsers));
     setDrafts(segmentsToDraft(activeClient.segments));
     setActiveUsersDraft(activeClient.activeUsers);
     setVolatilityDraft(activeClient.volatilityPct);
-    setTargetSampleN(clamp(records.length || 100, 25, 600));
+    setTargetSampleN(clamp(records.length || 100, baseMin, baseMax));
   };
 
   const handleUpdateDraft = <K extends keyof DraftSegment>(
@@ -776,16 +805,39 @@ export function PopulationModeler({
                 <div className="pop-slider-field">
                   <div className="pop-slider-top">
                     <span>{lang === 'es' ? 'Tamaño muestra (n)' : 'Sample size (n)'}</span>
-                    <strong>n = {targetSampleN}</strong>
+                    <label className="pop-inline-n-wrap">
+                      <span>n=</span>
+                      <input
+                        type="number"
+                        className="pop-inline-n-input"
+                        min={minSampleN}
+                        max={maxSampleN}
+                        step={1}
+                        value={targetSampleN}
+                        aria-label={lang === 'es' ? 'Tamaño muestra n' : 'Sample size n'}
+                        onChange={(e) => {
+                          const v = Number(e.target.value);
+                          if (Number.isFinite(v)) {
+                            setTargetSampleN(clamp(Math.round(v), minSampleN, maxSampleN));
+                          }
+                        }}
+                      />
+                    </label>
                   </div>
                   <input
                     type="range"
-                    min={25}
-                    max={600}
-                    step={5}
-                    value={targetSampleN}
+                    min={minSampleN}
+                    max={maxSampleN}
+                    step={1}
+                    value={clamp(targetSampleN, minSampleN, maxSampleN)}
                     onChange={(e) => setTargetSampleN(Number(e.target.value))}
                   />
+                  <div className="pop-slider-range-bounds">
+                    <span>{minSampleN}</span>
+                    <span>
+                      {maxSampleN.toLocaleString()} (±1%)
+                    </span>
+                  </div>
                 </div>
 
                 <div className="pop-error-readout">
@@ -834,12 +886,29 @@ export function PopulationModeler({
                           onClick={() => onChangeTargetErrorPct(row.errPct)}
                           title={
                             lang === 'es'
-                              ? `Definir ±${row.errPct}% como margen de error objetivo`
-                              : `Set ±${row.errPct}% as target margin of error`
+                              ? `Definir ±${row.errPct}% como meta; clic en n req para fijar n = ${row.reqN.toLocaleString()}`
+                              : `Set ±${row.errPct}% target; click n req to apply n = ${row.reqN.toLocaleString()}`
                           }
                         >
                           <td className="pop-err-opt">±{row.errPct}%</td>
-                          <td className="num-cell">{row.reqN.toLocaleString()}</td>
+                          <td className="num-cell">
+                            <button
+                              type="button"
+                              className="pop-nreq-btn"
+                              onClick={(ev) => {
+                                ev.stopPropagation();
+                                onChangeTargetErrorPct(row.errPct);
+                                setTargetSampleN(clamp(row.reqN, minSampleN, maxSampleN));
+                              }}
+                              title={
+                                lang === 'es'
+                                  ? `Fijar muestra en n = ${row.reqN.toLocaleString()} (±${row.errPct}%)`
+                                  : `Set sample to n = ${row.reqN.toLocaleString()} (±${row.errPct}%)`
+                              }
+                            >
+                              {row.reqN.toLocaleString()}
+                            </button>
+                          </td>
                           <td
                             className={`num-cell ${row.met ? 'pop-err-ok' : 'pop-err-gap'}`}
                           >
