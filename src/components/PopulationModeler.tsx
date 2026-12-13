@@ -29,10 +29,41 @@ interface DraftSegment {
   surveyProbeEn: string;
 }
 
+export type TargetErrorMarginPct = 5 | 3 | 2 | 1;
+export const TARGET_ERROR_OPTIONS: TargetErrorMarginPct[] = [5, 3, 2, 1];
+
+export function computeSamplingStats(sampleN: number, populationN: number) {
+  const N = Math.max(2, Math.round(populationN));
+  const n = Math.max(1, Math.min(N, Math.round(sampleN)));
+  const fpc = N > 1 ? Math.sqrt(Math.max(0, (N - n) / (N - 1))) : 0;
+  const sePct = Math.sqrt(0.25 / n) * fpc * 100;
+  const me95Pct = 1.96 * sePct;
+  return {
+    n,
+    N,
+    fpc,
+    sePct: +sePct.toFixed(2),
+    me95Pct: +me95Pct.toFixed(2),
+  };
+}
+
+export function requiredSampleSizeForError(
+  errorPct: TargetErrorMarginPct,
+  populationN: number
+): number {
+  const N = Math.max(2, Math.round(populationN));
+  const e = errorPct / 100;
+  const n0 = (1.96 * 1.96 * 0.25) / (e * e);
+  return Math.min(N, Math.ceil(n0 / (1 + (n0 - 1) / N)));
+}
+
 interface PopulationModelerProps {
   lang: Language;
   activeClient: ClientDatasetProfile;
   records: SyntheticRecord[];
+  targetErrorPct: TargetErrorMarginPct;
+  onChangeTargetErrorPct: (val: TargetErrorMarginPct) => void;
+  onSamplingPreviewChange?: (sampleN: number, populationN: number) => void;
   onApplyModeledPackage: (rawJson: unknown, sourceFileName: string) => void;
   onNotify?: (msg: string) => void;
 }
@@ -201,16 +232,18 @@ export function PopulationModeler({
   lang,
   activeClient,
   records,
+  targetErrorPct,
+  onChangeTargetErrorPct,
+  onSamplingPreviewChange,
   onApplyModeledPackage,
   onNotify,
 }: PopulationModelerProps) {
   const [drafts, setDrafts] = useState<DraftSegment[]>(() => segmentsToDraft(activeClient.segments));
   const [metricAxis, setMetricAxis] = useState<MetricAxisKey>('churn');
   const [activeUsersDraft, setActiveUsersDraft] = useState<number>(activeClient.activeUsers);
-  const [baseMarginDraft, setBaseMarginDraft] = useState<number>(activeClient.baseMarginPct);
   const [volatilityDraft, setVolatilityDraft] = useState<number>(activeClient.volatilityPct);
   const [targetSampleN, setTargetSampleN] = useState<number>(() =>
-    clamp(records.length || 100, 25, 300)
+    clamp(records.length || 100, 25, 600)
   );
   const [scenarioTag, setScenarioTag] = useState<string>(
     lang === 'es' ? 'poblacion_modelada_v1' : 'modeled_population_v1'
@@ -221,17 +254,34 @@ export function PopulationModeler({
   useEffect(() => {
     setDrafts(segmentsToDraft(activeClient.segments));
     setActiveUsersDraft(activeClient.activeUsers);
-    setBaseMarginDraft(activeClient.baseMarginPct);
     setVolatilityDraft(activeClient.volatilityPct);
-    setTargetSampleN(clamp(records.length || 100, 25, 300));
+    setTargetSampleN(clamp(records.length || 100, 25, 600));
   }, [
     activeClient.id,
     activeClient.segments,
     activeClient.activeUsers,
-    activeClient.baseMarginPct,
     activeClient.volatilityPct,
     records.length,
   ]);
+
+  useEffect(() => {
+    onSamplingPreviewChange?.(targetSampleN, activeUsersDraft);
+  }, [targetSampleN, activeUsersDraft, onSamplingPreviewChange]);
+
+  const samplingStats = useMemo(
+    () => computeSamplingStats(targetSampleN, activeUsersDraft),
+    [targetSampleN, activeUsersDraft]
+  );
+
+  const errorTableRows = useMemo(
+    () =>
+      TARGET_ERROR_OPTIONS.map((errPct) => {
+        const reqN = requiredSampleSizeForError(errPct, activeUsersDraft);
+        const gap = Math.max(0, reqN - targetSampleN);
+        return { errPct, reqN, gap, met: gap === 0 };
+      }),
+    [activeUsersDraft, targetSampleN]
+  );
 
   const baseVol = Math.max(4, activeClient.volatilityPct || 14);
   const dispersionScale = clamp(volatilityDraft / baseVol, 0.45, 2.2);
@@ -437,9 +487,8 @@ export function PopulationModeler({
   const hasChanges = useMemo(() => {
     if (drafts.length !== activeClient.segments.length) return true;
     if (activeUsersDraft !== activeClient.activeUsers) return true;
-    if (Math.abs(baseMarginDraft - activeClient.baseMarginPct) > 0.05) return true;
     if (Math.abs(volatilityDraft - activeClient.volatilityPct) > 0.05) return true;
-    if (targetSampleN !== clamp(records.length || 100, 25, 300)) return true;
+    if (targetSampleN !== clamp(records.length || 100, 25, 600)) return true;
     return drafts.some((d, idx) => {
       const orig = activeClient.segments[idx];
       if (!orig) return true;
@@ -457,10 +506,8 @@ export function PopulationModeler({
     drafts,
     activeClient.segments,
     activeClient.activeUsers,
-    activeClient.baseMarginPct,
     activeClient.volatilityPct,
     activeUsersDraft,
-    baseMarginDraft,
     volatilityDraft,
     normalizedShares,
     targetSampleN,
@@ -494,7 +541,6 @@ export function PopulationModeler({
       activeUsers: safeUsers,
       annualArpuUsd: newArpu,
       baseRetentionPct: newRet,
-      baseMarginPct: baseMarginDraft,
       volatilityPct: volatilityDraft,
       segments: modeledSegments,
       monteCarlo: {
@@ -556,9 +602,8 @@ export function PopulationModeler({
   const handleReset = () => {
     setDrafts(segmentsToDraft(activeClient.segments));
     setActiveUsersDraft(activeClient.activeUsers);
-    setBaseMarginDraft(activeClient.baseMarginPct);
     setVolatilityDraft(activeClient.volatilityPct);
-    setTargetSampleN(clamp(records.length || 100, 25, 300));
+    setTargetSampleN(clamp(records.length || 100, 25, 600));
   };
 
   const handleUpdateDraft = <K extends keyof DraftSegment>(
@@ -725,57 +770,108 @@ export function PopulationModeler({
               </div>
             </div>
 
-            <div className="pop-base-sliders-grid">
-              <div className="pop-slider-field">
-                <div className="pop-slider-top">
-                  <span>{lang === 'es' ? 'Tamaño muestra (N)' : 'Sample size (N)'}</span>
-                  <strong>{targetSampleN}</strong>
+            {/* Sample Size n + Live Standard Error alongside ±5%/±3%/±2%/±1% table */}
+            <div className="pop-sampling-split">
+              <div className="pop-sampling-left">
+                <div className="pop-slider-field">
+                  <div className="pop-slider-top">
+                    <span>{lang === 'es' ? 'Tamaño muestra (n)' : 'Sample size (n)'}</span>
+                    <strong>n = {targetSampleN}</strong>
+                  </div>
+                  <input
+                    type="range"
+                    min={25}
+                    max={600}
+                    step={5}
+                    value={targetSampleN}
+                    onChange={(e) => setTargetSampleN(Number(e.target.value))}
+                  />
                 </div>
-                <input
-                  type="range"
-                  min={25}
-                  max={300}
-                  step={5}
-                  value={targetSampleN}
-                  onChange={(e) => setTargetSampleN(Number(e.target.value))}
-                />
+
+                <div className="pop-error-readout">
+                  <div className="pop-error-metric">
+                    <span className="pop-error-lbl">
+                      {lang === 'es' ? 'MARGEN ERROR (95%)' : 'MARGIN OF ERROR (95%)'}
+                    </span>
+                    <strong
+                      className={
+                        samplingStats.me95Pct <= targetErrorPct ? 'pop-err-ok' : 'pop-err-warn'
+                      }
+                    >
+                      ±{samplingStats.me95Pct.toFixed(1)}%
+                    </strong>
+                  </div>
+                  <div className="pop-error-sub">
+                    <span>
+                      SE: <strong>±{samplingStats.sePct.toFixed(2)}%</strong>
+                    </span>
+                    <span>
+                      N = {samplingStats.N.toLocaleString()}
+                    </span>
+                  </div>
+                </div>
               </div>
 
-              <div className="pop-slider-field">
-                <div className="pop-slider-top">
-                  <span>{lang === 'es' ? 'Margen EBITDA' : 'EBITDA Margin'}</span>
-                  <strong>{baseMarginDraft.toFixed(1)}%</strong>
+              <div className="pop-error-table-wrap">
+                <div className="pop-error-table-caption">
+                  {lang === 'es' ? 'META ERROR (IC 95%)' : 'TARGET ERROR (95% CI)'}
                 </div>
-                <input
-                  type="range"
-                  min={8}
-                  max={55}
-                  step={0.5}
-                  value={baseMarginDraft}
-                  onChange={(e) => setBaseMarginDraft(Number(e.target.value))}
-                />
+                <table className="pop-error-mini-table">
+                  <thead>
+                    <tr>
+                      <th>±e</th>
+                      <th style={{ textAlign: 'right' }}>n req</th>
+                      <th style={{ textAlign: 'right' }}>{lang === 'es' ? 'Brecha' : 'Gap'}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {errorTableRows.map((row) => {
+                      const isTarget = row.errPct === targetErrorPct;
+                      return (
+                        <tr
+                          key={row.errPct}
+                          className={isTarget ? 'active' : ''}
+                          onClick={() => onChangeTargetErrorPct(row.errPct)}
+                          title={
+                            lang === 'es'
+                              ? `Definir ±${row.errPct}% como margen de error objetivo`
+                              : `Set ±${row.errPct}% as target margin of error`
+                          }
+                        >
+                          <td className="pop-err-opt">±{row.errPct}%</td>
+                          <td className="num-cell">{row.reqN.toLocaleString()}</td>
+                          <td
+                            className={`num-cell ${row.met ? 'pop-err-ok' : 'pop-err-gap'}`}
+                          >
+                            {row.met ? '✓' : `+${row.gap.toLocaleString()}`}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
               </div>
+            </div>
 
-              <div className="pop-slider-field pop-span-2">
-                <div className="pop-slider-top">
-                  <span>
-                    {lang === 'es'
-                      ? 'Volatilidad / Dispersión población (σ)'
-                      : 'Volatility / Population spread (σ)'}
-                  </span>
-                  <strong>
-                    {volatilityDraft.toFixed(1)}% ({dispersionScale.toFixed(2)}x)
-                  </strong>
-                </div>
-                <input
-                  type="range"
-                  min={4}
-                  max={35}
-                  step={0.5}
-                  value={volatilityDraft}
-                  onChange={(e) => setVolatilityDraft(Number(e.target.value))}
-                />
+            <div className="pop-slider-field">
+              <div className="pop-slider-top">
+                <span>
+                  {lang === 'es'
+                    ? 'Volatilidad / Dispersión población (σ)'
+                    : 'Volatility / Population spread (σ)'}
+                </span>
+                <strong>
+                  {volatilityDraft.toFixed(1)}% ({dispersionScale.toFixed(2)}x)
+                </strong>
               </div>
+              <input
+                type="range"
+                min={4}
+                max={35}
+                step={0.5}
+                value={volatilityDraft}
+                onChange={(e) => setVolatilityDraft(Number(e.target.value))}
+              />
             </div>
           </div>
 

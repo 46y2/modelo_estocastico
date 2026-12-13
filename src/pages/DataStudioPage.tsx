@@ -1,6 +1,11 @@
-import { useEffect, useMemo, useState, type ChangeEvent } from 'react';
+import { useCallback, useEffect, useMemo, useState, type ChangeEvent } from 'react';
 import { ExpandableCard } from '../components/ExpandableCard';
-import { PopulationModeler } from '../components/PopulationModeler';
+import {
+  computeSamplingStats,
+  PopulationModeler,
+  requiredSampleSizeForError,
+  type TargetErrorMarginPct,
+} from '../components/PopulationModeler';
 import { ReportHeader } from '../components/ReportHeader';
 import { ScopeFilterBar } from '../components/ScopeFilterBar';
 import { SimulationDiagnosis } from '../components/SimulationDiagnosis';
@@ -71,11 +76,21 @@ export function DataStudioPage({
   const [showNewClientForm, setShowNewClientForm] = useState<boolean>(false);
   const [scopeDim, setScopeDim] = useState<ScopeDimensionKey>('all');
   const [scopeGroupId, setScopeGroupId] = useState<string>('ALL');
+  const [targetErrorPct, setTargetErrorPct] = useState<TargetErrorMarginPct>(3);
+  const [liveSampleN, setLiveSampleN] = useState<number>(records.length || 100);
+  const [livePopulationN, setLivePopulationN] = useState<number>(activeClient.activeUsers);
+
+  const handleSamplingPreviewChange = useCallback((sampleN: number, populationN: number) => {
+    setLiveSampleN(sampleN);
+    setLivePopulationN(populationN);
+  }, []);
 
   useEffect(() => {
     setScopeDim('all');
     setScopeGroupId('ALL');
-  }, [activeClient.id]);
+    setLiveSampleN(records.length || 100);
+    setLivePopulationN(activeClient.activeUsers);
+  }, [activeClient.id, activeClient.activeUsers, records.length]);
 
   const scopeGroups = useMemo<AnalysisGroupItem[]>(() => {
     if (scopeDim === 'all') return [];
@@ -574,6 +589,9 @@ export function DataStudioPage({
             lang={lang}
             activeClient={activeClient}
             records={records}
+            targetErrorPct={targetErrorPct}
+            onChangeTargetErrorPct={setTargetErrorPct}
+            onSamplingPreviewChange={handleSamplingPreviewChange}
             onApplyModeledPackage={(pkg, fileName) => {
               onImportPackage(pkg, fileName);
             }}
@@ -731,48 +749,63 @@ export function DataStudioPage({
         const checkedIds = checkedIntakeByClient[activeClient.id] || [];
         const readyCount = spec.requirements.filter((r) => checkedIds.includes(r.id)).length;
         const readinessPct = Math.round((readyCount / Math.max(1, spec.requirements.length)) * 100);
+
+        const stats = computeSamplingStats(liveSampleN, livePopulationN);
+        const reqTargetN = requiredSampleSizeForError(targetErrorPct, livePopulationN);
+        const req5N = requiredSampleSizeForError(5, livePopulationN);
+        const missingCases = Math.max(0, reqTargetN - stats.n);
+        const precisionMet = stats.me95Pct <= targetErrorPct;
+        const invitesAt20Pct = Math.ceil(missingCases / 0.2);
+        const segCount = Math.max(1, activeClient.segments.length);
+        const minPerSegment = Math.max(30, Math.ceil(reqTargetN / segCount));
+
         return (
           <SimulationDiagnosis
             lang={lang}
             modelName={lang === 'es' ? 'Datos de Clientes y Calibración' : 'Client Data & Calibration'}
             verdictLabel={
-              readinessPct >= 75 && records.length >= 40
+              precisionMet && readinessPct >= 75
                 ? lang === 'es'
-                  ? `BASE CALIBRADA (${readinessPct}% INSUMOS)`
-                  : `CALIBRATED BASE (${readinessPct}% INTAKE)`
+                  ? `PRECISIÓN ±${targetErrorPct}% CUMPLIDA (${readinessPct}% INSUMOS)`
+                  : `±${targetErrorPct}% PRECISION MET (${readinessPct}% INTAKE)`
                 : lang === 'es'
-                ? `PRE-CAMPO (${readinessPct}% INSUMOS)`
-                : `PRE-FIELD (${readinessPct}% INTAKE)`
+                ? `ERROR ACTUAL ±${stats.me95Pct.toFixed(1)}% · META ±${targetErrorPct}%`
+                : `CURRENT ±${stats.me95Pct.toFixed(1)}% · TARGET ±${targetErrorPct}%`
             }
-            verdictTone={readinessPct >= 75 ? 'emerald' : 'coral'}
+            verdictTone={precisionMet ? 'emerald' : 'coral'}
             executiveSummary={
               lang === 'es'
-                ? `Dataset activo de ${records.length} registros para ${activeClient.clientName.split('·')[0].trim()} (${activeClient.activeUsers.toLocaleString()} activos, retención base ${activeClient.baseRetentionPct.toFixed(1)}%, σ=${activeClient.volatilityPct.toFixed(1)}%). La madurez de insumos requeridos es ${readinessPct}% (${readyCount}/${spec.requirements.length} bloques).`
-                : `Active dataset holds ${records.length} records for ${activeClient.clientName.split('·')[0].trim()} (${readinessPct}% intake readiness across ${spec.requirements.length} required data blocks).`
+                ? `Con población total N=${stats.N.toLocaleString()} y muestra n=${stats.n}, el error estándar es ±${stats.sePct.toFixed(2)}% y el margen de error al 95% (con corrección de población finita) es ±${stats.me95Pct.toFixed(1)}%. Para la meta pedida de ±${targetErrorPct}% se requieren n=${reqTargetN.toLocaleString()} casos válidos${missingCases > 0 ? ` (faltan +${missingCases.toLocaleString()} registros)` : ' (meta alcanzada)'}. Madurez de insumos: ${readinessPct}% (${readyCount}/${spec.requirements.length} bloques).`
+                : `With total population N=${stats.N.toLocaleString()} and sample n=${stats.n}, standard error is ±${stats.sePct.toFixed(2)}% and 95% FPC margin of error is ±${stats.me95Pct.toFixed(1)}%. Target ±${targetErrorPct}% requires n=${reqTargetN.toLocaleString()} valid cases${missingCases > 0 ? ` (+${missingCases.toLocaleString()} needed)` : ' (target met)'}.`
             }
             assumptions={[
               {
-                label: lang === 'es' ? 'Base Activa / ARPU Anual' : 'Active Base / Annual ARPU',
-                value: `${activeClient.activeUsers.toLocaleString()} · $${activeClient.annualArpuUsd}`,
+                label: lang === 'es' ? 'Población (N) / Muestra (n)' : 'Population (N) / Sample (n)',
+                value: `${stats.N.toLocaleString()} · n = ${stats.n}`,
               },
               {
-                label: lang === 'es' ? 'Retención / Margen EBITDA' : 'Base Retention / Margin',
-                value: `${activeClient.baseRetentionPct.toFixed(1)}% · ${activeClient.baseMarginPct.toFixed(1)}%`,
+                label: lang === 'es' ? 'Error Estándar / Margen 95%' : 'Standard Error / 95% ME',
+                value: `SE ±${stats.sePct.toFixed(2)}% · ME ±${stats.me95Pct.toFixed(1)}%`,
               },
               {
-                label: lang === 'es' ? 'Volatilidad Estocástica (σ)' : 'Stochastic Volatility (σ)',
-                value: `${activeClient.volatilityPct.toFixed(1)}%`,
+                label: lang === 'es' ? 'Meta Margen Error Pedida' : 'Requested Target Error',
+                value: `±${targetErrorPct}% (n req = ${reqTargetN.toLocaleString()})`,
               },
               {
-                label: lang === 'es' ? 'Madurez Checklist Insumos' : 'Intake Readiness',
-                value: `${readyCount}/${spec.requirements.length} (${readinessPct}%)`,
+                label: lang === 'es' ? 'Retención / Volatilidad (σ)' : 'Retention / Volatility (σ)',
+                value: `${activeClient.baseRetentionPct.toFixed(1)}% · σ=${activeClient.volatilityPct.toFixed(1)}%`,
               },
             ]}
             resultsSummary={[
               {
-                label: lang === 'es' ? 'Registros Cargados en Memoria' : 'Records in Memory',
-                value: `N = ${records.length}`,
-                tone: records.length >= 40 ? 'emerald' : 'coral',
+                label: lang === 'es' ? 'Margen de Error Actual (95%)' : 'Current 95% Margin of Error',
+                value: `±${stats.me95Pct.toFixed(1)}%`,
+                tone: precisionMet ? 'emerald' : 'coral',
+              },
+              {
+                label: lang === 'es' ? 'Brecha para Meta Pedida' : 'Sample Gap to Target',
+                value: missingCases > 0 ? `+${missingCases.toLocaleString()} casos` : '✓ Meta cumplida',
+                tone: missingCases === 0 ? 'emerald' : 'coral',
               },
               {
                 label: lang === 'es' ? 'Engagement / Pertenencia Prom.' : 'Mean Engagement / Belonging',
@@ -783,36 +816,94 @@ export function DataStudioPage({
                 value: `${atRiskShare}%`,
                 tone: atRiskShare >= 30 ? 'coral' : 'neutral',
               },
-              {
-                label: lang === 'es' ? 'Unidad Temporal Industria' : 'Industry Time Unit',
-                value: spec.timeUnit[lang],
-              },
             ]}
             risks={[
               {
                 title:
-                  lang === 'es'
-                    ? 'Sesgo por muestra pequeña o supuestos pre-campo'
-                    : 'Small-sample bias or pre-field assumptions',
+                  missingCases > 0
+                    ? lang === 'es'
+                      ? `Brecha muestral frente a la meta ±${targetErrorPct}%`
+                      : `Sample gap vs. ±${targetErrorPct}% target`
+                    : lang === 'es'
+                    ? 'Sesgo de no respuesta o desequilibrio entre segmentos'
+                    : 'Non-response bias or segment imbalance',
                 detail:
-                  lang === 'es'
-                    ? `Con ${spec.requirements.length - readyCount} bloques de información aún pendientes de carga real, los modelos operan parcialmente con priors triangulares.`
-                    : `${spec.requirements.length - readyCount} data blocks still rely on triangular pre-field priors.`,
-                severity: readinessPct < 60 ? 'ALTO' : 'MEDIO',
+                  missingCases > 0
+                    ? lang === 'es'
+                      ? `El margen actual (±${stats.me95Pct.toFixed(1)}%) supera el umbral pedido (±${targetErrorPct}%). Las inferencias por sub-segmento en Churn, Logit y Bayesiano tendrán intervalos de confianza más amplios hasta completar n=${reqTargetN.toLocaleString()}.`
+                      : `Current margin (±${stats.me95Pct.toFixed(1)}%) exceeds the ±${targetErrorPct}% target until n=${reqTargetN.toLocaleString()} is reached.`
+                    : lang === 'es'
+                    ? `Aunque el n global cumple ±${targetErrorPct}%, valida que ningún segmento quede bajo 30 respuestas efectivas para evitar sobreajuste.`
+                    : `Global n meets ±${targetErrorPct}%; ensure every segment retains at least 30 valid responses.`,
+                severity: missingCases > 0 ? 'ALTO' : 'BAJO',
               },
               {
                 title:
                   lang === 'es'
-                    ? 'Descalibración de gasto o riesgo entre cohortes'
-                    : 'Spend or churn drift across cohorts',
+                    ? 'Bloques de insumos pre-campo pendientes'
+                    : 'Pending pre-field data intake blocks',
                 detail:
                   lang === 'es'
-                    ? 'Al importar CSV/JSON históricos de ERP o LMS, todos los modelos se recalibran en vivo; evitar mezclar periodos con distinta granularidad.'
-                    : 'Verify consistent time units before importing CSV/JSON datasets across all models.',
-                severity: 'MEDIO',
+                    ? `Con ${spec.requirements.length - readyCount} bloques aún pendientes de carga real (${readinessPct}% madurez), los modelos operan parcialmente con priors triangulares.`
+                    : `${spec.requirements.length - readyCount} data blocks still rely on triangular pre-field priors (${readinessPct}% readiness).`,
+                severity: readinessPct < 60 ? 'ALTO' : 'MEDIO',
               },
             ]}
             proposals={[
+              ...(missingCases > 0
+                ? [
+                    {
+                      action:
+                        lang === 'es'
+                          ? `Levantar +${missingCases.toLocaleString()} registros válidos para alcanzar ±${targetErrorPct}% (n=${reqTargetN.toLocaleString()})`
+                          : `Collect +${missingCases.toLocaleString()} valid responses to reach ±${targetErrorPct}% (n=${reqTargetN.toLocaleString()})`,
+                      impact:
+                        lang === 'es'
+                          ? `Con tasa de respuesta esperada de 20% en encuesta digital/LMS, despachar ~${invitesAt20Pct.toLocaleString()} invitaciones estratificadas por participación de segmento (~${minPerSegment} respuestas/segmento en promedio).`
+                          : `At ~20% response rate, send ~${invitesAt20Pct.toLocaleString()} stratified invitations (~${minPerSegment} responses/segment).`,
+                      tag: lang === 'es' ? `META ±${targetErrorPct}%` : `TARGET ±${targetErrorPct}%`,
+                    },
+                    ...(targetErrorPct < 5 && stats.n < req5N
+                      ? [
+                          {
+                            action:
+                              lang === 'es'
+                                ? `Ejecutar levantamiento en 2 olas: primero hito ±5% (n=${req5N.toLocaleString()}) y luego escalar a ±${targetErrorPct}%`
+                                : `Run 2-wave fieldwork: hit ±5% first (n=${req5N.toLocaleString()}), then scale to ±${targetErrorPct}%`,
+                            impact:
+                              lang === 'es'
+                                ? `Alcanzar n=${req5N.toLocaleString()} primero reduce el error de ±${stats.me95Pct.toFixed(1)}% a ±5.0% con menor costo inicial y permite calibrar priors Bayesianos antes de completar la segunda ola.`
+                                : `Reaching n=${req5N.toLocaleString()} first cuts error from ±${stats.me95Pct.toFixed(1)}% to ±5.0% before scaling wave 2.`,
+                            tag: lang === 'es' ? 'ESTRATEGIA 2 OLAS' : '2-WAVE PLAN',
+                          },
+                        ]
+                      : [
+                          {
+                            action:
+                              lang === 'es'
+                                ? 'Aplicar afijación proporcional y sobre-muestreo en cohortes de alto riesgo'
+                                : 'Apply proportional stratification with high-risk cohort oversampling',
+                            impact:
+                              lang === 'es'
+                                ? `Usar muestreo estratificado por los ${segCount} segmentos y cohortes críticas reduce la varianza efectiva (efecto diseño < 1) y acelera la convergencia al error ±${targetErrorPct}%.`
+                                : `Stratifying across the ${segCount} segments lowers variance and accelerates convergence toward ±${targetErrorPct}%.`,
+                            tag: lang === 'es' ? 'ESTRATIFICACIÓN' : 'STRATIFICATION',
+                          },
+                        ]),
+                  ]
+                : [
+                    {
+                      action:
+                        lang === 'es'
+                          ? `Congelar paquete JSON auditado con precisión ±${targetErrorPct}% cumplida (n=${stats.n})`
+                          : `Lock audited JSON package with ±${targetErrorPct}% precision achieved (n=${stats.n})`,
+                      impact:
+                        lang === 'es'
+                          ? `Verifica cuotas mínimas de ≥30 casos en cada uno de los ${segCount} segmentos y descarga el paquete JSON como línea base para los 10 modelos.`
+                          : `Confirm ≥30 cases across all ${segCount} segments and download the JSON package as your audited baseline.`,
+                      tag: lang === 'es' ? `✓ META ±${targetErrorPct}%` : `✓ TARGET ±${targetErrorPct}%`,
+                    },
+                  ]),
               {
                 action:
                   lang === 'es'
@@ -823,17 +914,6 @@ export function DataStudioPage({
                     ? 'Llevar la madurez sobre 80% permite reemplazar priors por evidencia dura en Churn, Cohortes y Bayesiano.'
                     : 'Reaching ≥80% readiness replaces assumptions with hard telemetry across models.',
                 tag: lang === 'es' ? 'CALIDAD DATOS' : 'DATA QUALITY',
-              },
-              {
-                action:
-                  lang === 'es'
-                    ? 'Revisar síntesis consolidada en Análisis General'
-                    : 'Review consolidated output in General Analysis',
-                impact:
-                  lang === 'es'
-                    ? 'Verifica al instante cómo los supuestos y registros cargados impactan VAN, EBITDA y riesgo operativo.'
-                    : 'Audits how loaded assumptions propagate to NPV, EBITDA and queue load.',
-                tag: lang === 'es' ? 'SÍNTESIS 10M' : '10M SYNTHESIS',
               },
             ]}
             onOpenGeneralReport={onOpenGeneralReport}
