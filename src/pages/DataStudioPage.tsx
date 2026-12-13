@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState, type ChangeEvent } from 'react';
 import { ExpandableCard } from '../components/ExpandableCard';
+import { PopulationModeler } from '../components/PopulationModeler';
 import { ReportHeader } from '../components/ReportHeader';
 import { ScopeFilterBar } from '../components/ScopeFilterBar';
 import { SimulationDiagnosis } from '../components/SimulationDiagnosis';
@@ -7,7 +8,7 @@ import { TablePagination, useTablePagination } from '../components/TablePaginati
 import {
   type ClientDatasetProfile,
   clientPresets,
-  generateSyntheticDataset,
+  type DataPackageSourceType,
   type IndustryKey,
   type Language,
   parseCsvToRecords,
@@ -34,8 +35,17 @@ interface DataStudioPageProps {
   onSelectClient: (clientId: string) => void;
   onUpdateClient: (updated: ClientDatasetProfile) => void;
   onAddClient: (newClient: ClientDatasetProfile) => void;
-  onSetRecords: (rows: SyntheticRecord[], calibrateClient?: boolean) => void;
-  onImportPackage: (rawJson: unknown) => string[];
+  onSetRecords: (
+    rows: SyntheticRecord[],
+    calibrateClient?: boolean,
+    sourceInfo?: {
+      name?: string;
+      fileName?: string;
+      sourceType?: DataPackageSourceType;
+      version?: string;
+    }
+  ) => void;
+  onImportPackage: (rawJson: unknown, sourceFileName?: string) => string[];
   onOpenGeneralReport?: () => void;
 }
 
@@ -48,13 +58,11 @@ export function DataStudioPage({
   onToggleIntakeItem,
   onOpenProcessBlueprint,
   onSelectClient,
-  onUpdateClient,
   onAddClient,
   onSetRecords,
   onImportPackage,
   onOpenGeneralReport,
 }: DataStudioPageProps) {
-  const [sampleSize, setSampleSize] = useState<number>(40);
   const [pasteMode, setPasteMode] = useState<boolean>(false);
   const [csvInput, setCsvInput] = useState<string>('');
   const [importFeedback, setImportFeedback] = useState<string>('');
@@ -92,16 +100,6 @@ export function DataStudioPage({
   const activeSpec = industryIntakeSpecs[activeClient.industry];
   const intakePag = useTablePagination(activeSpec.requirements, 5, activeClient.industry);
 
-  const handleGenerate = () => {
-    const generated = generateSyntheticDataset(activeClient, sampleSize);
-    onSetRecords(generated, false);
-    setImportFeedback(
-      lang === 'es'
-        ? `✓ ${generated.length} registros sintéticos generados para ${activeClient.clientName}`
-        : `✓ ${generated.length} synthetic records generated for ${activeClient.clientName}`
-    );
-  };
-
   const handleDownloadCsv = () => {
     const csv = recordsToCsv(records);
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
@@ -138,7 +136,7 @@ export function DataStudioPage({
       if (file.name.toLowerCase().endsWith('.json')) {
         try {
           const parsed = JSON.parse(text);
-          const modules = onImportPackage(parsed);
+          const modules = onImportPackage(parsed, file.name);
           setImportFeedback(
             modules.length > 0
               ? lang === 'es'
@@ -156,11 +154,15 @@ export function DataStudioPage({
       } else {
         const parsed = parseCsvToRecords(text);
         if (parsed.length > 0) {
-          onSetRecords(parsed, true);
+          onSetRecords(parsed, true, {
+            name: file.name,
+            fileName: file.name,
+            sourceType: 'csv',
+          });
           setImportFeedback(
             lang === 'es'
-              ? `✓ ${parsed.length} filas CSV cargadas y todos los modelos calibrados`
-              : `✓ ${parsed.length} CSV rows loaded and all models calibrated`
+              ? `✓ ${parsed.length} filas CSV cargadas (${file.name}) y todos los modelos calibrados`
+              : `✓ ${parsed.length} CSV rows loaded (${file.name}) and all models calibrated`
           );
         } else {
           setImportFeedback(
@@ -178,7 +180,10 @@ export function DataStudioPage({
   const handleApplyPastedCsv = () => {
     const parsed = parseCsvToRecords(csvInput);
     if (parsed.length > 0) {
-      onSetRecords(parsed, true);
+      onSetRecords(parsed, true, {
+        name: lang === 'es' ? 'Tabla CSV Pegada' : 'Pasted CSV Table',
+        sourceType: 'pasted_csv',
+      });
       setPasteMode(false);
       setCsvInput('');
       setImportFeedback(
@@ -207,6 +212,12 @@ export function DataStudioPage({
       dataSourceTag: {
         es: 'CLIENTE PERSONALIZADO // SUPUESTOS EDITABLES',
         en: 'CUSTOM CLIENT // EDITABLE ASSUMPTIONS',
+      },
+      activePackage: {
+        name: `${newClientName.trim()} · Base`,
+        sourceType: 'custom_client',
+        loadedAt: new Date().toISOString(),
+        recordCount: 40,
       },
     };
     onAddClient(created);
@@ -383,157 +394,8 @@ export function DataStudioPage({
         </div>
       )}
 
-      <div className="model-asymmetric-grid">
-        {/* Left: Editable Assumptions + Synthetic Generator */}
-        <aside className="hud-panel">
-          <div className="hud-title">
-            <span>{lang === 'es' ? 'SUPUESTOS BASE & GENERADOR' : 'BASELINE ASSUMPTIONS'}</span>
-            <span>LIVE SYNC</span>
-          </div>
-
-          <div className="form-field">
-            <label htmlFor="assump-users">
-              {lang === 'es' ? 'Usuarios / Alumnos Activos' : 'Active Users / Students'}
-            </label>
-            <input
-              id="assump-users"
-              type="number"
-              min={100}
-              step={100}
-              value={activeClient.activeUsers}
-              onChange={(e) => {
-                const users = Math.max(100, Number(e.target.value) || 100);
-                onUpdateClient({
-                  ...activeClient,
-                  activeUsers: users,
-                  monteCarlo: { ...activeClient.monteCarlo, matricula: users },
-                });
-              }}
-            />
-          </div>
-
-          <div className="form-field">
-            <label htmlFor="assump-arpu">
-              {lang === 'es' ? 'ARPU / Arancel Anual (USD Eq.)' : 'Annual ARPU / Tuition (USD Eq.)'}
-            </label>
-            <input
-              id="assump-arpu"
-              type="number"
-              min={20}
-              step={20}
-              value={activeClient.annualArpuUsd}
-              onChange={(e) =>
-                onUpdateClient({
-                  ...activeClient,
-                  annualArpuUsd: Math.max(20, Number(e.target.value) || 20),
-                })
-              }
-            />
-          </div>
-
-          <div className="slider-block">
-            <div className="slider-header">
-              <span className="slider-title">
-                {lang === 'es' ? 'Retención Base Anual' : 'Baseline Annual Retention'}
-              </span>
-              <span className="slider-badge">{activeClient.baseRetentionPct.toFixed(1)}%</span>
-            </div>
-            <input
-              type="range"
-              min={40}
-              max={96}
-              step={0.5}
-              value={activeClient.baseRetentionPct}
-              onChange={(e) => {
-                const ret = Number(e.target.value);
-                onUpdateClient({
-                  ...activeClient,
-                  baseRetentionPct: ret,
-                  monteCarlo: { ...activeClient.monteCarlo, retBase: ret },
-                });
-              }}
-            />
-          </div>
-
-          <div className="slider-block">
-            <div className="slider-header">
-              <span className="slider-title">
-                {lang === 'es' ? 'Margen EBITDA Base' : 'Baseline EBITDA Margin'}
-              </span>
-              <span className="slider-badge">{activeClient.baseMarginPct.toFixed(1)}%</span>
-            </div>
-            <input
-              type="range"
-              min={8}
-              max={55}
-              step={0.5}
-              value={activeClient.baseMarginPct}
-              onChange={(e) =>
-                onUpdateClient({
-                  ...activeClient,
-                  baseMarginPct: Number(e.target.value),
-                })
-              }
-            />
-          </div>
-
-          <div className="slider-block">
-            <div className="slider-header">
-              <span className="slider-title">
-                {lang === 'es' ? 'Volatilidad Estocástica (σ)' : 'Stochastic Volatility (σ)'}
-              </span>
-              <span className="slider-badge">{activeClient.volatilityPct.toFixed(1)}%</span>
-            </div>
-            <input
-              type="range"
-              min={4}
-              max={35}
-              step={0.5}
-              value={activeClient.volatilityPct}
-              onChange={(e) =>
-                onUpdateClient({
-                  ...activeClient,
-                  volatilityPct: Number(e.target.value),
-                })
-              }
-            />
-          </div>
-
-          <div
-            style={{
-              borderTop: '1px solid var(--border-hairline)',
-              paddingTop: '1rem',
-              marginTop: '0.5rem',
-            }}
-          >
-            <div className="form-field">
-              <label htmlFor="synth-size">
-                {lang === 'es' ? 'Tamaño Muestra Sintética' : 'Synthetic Sample Size'}
-              </label>
-              <select
-                id="synth-size"
-                value={sampleSize}
-                onChange={(e) => setSampleSize(Number(e.target.value))}
-              >
-                <option value={25}>25 {lang === 'es' ? 'registros' : 'records'}</option>
-                <option value={40}>40 {lang === 'es' ? 'registros' : 'records'}</option>
-                <option value={100}>100 {lang === 'es' ? 'registros' : 'records'}</option>
-                <option value={250}>250 {lang === 'es' ? 'registros' : 'records'}</option>
-              </select>
-            </div>
-            <button
-              type="button"
-              className="btn-primary"
-              style={{ width: '100%' }}
-              onClick={handleGenerate}
-            >
-              {lang === 'es' ? 'Generar Dataset Sintético' : 'Generate Synthetic Dataset'}
-            </button>
-          </div>
-        </aside>
-
-        {/* Right: Summary KPIs + Live Data Table Preview */}
-        <div>
+      {/* Full-width Data Studio Workspace (Unified Modeler replaces old sidebar) */}
+      <div>
           <ScopeFilterBar
             lang={lang}
             activeClient={activeClient}
@@ -610,7 +472,7 @@ export function DataStudioPage({
                 }
               >
                 <div className="tech-table-wrap">
-                  <table className="tech-table">
+                  <table className="tech-table tech-table-compact">
                     <thead>
                       <tr>
                         <th>ID</th>
@@ -618,46 +480,48 @@ export function DataStudioPage({
                         {hasAcademic && (
                           <>
                             <th>{lang === 'es' ? 'Escuela / Carrera' : 'School / Program'}</th>
-                            <th>{lang === 'es' ? 'Nivel / Modalidad / Dur.' : 'Level / Modality / Dur.'}</th>
+                            <th>{lang === 'es' ? 'Nivel / Mod.' : 'Level / Mod.'}</th>
                           </>
                         )}
-                        <th style={{ textAlign: 'right' }}>{lang === 'es' ? 'Meses' : 'Tenure'}</th>
-                        <th style={{ textAlign: 'right' }}>{lang === 'es' ? 'ARPU/Mes' : 'Mo. Spend'}</th>
+                        <th style={{ textAlign: 'right' }}>{lang === 'es' ? 'Mes' : 'Mo.'}</th>
+                        <th style={{ textAlign: 'right' }}>{lang === 'es' ? '$/Mes' : '$/Mo'}</th>
                         <th style={{ textAlign: 'right' }}>Eng.</th>
-                        <th style={{ textAlign: 'right' }}>{lang === 'es' ? 'Pert.' : 'Belong.'}</th>
-                        <th style={{ textAlign: 'right' }}>{lang === 'es' ? 'Riesgo Churn' : 'Churn Risk'}</th>
+                        <th style={{ textAlign: 'right' }}>{lang === 'es' ? 'Pert.' : 'Bel.'}</th>
+                        <th style={{ textAlign: 'right' }}>Churn</th>
                         <th>{lang === 'es' ? 'Estado' : 'Status'}</th>
                       </tr>
                     </thead>
                     <tbody>
                       {recordsPag.pageItems.map((row, idx) => (
                         <tr key={`${row.recordId}-${recordsPag.startIndex + idx}`}>
-                          <td className="font-mono-tech">{row.recordId}</td>
-                          <td>{row.segment}</td>
+                          <td className="font-mono-tech compact-nowrap">{row.recordId}</td>
+                          <td className="compact-wrap-cell">{row.segment}</td>
                           {hasAcademic && (
                             <>
-                              <td>
-                                <div style={{ fontWeight: 600, fontSize: '0.75rem', color: 'var(--text-white)' }}>
+                              <td className="compact-wrap-cell">
+                                <div className="compact-primary-line">
                                   {row.carreraId ? `${row.carreraId} · ` : ''}{row.carrera || '—'}
                                 </div>
-                                <div style={{ fontSize: '0.67rem', color: 'var(--text-muted)' }}>
+                                <div className="compact-secondary-line">
                                   {row.area || '—'}
                                 </div>
                               </td>
-                              <td className="font-mono-tech" style={{ fontSize: '0.68rem', color: 'var(--text-silver)' }}>
-                                <div>{row.nivel?.split(' (')[0] || '—'}</div>
-                                <div style={{ color: 'var(--text-muted)' }}>
-                                  {row.modalidad || '—'} · {row.duracionBimestres ? `${row.duracionBimestres}b (${row.duracionAnos || ''}a)` : '—'}
+                              <td className="font-mono-tech compact-wrap-cell">
+                                <div className="compact-secondary-line" style={{ color: 'var(--text-silver)' }}>
+                                  {row.nivel?.split(' (')[0] || '—'}
+                                </div>
+                                <div className="compact-secondary-line">
+                                  {row.modalidad || '—'} · {row.duracionBimestres ? `${row.duracionBimestres}b` : '—'}
                                 </div>
                               </td>
                             </>
                           )}
-                          <td className="num-cell">{row.tenureMonths}m</td>
-                          <td className="num-cell">${row.monthlySpendUsd}</td>
-                          <td className="num-cell">{row.engagementIdx}</td>
-                          <td className="num-cell">{row.belongingIdx}</td>
+                          <td className="num-cell compact-nowrap">{row.tenureMonths}m</td>
+                          <td className="num-cell compact-nowrap">${row.monthlySpendUsd}</td>
+                          <td className="num-cell compact-nowrap">{row.engagementIdx}</td>
+                          <td className="num-cell compact-nowrap">{row.belongingIdx}</td>
                           <td
-                            className="num-cell"
+                            className="num-cell compact-nowrap"
                             style={{
                               color: row.churnRiskPct >= 38 ? 'var(--coral)' : 'var(--text-white)',
                               fontWeight: 700,
@@ -666,9 +530,8 @@ export function DataStudioPage({
                             {row.churnRiskPct}%
                           </td>
                           <td
-                            className="font-mono-tech"
+                            className="font-mono-tech compact-nowrap"
                             style={{
-                              fontSize: '0.72rem',
                               color:
                                 row.status === 'At Risk' || row.status === 'Churned'
                                   ? 'var(--coral)'
@@ -705,6 +568,17 @@ export function DataStudioPage({
               </ExpandableCard>
             );
           })()}
+
+          {/* Interactive Population Curve & Segment Modeler */}
+          <PopulationModeler
+            lang={lang}
+            activeClient={activeClient}
+            records={records}
+            onApplyModeledPackage={(pkg, fileName) => {
+              onImportPackage(pkg, fileName);
+            }}
+            onNotify={setImportFeedback}
+          />
 
           {/* Industry-Specific Required Information Checklist */}
           {(() => {
@@ -850,7 +724,6 @@ export function DataStudioPage({
               </ExpandableCard>
             );
           })()}
-        </div>
       </div>
 
       {(() => {

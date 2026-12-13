@@ -28,7 +28,10 @@ interface ModelDetailPageProps {
   lang: Language;
   activeClient: ClientDatasetProfile;
   records: SyntheticRecord[];
-  onCalibrateFromRecords: (rows: SyntheticRecord[]) => void;
+  onCalibrateFromRecords: (
+    rows: SyntheticRecord[],
+    sourceInfo?: { name?: string; fileName?: string; sourceType?: 'csv' | 'json_package' }
+  ) => void;
   onShowTooltip: (e: MouseEvent<SVGElement>, label: string, value: string) => void;
   onHideTooltip: () => void;
   onOpenGeneralReport?: () => void;
@@ -189,7 +192,11 @@ export function ModelDetailPage({
         try {
           const parsed = JSON.parse(text);
           if (Array.isArray(parsed) && parsed.length > 0) {
-            onCalibrateFromRecords(parsed);
+            onCalibrateFromRecords(parsed, {
+              name: file.name,
+              fileName: file.name,
+              sourceType: 'json_package',
+            });
             setFileMsg(
               lang === 'es'
                 ? `✓ ${parsed.length} registros JSON cargados y modelo calibrado`
@@ -202,7 +209,11 @@ export function ModelDetailPage({
       } else {
         const rows = parseCsvToRecords(text);
         if (rows.length > 0) {
-          onCalibrateFromRecords(rows);
+          onCalibrateFromRecords(rows, {
+            name: file.name,
+            fileName: file.name,
+            sourceType: 'csv',
+          });
           setFileMsg(
             lang === 'es'
               ? `✓ ${rows.length} filas CSV cargadas y modelo calibrado`

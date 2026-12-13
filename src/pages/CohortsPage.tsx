@@ -22,7 +22,10 @@ interface CohortsPageProps {
   theme: ThemeMode;
   activeClient: ClientDatasetProfile;
   records: SyntheticRecord[];
-  onCalibrateFromRecords: (rows: SyntheticRecord[]) => void;
+  onCalibrateFromRecords: (
+    rows: SyntheticRecord[],
+    sourceInfo?: { name?: string; fileName?: string; sourceType?: 'csv' | 'json_package' }
+  ) => void;
   onOpenGeneralReport?: () => void;
 }
 
@@ -844,14 +847,22 @@ export function CohortsPage({
         try {
           const parsed = JSON.parse(text);
           if (Array.isArray(parsed) && parsed.length > 0) {
-            onCalibrateFromRecords(parsed);
+            onCalibrateFromRecords(parsed, {
+              name: file.name,
+              fileName: file.name,
+              sourceType: 'json_package',
+            });
             setFileMsg(
               lang === 'es'
                 ? `✓ ${parsed.length} registros JSON cargados y todas las cohortes (carreras, escuelas, nivel, modalidad y duración) calibradas`
                 : `✓ ${parsed.length} JSON records loaded & all cohort dimensions calibrated`
             );
           } else if (Array.isArray(parsed.dataset_registros) && parsed.dataset_registros.length > 0) {
-            onCalibrateFromRecords(parsed.dataset_registros);
+            onCalibrateFromRecords(parsed.dataset_registros, {
+              name: file.name,
+              fileName: file.name,
+              sourceType: 'json_package',
+            });
             setFileMsg(
               lang === 'es'
                 ? `✓ ${parsed.dataset_registros.length} registros JSON cargados y matriz calibrada`
@@ -874,7 +885,11 @@ export function CohortsPage({
       } else {
         const rows = parseCsvToRecords(text);
         if (rows.length > 0) {
-          onCalibrateFromRecords(rows);
+          onCalibrateFromRecords(rows, {
+            name: file.name,
+            fileName: file.name,
+            sourceType: 'csv',
+          });
           setFileMsg(
             lang === 'es'
               ? `✓ ${rows.length} filas CSV cargadas y cohortes calibradas`

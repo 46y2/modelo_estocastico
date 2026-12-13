@@ -24,7 +24,10 @@ interface MonteCarloPageProps {
   theme: ThemeMode;
   activeClient: ClientDatasetProfile;
   records?: SyntheticRecord[];
-  onCalibrateFromRecords: (rows: SyntheticRecord[]) => void;
+  onCalibrateFromRecords: (
+    rows: SyntheticRecord[],
+    sourceInfo?: { name?: string; fileName?: string; sourceType?: 'csv' | 'json_package' }
+  ) => void;
   onOpenGeneralReport?: () => void;
 }
 
@@ -637,7 +640,11 @@ export function MonteCarloPage({
             return;
           }
           if (Array.isArray(parsed) && parsed.length > 0) {
-            onCalibrateFromRecords(parsed);
+            onCalibrateFromRecords(parsed, {
+              name: file.name,
+              fileName: file.name,
+              sourceType: 'json_package',
+            });
             setFileMsg(
               lang === 'es'
                 ? `✓ ${parsed.length} registros JSON aplicados al modelo`
@@ -651,7 +658,11 @@ export function MonteCarloPage({
       } else {
         const rows = parseCsvToRecords(text);
         if (rows.length > 0) {
-          onCalibrateFromRecords(rows);
+          onCalibrateFromRecords(rows, {
+            name: file.name,
+            fileName: file.name,
+            sourceType: 'csv',
+          });
           const avgChurn = rows.reduce((s, r) => s + r.churnRiskPct, 0) / rows.length;
           const avgAnnualSpend =
             (rows.reduce((s, r) => s + r.monthlySpendUsd, 0) / rows.length) * 12;

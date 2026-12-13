@@ -149,6 +149,24 @@ export interface ImportedModelOverrides {
   };
 }
 
+export type DataPackageSourceType =
+  | 'preset'
+  | 'json_package'
+  | 'csv'
+  | 'pasted_csv'
+  | 'synthetic'
+  | 'custom_client';
+
+export interface DataPackageMeta {
+  name: string;
+  version?: string;
+  sourceType: DataPackageSourceType;
+  loadedAt: string;
+  recordCount?: number;
+  modules?: string[];
+  fileName?: string;
+}
+
 export interface ClientDatasetProfile {
   id: string;
   clientName: string;
@@ -170,6 +188,7 @@ export interface ClientDatasetProfile {
   markovMatrix: number[][]; // 4x4: [Active, AtRisk, RetainedPromoter, Churned]
   monteCarlo: MonteCarloConfig;
   importedModels?: ImportedModelOverrides;
+  activePackage?: DataPackageMeta;
 }
 
 export interface SyntheticRecord {

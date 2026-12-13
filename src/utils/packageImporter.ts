@@ -4,6 +4,7 @@ import {
   type ClientSegment,
   clientPresets,
   computeArancelFromAnnualArpu,
+  type DataPackageMeta,
   type ImportedCohortProfile,
   type ImportedModelOverrides,
   type IndustryKey,
@@ -232,11 +233,62 @@ function normalizeCohorts(rawArr: unknown[]): ImportedCohortProfile[] {
   return out;
 }
 
+function extractJsonPackageMeta(
+  root: Record<string, unknown>,
+  fallbackName: string,
+  sourceFileName: string | undefined,
+  recordCount: number | undefined,
+  importedModules: string[]
+): DataPackageMeta {
+  const rawMeta = (root.package_meta ?? root.packageMeta ?? root.metadata ?? root.meta) as
+    | Record<string, unknown>
+    | undefined;
+
+  const pickStr = (...candidates: unknown[]): string | undefined => {
+    for (const c of candidates) {
+      if (typeof c === 'string' && c.trim()) return c.trim();
+    }
+    return undefined;
+  };
+
+  const explicitName = pickStr(
+    rawMeta?.name,
+    rawMeta?.packageName,
+    rawMeta?.title,
+    root.package_name,
+    root.packageName
+  );
+  const explicitVersion = pickStr(
+    rawMeta?.version,
+    rawMeta?.ver,
+    rawMeta?.tag,
+    root.version,
+    root.package_version
+  );
+
+  // Also infer version token from filename if none explicitly provided (e.g. "iplacex_v3.2.json" -> "v3.2")
+  const inferredVersion =
+    !explicitVersion && sourceFileName
+      ? sourceFileName.match(/(?:^|[_\-\s.])(v\d+(?:\.\d+)*)/i)?.[1]
+      : undefined;
+
+  return {
+    name: explicitName || sourceFileName || fallbackName,
+    version: explicitVersion || inferredVersion,
+    sourceType: 'json_package',
+    loadedAt: new Date().toISOString(),
+    recordCount,
+    modules: importedModules,
+    fileName: sourceFileName,
+  };
+}
+
 export function importUnifiedJsonPackage(
   rawJson: unknown,
   currentClient: ClientDatasetProfile,
   existingClients: ClientDatasetProfile[],
-  lang: Language
+  lang: Language,
+  sourceFileName?: string
 ): UnifiedPackageImportResult {
   const importedModules: string[] = [];
 
@@ -277,6 +329,17 @@ export function importUnifiedJsonPackage(
           es: `DATASET IMPORTADO (N = ${records.length} REGISTROS · ${derivedSegs.length} SEGMENTOS)`,
           en: `IMPORTED DATASET (N = ${records.length} RECORDS · ${derivedSegs.length} SEGMENTS)`,
         },
+        activePackage: {
+          name:
+            sourceFileName ||
+            (lang === 'es' ? `Registros JSON (N=${records.length})` : `JSON Records (N=${records.length})`),
+          version: sourceFileName?.match(/(?:^|[_\-\s.])(v\d+(?:\.\d+)*)/i)?.[1],
+          sourceType: 'json_package',
+          loadedAt: new Date().toISOString(),
+          recordCount: records.length,
+          modules: importedModules,
+          fileName: sourceFileName,
+        },
       },
     };
   }
@@ -289,6 +352,7 @@ export function importUnifiedJsonPackage(
 
   // Case 2: Standalone Monte Carlo params JSON (root has matricula)
   if (typeof root.matricula === 'number' && !root.client_profile && !root.montecarlo_params && !root.montecarlo) {
+    importedModules.push('Monte Carlo');
     const updatedClient: ClientDatasetProfile = {
       ...currentClient,
       activeUsers: Math.round(root.matricula),
@@ -297,8 +361,14 @@ export function importUnifiedJsonPackage(
         ...currentClient.monteCarlo,
         ...(root as Partial<ClientDatasetProfile['monteCarlo']>),
       },
+      activePackage: extractJsonPackageMeta(
+        root,
+        lang === 'es' ? 'Parámetros Monte Carlo JSON' : 'Monte Carlo JSON Params',
+        sourceFileName,
+        undefined,
+        importedModules
+      ),
     };
-    importedModules.push('Monte Carlo');
     return { isNewClient: false, updatedClient, importedModules };
   }
 
@@ -659,6 +729,13 @@ export function importUnifiedJsonPackage(
       es: `PAQUETE JSON INTEGRADO · ${importedModules.length} MÓDULOS CALIBRADOS`,
       en: `INTEGRATED JSON PACKAGE · ${importedModules.length} MODULES CALIBRATED`,
     },
+    activePackage: extractJsonPackageMeta(
+      root,
+      `${baseClient.clientName.split('·')[0].split('—')[0].trim()} · JSON`,
+      sourceFileName,
+      updatedRecords?.length,
+      importedModules
+    ),
   };
 
   return {
@@ -675,6 +752,12 @@ export function buildFullPackageTemplate(
 ) {
   const ov = client.importedModels || {};
   return {
+    package_meta: {
+      name: client.activePackage?.name || `${client.id}_paquete_completo`,
+      version: client.activePackage?.version || 'v1.0',
+      exportedAt: new Date().toISOString(),
+      recordCount: records.length,
+    },
     client_profile: {
       id: client.id,
       clientName: client.clientName,

@@ -26,7 +26,10 @@ interface BayesianPageProps {
   theme: ThemeMode;
   activeClient: ClientDatasetProfile;
   records: SyntheticRecord[];
-  onCalibrateFromRecords: (rows: SyntheticRecord[]) => void;
+  onCalibrateFromRecords: (
+    rows: SyntheticRecord[],
+    sourceInfo?: { name?: string; fileName?: string; sourceType?: 'csv' | 'json_package' }
+  ) => void;
   onOpenGeneralReport?: () => void;
 }
 
@@ -480,7 +483,11 @@ export function BayesianPage({
         try {
           const parsed = JSON.parse(text);
           if (Array.isArray(parsed) && parsed.length > 0) {
-            onCalibrateFromRecords(parsed);
+            onCalibrateFromRecords(parsed, {
+              name: file.name,
+              fileName: file.name,
+              sourceType: 'json_package',
+            });
             showToast(
               lang === 'es'
                 ? `✓ ${parsed.length} registros JSON cargados`
@@ -517,7 +524,11 @@ export function BayesianPage({
       } else {
         const rows = parseCsvToRecords(text);
         if (rows.length > 0) {
-          onCalibrateFromRecords(rows);
+          onCalibrateFromRecords(rows, {
+            name: file.name,
+            fileName: file.name,
+            sourceType: 'csv',
+          });
           const retRate = Math.round((rows.filter((r) => r.status !== 'Churned').length / rows.length) * 1000) / 10;
           setObsMean(Math.max(5, Math.min(95, retRate)));
           setSampleN(Math.min(2000, Math.max(20, Math.round(rows.length / 20) * 20)));

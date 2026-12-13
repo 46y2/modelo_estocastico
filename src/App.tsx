@@ -18,11 +18,13 @@ import { HeroGlobeCanvas } from './components/HeroGlobeCanvas';
 import { NeuralEngineSection } from './components/NeuralEngineSection';
 import { OfficialLogo } from './components/OfficialLogo';
 import { RadarSection } from './components/RadarSection';
+import { ActivePackageContext } from './context/ActivePackageContext';
 import {
   agendaPillars,
   type ClientDatasetProfile,
   clientPresets,
   computeArancelFromAnnualArpu,
+  type DataPackageSourceType,
   generateSyntheticDataset,
   type Language,
   type SyntheticRecord,
@@ -418,7 +420,16 @@ export default function App() {
     });
   };
 
-  const handleSetRecords = (rows: SyntheticRecord[], calibrateClient = false) => {
+  const handleSetRecords = (
+    rows: SyntheticRecord[],
+    calibrateClient = false,
+    sourceInfo?: {
+      name?: string;
+      fileName?: string;
+      sourceType?: DataPackageSourceType;
+      version?: string;
+    }
+  ) => {
     const normalized = normalizeRecords(rows as unknown[]);
     const finalRows = normalized.length > 0 ? normalized : rows;
 
@@ -426,6 +437,25 @@ export default function App() {
       ...prev,
       [activeClient.id]: finalRows,
     }));
+
+    const inferredVersion =
+      sourceInfo?.version ??
+      sourceInfo?.fileName?.match(/(?:^|[_\-\s.])(v\d+(?:\.\d+)*)/i)?.[1];
+    const nextPackageMeta = sourceInfo
+      ? {
+          name:
+            sourceInfo.name ||
+            sourceInfo.fileName ||
+            (lang === 'es'
+              ? `Dataset Cargado (N=${finalRows.length})`
+              : `Loaded Dataset (N=${finalRows.length})`),
+          version: inferredVersion,
+          sourceType: sourceInfo.sourceType || 'csv',
+          loadedAt: new Date().toISOString(),
+          recordCount: finalRows.length,
+          fileName: sourceInfo.fileName,
+        }
+      : undefined;
 
     if (calibrateClient && finalRows.length > 0) {
       const avgMonthlySpend =
@@ -452,12 +482,26 @@ export default function App() {
           es: `DATASET CARGADO (N = ${finalRows.length} REGISTROS CALIBRADOS)`,
           en: `LOADED DATASET (N = ${finalRows.length} CALIBRATED RECORDS)`,
         },
+        activePackage: nextPackageMeta || {
+          name:
+            lang === 'es'
+              ? `Dataset Calibrado (N=${finalRows.length})`
+              : `Calibrated Dataset (N=${finalRows.length})`,
+          sourceType: 'csv',
+          loadedAt: new Date().toISOString(),
+          recordCount: finalRows.length,
+        },
+      });
+    } else if (nextPackageMeta) {
+      handleUpdateClient({
+        ...activeClient,
+        activePackage: nextPackageMeta,
       });
     }
   };
 
-  const handleImportPackage = (rawJson: unknown) => {
-    const result = importUnifiedJsonPackage(rawJson, activeClient, clients, lang);
+  const handleImportPackage = (rawJson: unknown, sourceFileName?: string) => {
+    const result = importUnifiedJsonPackage(rawJson, activeClient, clients, lang, sourceFileName);
     const { updatedClient, updatedRecords, importedModules, isNewClient } = result;
 
     if (isNewClient) {
@@ -493,93 +537,187 @@ export default function App() {
     return importedModules;
   };
 
-  const modelMenuItems: { route: PageRoute; label: string; desc: string }[] = [
+  const processBlueprintItem: {
+    step: string;
+    route: PageRoute;
+    label: string;
+    desc: string;
+  } = {
+    step: '00',
+    route: 'process',
+    label:
+      lang === 'es'
+        ? 'Arquitectura de Proceso e Insumos (6 Pasos)'
+        : 'Process Architecture & Intake (6 Steps)',
+    desc:
+      lang === 'es'
+        ? 'Secuencia lógica, datos por industria y contrato de informe (7 secciones)'
+        : 'Logical 6-step sequence, industry data intake & 7-section report contract',
+  };
+
+  const modelPhases: {
+    phaseCode: string;
+    title: string;
+    verifyHint: string;
+    items: { step: string; route: PageRoute; label: string; desc: string }[];
+  }[] = [
     {
-      route: 'process',
-      label:
+      phaseCode: lang === 'es' ? 'FASE 1' : 'PHASE 1',
+      title: lang === 'es' ? 'Base, Segmentos y Riesgo' : 'Baseline, Segments & Risk',
+      verifyHint:
         lang === 'es'
-          ? 'Arquitectura de Proceso e Insumos (6 Pasos)'
-          : 'Process Architecture & Intake (6 Steps)',
-      desc:
-        lang === 'es'
-          ? 'Secuencia lógica, datos por industria y estructura de informe (7 secciones)'
-          : 'Logical 6-step sequence, industry data intake & 7-section report contract',
+          ? 'Verifica que distribución de riesgo y drivers de fuga coincidan con matrícula, morosidad e inactividad.'
+          : 'Verify risk distribution and churn drivers align with observed enrollment, arrears & inactivity.',
+      items: [
+        {
+          step: '01',
+          route: 'segmentation',
+          label:
+            lang === 'es'
+              ? 'Segmentación Latente & Focus Groups'
+              : 'Latent Segmentation & Focus Groups',
+          desc:
+            lang === 'es'
+              ? 'Diagnóstico de segmentos base (SEG_01–SEG_05) y perfilamiento previo a beneficios'
+              : 'Baseline segment profiling & qualitative drivers prior to benefit simulation',
+        },
+        {
+          step: '02',
+          route: 'churn',
+          label:
+            lang === 'es'
+              ? 'Churn Predictivo (XGBoost + SHAP)'
+              : 'Predictive Churn (XGBoost + SHAP)',
+          desc:
+            lang === 'es'
+              ? 'Score individual, peso de fricción financiera y ventana crítica Bimestres 2–4'
+              : 'Individual churn scoring, financial friction & critical Bimesters 2–4 window',
+        },
+      ],
     },
     {
-      route: 'montecarlo',
-      label: 'Monte Carlo (VAN & PDEI)',
-      desc:
+      phaseCode: lang === 'es' ? 'FASE 2' : 'PHASE 2',
+      title: lang === 'es' ? 'Preferencia y Operación' : 'Preference & Operations',
+      verifyHint:
         lang === 'es'
-          ? '10,000 iteraciones Box-Muller, abanico estocástico y VPN'
-          : '10,000 Box-Muller iterations, stochastic cone & NPV',
+          ? 'Verifica activación ≤ 2 clics (SSO) y capacidad operativa (ρ ≤ 78%) sin destruir la adopción.'
+          : 'Verify low-friction activation (≤ 2 clicks) and service capacity (ρ ≤ 78%) sustain adoption.',
+      items: [
+        {
+          step: '03',
+          route: 'discrete',
+          label: lang === 'es' ? 'Elección Discreta (Logit)' : 'Discrete Choice (Logit)',
+          desc:
+            lang === 'es'
+              ? 'Preferencia relativa y adopción potencial frente a No Activar / Status Quo'
+              : 'Multinomial logit preference & potential adoption vs. Status Quo',
+        },
+        {
+          step: '04',
+          route: 'queueing',
+          label: lang === 'es' ? 'Teoría de Colas (M/M/c)' : 'Queueing Theory (M/M/c)',
+          desc:
+            lang === 'es'
+              ? 'Saturación ρ (≤ 78%), espera Wq, abandono y capacidad objetivo c'
+              : 'Utilization ρ (≤ 78%), wait time Wq, reneging & target server capacity c',
+        },
+      ],
     },
     {
-      route: 'churn',
-      label: lang === 'es' ? 'Predictivo de Churn (XGBoost + SHAP)' : 'Predictive Churn (XGBoost + SHAP)',
-      desc:
+      phaseCode: lang === 'es' ? 'FASE 3' : 'PHASE 3',
+      title: lang === 'es' ? 'Trayectorias y Calibración' : 'Trajectories & Calibration',
+      verifyHint:
         lang === 'es'
-          ? 'Score individual en vivo, supervivencia y drivers SHAP'
-          : 'Live individual scoring, survival & SHAP explainability',
+          ? 'Verifica reducción real de absorción a deserción y permanencia acumulada (ancla B6 y 2027–2030).'
+          : 'Verify true dropout absorption reduction and cumulative persistence (B6 anchor & 2027–2030).',
+      items: [
+        {
+          step: '05',
+          route: 'cohorts',
+          label: lang === 'es' ? 'Cohort Analysis (M1–M24)' : 'Cohort Analysis (M1–M24)',
+          desc:
+            lang === 'es'
+              ? 'Retención longitudinal por carrera, escuela, nivel, modalidad y duración'
+              : 'Longitudinal retention across program, school, level, modality & duration',
+        },
+        {
+          step: '06',
+          route: 'markov',
+          label: lang === 'es' ? 'Cadenas de Markov Absorbibles' : 'Absorbing Markov Chains',
+          desc:
+            lang === 'es'
+              ? 'Transiciones a 24 bimestres (S0–S2 → A1 Desertor / A2 Egresado) N=(I−Q)⁻¹'
+              : '24-bimester state transitions (transient → dropout/graduation) N=(I−Q)⁻¹',
+        },
+        {
+          step: '07',
+          route: 'bayesian',
+          label: lang === 'es' ? 'Modelos Bayesianos Jerárquicos' : 'Hierarchical Bayesian Models',
+          desc:
+            lang === 'es'
+              ? 'Actualización prior→posterior con datos de campo y piloto (IC 95%)'
+              : 'Prior-to-posterior empirical updating from pilot & field data (95% CrI)',
+        },
+      ],
     },
     {
-      route: 'cohorts',
-      label: lang === 'es' ? 'Cohort Analysis (M1–M24)' : 'Cohort Analysis (M1–M24)',
-      desc:
+      phaseCode: lang === 'es' ? 'FASE 4' : 'PHASE 4',
+      title: lang === 'es' ? 'Portafolio y PDEI' : 'Portfolio & Stochastic PDEI',
+      verifyHint:
         lang === 'es'
-          ? 'Matriz de retención por carrera, edad, NSE, familia y trabajo'
-          : 'Retention heatmap by segment, age, income, household & work',
+          ? 'Verifica probabilidad de alcanzar meta de retención y rango P10 / P50 / P90 del VAN.'
+          : 'Verify probability of hitting retention target and P10 / P50 / P90 NPV uncertainty cone.',
+      items: [
+        {
+          step: '08',
+          route: 'benefits',
+          label: lang === 'es' ? 'Optimizador de Beneficios' : 'Benefit Program Optimizer',
+          desc:
+            lang === 'es'
+              ? 'Mix óptimo (ben-1 a ben-6): balance lift de retención, pertenencia y costo'
+              : 'Optimal benefit mix balancing retention lift, belonging & unit cost',
+        },
+        {
+          step: '09',
+          route: 'montecarlo',
+          label: 'Monte Carlo (VAN & PDEI)',
+          desc:
+            lang === 'es'
+              ? '10,000 escenarios, meta retención 2030 y distribución P10–P50–P90 del VAN'
+              : '10,000 scenarios, 2030 retention target probability & P10–P50–P90 NPV',
+        },
+      ],
     },
     {
-      route: 'benefits',
-      label: lang === 'es' ? 'Optimizador de Beneficios' : 'Benefit Program Optimizer',
-      desc:
+      phaseCode: lang === 'es' ? 'FASE 5' : 'PHASE 5',
+      title: lang === 'es' ? 'Finanzas y Guardrails' : 'Financials & Guardrails',
+      verifyHint:
         lang === 'es'
-          ? 'Impacto en retención, matrícula, pertenencia y ROI neto'
-          : 'Retention, enrollment, belonging & net ROI simulation',
-    },
-    {
-      route: 'markov',
-      label: lang === 'es' ? 'Cadenas de Markov Absorbibles' : 'Absorbing Markov Chains',
-      desc:
-        lang === 'es'
-          ? 'Matriz fundamental N=(I−Q)⁻¹, absorción B=NR y puente CRM'
-          : 'Fundamental matrix N=(I−Q)⁻¹, B=NR absorption & CRM bridge',
-    },
-    {
-      route: 'discrete',
-      label: lang === 'es' ? 'Elección Discreta (Logit)' : 'Discrete Choice (Logit)',
-      desc:
-        lang === 'es'
-          ? 'Utilidad sistemática, conjoint/fricción y cuotas de adopción'
-          : 'Multinomial logit utility, friction & benefit adoption share',
-    },
-    {
-      route: 'queueing',
-      label: lang === 'es' ? 'Teoría de Colas (M/M/c)' : 'Queueing Theory (M/M/c)',
-      desc:
-        lang === 'es'
-          ? 'Saturación ρ, espera Wq, abandono por impaciencia y capacidad c'
-          : 'Utilization ρ, wait time Wq, reneging & server capacity c',
-    },
-    {
-      route: 'bayesian',
-      label: lang === 'es' ? 'Modelos Bayesianos Jerárquicos' : 'Hierarchical Bayesian Models',
-      desc:
-        lang === 'es'
-          ? 'Partial pooling prior→posterior, IC 95% y reducción de incertidumbre'
-          : 'Partial pooling prior→posterior, 95% CrI & uncertainty shrinkage',
-    },
-    {
-      route: 'ebitda',
-      label: lang === 'es' ? 'Bridge de EBITDA & EV' : 'EBITDA Bridge & EV',
-      desc:
-        lang === 'es'
-          ? 'Puente financiero multi-palanca y valoración por múltiplo'
-          : 'Multi-lever financial waterfall & exit valuation',
+          ? 'Verifica que el retorno cumpla guardrails de sostenibilidad sin supuestos inflados.'
+          : 'Verify return satisfies sustainability guardrails without unapproved subsidies.',
+      items: [
+        {
+          step: '10',
+          route: 'ebitda',
+          label: lang === 'es' ? 'Bridge de EBITDA & EV' : 'EBITDA Bridge & EV',
+          desc:
+            lang === 'es'
+              ? 'Traducción a pricing, retención, opex, múltiplo EV y guardrails de Directorio'
+              : 'Executive bridge to pricing, retention, opex, exit multiple & guardrails',
+        },
+      ],
     },
   ];
 
+  const modelMenuItems = [
+    processBlueprintItem,
+    ...modelPhases.flatMap((phase) => phase.items),
+  ];
+
   const isModelRoute = modelMenuItems.some((m) => m.route === activePage);
+  const isModelNavHighlighted = modelMenuItems.some(
+    (m) => m.route === activePage && m.route !== 'segmentation'
+  );
 
   if (!authReady || !currentUser || !accessStatus?.authorized) {
     return (
@@ -683,7 +821,7 @@ export default function App() {
 
             <button
               type="button"
-              className={`nav-route-btn ${isModelRoute || modelsMenuOpen ? 'active' : ''}`}
+              className={`nav-route-btn ${isModelNavHighlighted || modelsMenuOpen ? 'active' : ''}`}
               aria-expanded={modelsMenuOpen}
               aria-haspopup="menu"
               onClick={() => setModelsMenuOpen((open) => !open)}
@@ -963,24 +1101,46 @@ export default function App() {
                   {lang === 'es' ? 'Análisis General' : 'General Analysis'}
                 </button>
               </div>
-              <div className="font-mono-tech" style={{ fontSize: '0.65rem', color: 'var(--text-muted)', marginBottom: '0.5rem', letterSpacing: '0.09em' }}>
-                {lang === 'es' ? 'MODELOS CUANTITATIVOS' : 'QUANTITATIVE MODELS'}
+              <div className="nav-models-seq-bar" style={{ marginBottom: '0.65rem' }}>
+                <span className="nav-models-seq-kicker">
+                  {lang === 'es'
+                    ? 'SECUENCIA RECOMENDADA (5 FASES · 01 → 10)'
+                    : 'RECOMMENDED SEQUENCE (5 PHASES · 01 → 10)'}
+                </span>
+                <button
+                  type="button"
+                  className={`nav-models-blueprint-btn ${activePage === 'process' ? 'active' : ''}`}
+                  onClick={() => navigateTo('process')}
+                >
+                  <span>00</span>
+                  <span>{processBlueprintItem.label}</span>
+                </button>
               </div>
-              <div className="nav-models-grid">
-                {modelMenuItems.map((item, idx) => (
-                  <button
-                    key={item.route}
-                    type="button"
-                    className={`nav-models-item ${activePage === item.route ? 'active' : ''}`}
-                    onClick={() => navigateTo(item.route)}
-                  >
-                    <div className="nav-models-item-top">
-                      <span>{String(idx + 1).padStart(2, '0')}</span>
-                      {activePage === item.route && <span>●</span>}
+              <div className="nav-phases-grid">
+                {modelPhases.map((phase) => (
+                  <div key={phase.phaseCode} className="nav-phase-col">
+                    <div className="nav-phase-header" title={phase.verifyHint}>
+                      <span className="nav-phase-badge">{phase.phaseCode}</span>
+                      <span className="nav-phase-title">{phase.title}</span>
                     </div>
-                    <span className="nav-models-item-title">{item.label}</span>
-                    <span className="nav-models-item-sub">{item.desc}</span>
-                  </button>
+                    <div className="nav-phase-items">
+                      {phase.items.map((item) => (
+                        <button
+                          key={item.route}
+                          type="button"
+                          className={`nav-models-item ${activePage === item.route ? 'active' : ''}`}
+                          onClick={() => navigateTo(item.route)}
+                        >
+                          <div className="nav-models-item-top">
+                            <span>{lang === 'es' ? `PASO ${item.step}` : `STEP ${item.step}`}</span>
+                            {activePage === item.route && <span>●</span>}
+                          </div>
+                          <span className="nav-models-item-title">{item.label}</span>
+                          <span className="nav-models-item-sub">{item.desc}</span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
                 ))}
               </div>
             </div>
@@ -988,25 +1148,57 @@ export default function App() {
         )}
 
         {modelsMenuOpen && (
-          <div className="nav-models-drawer" role="menu" aria-label={lang === 'es' ? 'Modelos Cuantitativos' : 'Quantitative Models'}>
+          <div
+            className="nav-models-drawer"
+            role="menu"
+            aria-label={lang === 'es' ? 'Secuencia de Modelos (5 Fases)' : 'Sequential Models (5 Phases)'}
+          >
             <div className="site-container">
-              <div className="nav-models-grid">
-                {modelMenuItems.map((item, idx) => (
-                  <button
-                    key={item.route}
-                    type="button"
-                    role="menuitem"
-                    className={`nav-models-item ${activePage === item.route ? 'active' : ''}`}
-                    onClick={() => navigateTo(item.route)}
-                    title={`${item.label} — ${item.desc}`}
-                  >
-                    <div className="nav-models-item-top">
-                      <span>{String(idx + 1).padStart(2, '0')}</span>
-                      {activePage === item.route && <span>●</span>}
+              <div className="nav-models-seq-bar">
+                <span className="nav-models-seq-kicker">
+                  {lang === 'es'
+                    ? 'SECUENCIA RECOMENDADA DE MODELACIÓN · 5 FASES (01 → 10)'
+                    : 'RECOMMENDED MODELING SEQUENCE · 5 PHASES (01 → 10)'}
+                </span>
+                <button
+                  type="button"
+                  role="menuitem"
+                  className={`nav-models-blueprint-btn ${activePage === 'process' ? 'active' : ''}`}
+                  onClick={() => navigateTo('process')}
+                  title={`${processBlueprintItem.label} — ${processBlueprintItem.desc}`}
+                >
+                  <span>{processBlueprintItem.step}</span>
+                  <span>{processBlueprintItem.label}</span>
+                  {activePage === 'process' && <span>●</span>}
+                </button>
+              </div>
+              <div className="nav-phases-grid">
+                {modelPhases.map((phase) => (
+                  <div key={phase.phaseCode} className="nav-phase-col">
+                    <div className="nav-phase-header" title={phase.verifyHint}>
+                      <span className="nav-phase-badge">{phase.phaseCode}</span>
+                      <span className="nav-phase-title">{phase.title}</span>
                     </div>
-                    <span className="nav-models-item-title">{item.label}</span>
-                    <span className="nav-models-item-sub">{item.desc}</span>
-                  </button>
+                    <div className="nav-phase-items">
+                      {phase.items.map((item) => (
+                        <button
+                          key={item.route}
+                          type="button"
+                          role="menuitem"
+                          className={`nav-models-item ${activePage === item.route ? 'active' : ''}`}
+                          onClick={() => navigateTo(item.route)}
+                          title={`${phase.phaseCode} · ${item.step} — ${item.label}\n${item.desc}\n${phase.verifyHint}`}
+                        >
+                          <div className="nav-models-item-top">
+                            <span>{lang === 'es' ? `PASO ${item.step}` : `STEP ${item.step}`}</span>
+                            {activePage === item.route && <span>●</span>}
+                          </div>
+                          <span className="nav-models-item-title">{item.label}</span>
+                          <span className="nav-models-item-sub">{item.desc}</span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
                 ))}
               </div>
             </div>
@@ -1231,6 +1423,15 @@ export default function App() {
           ROUTE 2..9: DEDICATED PAGES FOR EACH MODEL & DATA STUDIO
          ==================================================================== */}
       {activePage !== 'landing' && (
+        <ActivePackageContext.Provider
+          value={{
+            activeClient,
+            recordCount: activeRecords.length,
+            lang,
+            activePage,
+            onOpenDataStudio: () => navigateTo('data'),
+          }}
+        >
         <main className="page-shell">
           <div className="site-container">
             <div className="model-subnav-bar">
@@ -1283,10 +1484,24 @@ export default function App() {
                         {lang === 'es' ? 'Seleccionar modelo…' : 'Select model…'}
                       </option>
                     )}
-                    {modelMenuItems.map((m) => (
-                      <option key={m.route} value={m.route}>
-                        {m.label}
+                    <optgroup
+                      label={lang === 'es' ? '00 · Arquitectura de Proceso' : '00 · Process Architecture'}
+                    >
+                      <option value={processBlueprintItem.route}>
+                        00 · {processBlueprintItem.label}
                       </option>
+                    </optgroup>
+                    {modelPhases.map((phase) => (
+                      <optgroup
+                        key={phase.phaseCode}
+                        label={`${phase.phaseCode} · ${phase.title}`}
+                      >
+                        {phase.items.map((m) => (
+                          <option key={m.route} value={m.route}>
+                            {m.step} · {m.label}
+                          </option>
+                        ))}
+                      </optgroup>
                     ))}
                   </select>
                 </div>
@@ -1374,7 +1589,7 @@ export default function App() {
               theme={theme}
               activeClient={activeClient}
               records={activeRecords}
-              onCalibrateFromRecords={(rows) => handleSetRecords(rows, true)}
+              onCalibrateFromRecords={(rows, src) => handleSetRecords(rows, true, src)}
               onOpenGeneralReport={() => navigateTo('general')}
             />
           )}
@@ -1385,7 +1600,7 @@ export default function App() {
               theme={theme}
               activeClient={activeClient}
               records={activeRecords}
-              onCalibrateFromRecords={(rows) => handleSetRecords(rows, true)}
+              onCalibrateFromRecords={(rows, src) => handleSetRecords(rows, true, src)}
               onOpenGeneralReport={() => navigateTo('general')}
             />
           )}
@@ -1396,7 +1611,7 @@ export default function App() {
               theme={theme}
               activeClient={activeClient}
               records={activeRecords}
-              onCalibrateFromRecords={(rows) => handleSetRecords(rows, true)}
+              onCalibrateFromRecords={(rows, src) => handleSetRecords(rows, true, src)}
               onOpenGeneralReport={() => navigateTo('general')}
             />
           )}
@@ -1407,7 +1622,7 @@ export default function App() {
               theme={theme}
               activeClient={activeClient}
               records={activeRecords}
-              onCalibrateFromRecords={(rows) => handleSetRecords(rows, true)}
+              onCalibrateFromRecords={(rows, src) => handleSetRecords(rows, true, src)}
               onOpenGeneralReport={() => navigateTo('general')}
             />
           )}
@@ -1418,7 +1633,7 @@ export default function App() {
               theme={theme}
               activeClient={activeClient}
               records={activeRecords}
-              onCalibrateFromRecords={(rows) => handleSetRecords(rows, true)}
+              onCalibrateFromRecords={(rows, src) => handleSetRecords(rows, true, src)}
               onOpenGeneralReport={() => navigateTo('general')}
             />
           )}
@@ -1429,7 +1644,7 @@ export default function App() {
               theme={theme}
               activeClient={activeClient}
               records={activeRecords}
-              onCalibrateFromRecords={(rows) => handleSetRecords(rows, true)}
+              onCalibrateFromRecords={(rows, src) => handleSetRecords(rows, true, src)}
               onOpenGeneralReport={() => navigateTo('general')}
             />
           )}
@@ -1440,7 +1655,7 @@ export default function App() {
               theme={theme}
               activeClient={activeClient}
               records={activeRecords}
-              onCalibrateFromRecords={(rows) => handleSetRecords(rows, true)}
+              onCalibrateFromRecords={(rows, src) => handleSetRecords(rows, true, src)}
               onOpenGeneralReport={() => navigateTo('general')}
             />
           )}
@@ -1453,13 +1668,14 @@ export default function App() {
               lang={lang}
               activeClient={activeClient}
               records={activeRecords}
-              onCalibrateFromRecords={(rows) => handleSetRecords(rows, true)}
+              onCalibrateFromRecords={(rows, src) => handleSetRecords(rows, true, src)}
               onShowTooltip={showTooltip}
               onHideTooltip={hideTooltip}
               onOpenGeneralReport={() => navigateTo('general')}
             />
           )}
         </main>
+        </ActivePackageContext.Provider>
       )}
 
       {/* ====================================================================

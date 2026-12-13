@@ -23,7 +23,10 @@ interface ChurnPageProps {
   theme: ThemeMode;
   activeClient: ClientDatasetProfile;
   records: SyntheticRecord[];
-  onCalibrateFromRecords: (rows: SyntheticRecord[]) => void;
+  onCalibrateFromRecords: (
+    rows: SyntheticRecord[],
+    sourceInfo?: { name?: string; fileName?: string; sourceType?: 'csv' | 'json_package' }
+  ) => void;
   onOpenGeneralReport?: () => void;
 }
 
@@ -750,7 +753,11 @@ export function ChurnPage({
             return;
           }
           if (Array.isArray(parsed) && parsed.length > 0) {
-            onCalibrateFromRecords(parsed);
+            onCalibrateFromRecords(parsed, {
+              name: file.name,
+              fileName: file.name,
+              sourceType: 'json_package',
+            });
             setFileMsg(
               lang === 'es'
                 ? `${parsed.length} registros JSON aplicados al modelo de Churn`
@@ -764,7 +771,11 @@ export function ChurnPage({
       } else {
         const rows = parseCsvToRecords(text);
         if (rows.length > 0) {
-          onCalibrateFromRecords(rows);
+          onCalibrateFromRecords(rows, {
+            name: file.name,
+            fileName: file.name,
+            sourceType: 'csv',
+          });
           const avgEngagement =
             rows.reduce((s, r) => s + r.engagementIdx, 0) / rows.length;
           // Calibrate entregas & sinLogin based on uploaded engagement mean

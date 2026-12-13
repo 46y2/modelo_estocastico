@@ -241,8 +241,8 @@ export function AuthGate({
                 }}
               >
                 {lang === 'es'
-                  ? 'INGRESO AL WORKSPACE CUANTITATIVO'
-                  : 'QUANTITATIVE WORKSPACE SIGN-IN'}
+                  ? 'INGRESO AL WORKSPACE'
+                  : 'WORKSPACE SIGN-IN'}
               </h1>
 
               <p
