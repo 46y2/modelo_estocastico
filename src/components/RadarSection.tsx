@@ -5,6 +5,7 @@ import {
   radarProfiles,
   translations,
 } from '../data/advisoryData';
+import { useCountUp, useInViewOnce, usePrefersReducedMotion } from '../hooks/useLandingMotion';
 
 interface RadarSectionProps {
   lang: Language;
@@ -23,8 +24,16 @@ const RISK_VALS = [44, 42, 41, 43, 39, 37, 36, 35, 34, 31, 29, 27, 25, 23];
 
 export function RadarSection({ lang, onShowTooltip, onHideTooltip }: RadarSectionProps) {
   const [profileKey, setProfileKey] = useState<RadarProfileKey>('fintech');
+  const { ref: sectionRef, inView } = useInViewOnce<HTMLElement>(0.14);
+  const reducedMotion = usePrefersReducedMotion();
   const t = translations[lang];
   const data = radarProfiles[profileKey];
+  const animatedOverall = useCountUp(data.overall, { durationMs: 850, active: inView, decimals: 0 });
+  const animatedRedline = useCountUp(data.redline.score, {
+    durationMs: 850,
+    active: inView,
+    decimals: 0,
+  });
 
   const cx = 235;
   const cy = 205;
@@ -88,7 +97,11 @@ export function RadarSection({ lang, onShowTooltip, onHideTooltip }: RadarSectio
   const combinedPts = [...data.timelineHist, ...data.timelineProj.slice(1)];
 
   return (
-    <section id="radar" className="section-block">
+    <section
+      id="radar"
+      ref={sectionRef}
+      className={`section-block landing-reveal ${inView ? 'is-visible' : ''}`}
+    >
       <div className="ambient-halo" style={{ top: '15%', left: '-180px' }} />
       <div className="site-container">
         <div className="section-header-row">
@@ -176,7 +189,7 @@ export function RadarSection({ lang, onShowTooltip, onHideTooltip }: RadarSectio
                   className="font-mono-tech"
                   style={{ fontSize: '2.9rem', fontWeight: 700, lineHeight: 1, color: 'var(--text-white)' }}
                 >
-                  {data.overall}
+                  {animatedOverall}
                   <span style={{ fontSize: '1rem', color: 'var(--text-silver)' }}>/100</span>
                 </div>
                 <p style={{ fontSize: '0.8rem', color: 'var(--text-silver)', marginTop: '0.6rem' }}>
@@ -211,7 +224,11 @@ export function RadarSection({ lang, onShowTooltip, onHideTooltip }: RadarSectio
                         <div className="driver-bar-track">
                           <div
                             className="driver-bar-fill"
-                            style={{ width: `${ax.val}%`, background: fillCol }}
+                            style={{
+                              width: inView ? `${ax.val}%` : '0%',
+                              background: fillCol,
+                              transitionDelay: `${idx * 65}ms`,
+                            }}
                           />
                         </div>
                       </div>
@@ -227,6 +244,13 @@ export function RadarSection({ lang, onShowTooltip, onHideTooltip }: RadarSectio
                 viewBox="0 0 470 410"
                 aria-label="Strategic & Financial Health Radar"
               >
+                <defs>
+                  <linearGradient id="radarSweepGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                    <stop offset="0%" stopColor="var(--chart-poly-stroke)" stopOpacity="0.24" />
+                    <stop offset="100%" stopColor="var(--chart-poly-stroke)" stopOpacity="0" />
+                  </linearGradient>
+                </defs>
+
                 {[0.25, 0.5, 0.75, 1].map((scale, idx) => (
                   <g key={scale}>
                     <polygon
@@ -248,6 +272,29 @@ export function RadarSection({ lang, onShowTooltip, onHideTooltip }: RadarSectio
                     )}
                   </g>
                 ))}
+
+                {/* Subtle rotating diagnostic sweep arm */}
+                {!reducedMotion && inView && (
+                  <g
+                    className="radar-sweep-arm"
+                    style={{ transformOrigin: `${cx}px ${cy}px` }}
+                    aria-hidden="true"
+                  >
+                    <path
+                      d={`M ${cx} ${cy} L ${cx} ${cy - maxR} A ${maxR} ${maxR} 0 0 1 ${(cx + maxR * Math.sin(0.62)).toFixed(1)} ${(cy - maxR * Math.cos(0.62)).toFixed(1)} Z`}
+                      fill="url(#radarSweepGrad)"
+                    />
+                    <line
+                      x1={cx}
+                      y1={cy}
+                      x2={cx}
+                      y2={cy - maxR}
+                      stroke="var(--chart-poly-stroke)"
+                      strokeWidth="1.2"
+                      opacity="0.55"
+                    />
+                  </g>
+                )}
 
                 <polygon
                   points={getRingPoints(0.4)}
@@ -297,6 +344,7 @@ export function RadarSection({ lang, onShowTooltip, onHideTooltip }: RadarSectio
                   fill="var(--chart-poly-fill)"
                   stroke="var(--chart-poly-stroke)"
                   strokeWidth="2.5"
+                  className="radar-data-poly"
                 />
 
                 {vertices.map((v) => (
@@ -307,6 +355,10 @@ export function RadarSection({ lang, onShowTooltip, onHideTooltip }: RadarSectio
                         cy={v.vy.toFixed(1)}
                         r="11"
                         fill="rgba(255, 75, 62, 0.26)"
+                        className="radar-redline-pulse"
+                        style={{
+                          transformOrigin: `${v.vx.toFixed(1)}px ${v.vy.toFixed(1)}px`,
+                        }}
                       />
                     )}
                     <circle
@@ -353,7 +405,7 @@ export function RadarSection({ lang, onShowTooltip, onHideTooltip }: RadarSectio
                     marginBottom: '0.45rem',
                   }}
                 >
-                  {data.redline.score}
+                  {animatedRedline}
                   <span style={{ fontSize: '0.9rem', color: 'var(--text-silver)' }}>/100</span>
                 </div>
                 <p style={{ fontSize: '0.8rem', color: 'var(--text-silver)', lineHeight: 1.48 }}>
@@ -429,13 +481,22 @@ export function RadarSection({ lang, onShowTooltip, onHideTooltip }: RadarSectio
                 ML FORECAST →
               </text>
 
-              <path d={histD} fill="none" stroke="var(--chart-poly-stroke)" strokeWidth="2.6" />
+              <path
+                key={`hist-${profileKey}`}
+                d={histD}
+                fill="none"
+                stroke="var(--chart-poly-stroke)"
+                strokeWidth="2.6"
+                pathLength={100}
+                className={inView ? 'timeline-draw-path' : ''}
+              />
               <path
                 d={projD}
                 fill="none"
                 stroke="var(--text-white)"
                 strokeWidth="2.4"
                 strokeDasharray="6 5"
+                className="timeline-forecast-drift"
               />
 
               {combinedPts.map((v, i) => {

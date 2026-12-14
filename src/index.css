@@ -3571,3 +3571,552 @@ html.light .param-propose-btn:hover {
   max-width: 170px;
 }
 
+/* ==========================================================================
+   LANDING MOTION DESIGN & 46 & 2 INSTITUTIONAL ARCHITECTURE DIAGRAM
+   ========================================================================== */
+@keyframes heroFadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes heroCardSlide {
+  from {
+    opacity: 0;
+    transform: translateX(22px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes sparklineDraw {
+  from {
+    stroke-dashoffset: 100;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes beaconPulse {
+  0%, 100% {
+    opacity: 0.25;
+    transform: scale(0.85);
+  }
+  50% {
+    opacity: 0.85;
+    transform: scale(1.45);
+  }
+}
+
+@keyframes liveDotPulse {
+  0%, 100% {
+    opacity: 1;
+    box-shadow: 0 0 0 0 rgba(255, 75, 62, 0.55);
+  }
+  50% {
+    opacity: 0.75;
+    box-shadow: 0 0 0 5px rgba(255, 75, 62, 0);
+  }
+}
+
+@keyframes radarSweepRotate {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes archDashFlow {
+  from {
+    stroke-dashoffset: 32;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes drawerSwapIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes haloBreath {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1);
+    opacity: 0.72;
+  }
+  50% {
+    transform: translate3d(-12px, 10px, 0) scale(1.06);
+    opacity: 0.95;
+  }
+}
+
+.ambient-halo {
+  animation: haloBreath 12s ease-in-out infinite;
+}
+
+/* Staggered Hero Entrances */
+.hero-anim {
+  opacity: 0;
+  animation: heroFadeUp 0.68s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.hero-anim-1 { animation-delay: 0.05s; }
+.hero-anim-2 { animation-delay: 0.14s; }
+.hero-anim-3 { animation-delay: 0.24s; }
+.hero-anim-4 { animation-delay: 0.34s; }
+
+.hero-card-anim {
+  opacity: 0;
+  animation: heroCardSlide 0.72s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  transition: transform 0.22s ease, border-color 0.22s ease, box-shadow 0.22s ease;
+}
+
+.hero-card-anim:hover {
+  transform: translateY(-3px);
+  border-color: var(--border-strong);
+  box-shadow: var(--shadow-elevated);
+}
+
+.hero-card-anim-1 { animation-delay: 0.22s; }
+.hero-card-anim-2 { animation-delay: 0.34s; }
+.hero-card-anim-3 { animation-delay: 0.46s; }
+
+.telemetry-live-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.38rem;
+}
+
+.live-pulse-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 9999px;
+  background: var(--coral);
+  flex-shrink: 0;
+  animation: liveDotPulse 2.2s ease-in-out infinite;
+}
+
+.sparkline-draw {
+  stroke-dasharray: 100;
+  stroke-dashoffset: 100;
+  animation: sparklineDraw 1.15s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.sparkline-delay-1 { animation-delay: 0.42s; }
+.sparkline-delay-2 { animation-delay: 0.56s; }
+.sparkline-delay-3 { animation-delay: 0.70s; }
+
+.spark-beacon {
+  animation: beaconPulse 2.6s ease-in-out infinite;
+}
+
+/* Scroll-Reveal Sections */
+.landing-reveal {
+  opacity: 0;
+  transform: translateY(22px);
+  transition: opacity 0.72s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.72s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.landing-reveal.is-visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.landing-reveal .agenda-stagger {
+  opacity: 0;
+  transform: translateY(14px);
+  transition: opacity 0.52s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.52s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.2s ease,
+    background-color 0.2s ease;
+}
+
+.landing-reveal.is-visible .agenda-stagger {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.agenda-drawer-swap {
+  animation: drawerSwapIn 0.36s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Strategic Radar Motion */
+.radar-sweep-arm {
+  animation: radarSweepRotate 9.5s linear infinite;
+}
+
+.radar-redline-pulse {
+  animation: beaconPulse 2.2s ease-in-out infinite;
+}
+
+.radar-data-poly {
+  transition: opacity 0.3s ease;
+}
+
+.timeline-draw-path {
+  stroke-dasharray: 100;
+  stroke-dashoffset: 100;
+  animation: sparklineDraw 1.25s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.timeline-forecast-drift {
+  animation: archDashFlow 2.6s linear infinite;
+}
+
+/* 46 & 2 Institutional Stochastic Model Presentation Diagram */
+.model-arch-shell {
+  background: var(--bg-panel);
+  border: 1px solid var(--border-strong);
+  border-radius: 16px;
+  padding: clamp(1rem, 2vw, 1.6rem);
+  box-shadow: var(--shadow-card);
+  display: flex;
+  flex-direction: column;
+  gap: 1.15rem;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.model-arch-topbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1.2rem;
+  padding-bottom: 0.9rem;
+  border-bottom: 1px solid var(--border-hairline);
+}
+
+.model-arch-brand-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  font-size: 0.67rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--text-silver);
+}
+
+.model-arch-phase-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.model-arch-phase-pill {
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  padding: 0.24rem 0.55rem;
+  border-radius: 999px;
+  background: var(--bg-inset);
+  border: 1px solid var(--border-hairline);
+  color: var(--text-muted);
+  transition: all 0.35s ease;
+  white-space: nowrap;
+}
+
+.model-arch-phase-pill.active {
+  background: var(--coral-soft);
+  border-color: var(--coral);
+  color: var(--coral);
+}
+
+.model-arch-svg-wrap {
+  width: 100%;
+  min-width: 0;
+  overflow: hidden;
+  border-radius: 14px;
+  border: 1px solid var(--border-hairline);
+  background: var(--bg-inset);
+}
+
+.model-arch-svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+.arch-core-enclosure {
+  transition: stroke 0.45s ease, stroke-width 0.45s ease;
+}
+
+.arch-node {
+  opacity: 0;
+  transform: translateY(10px);
+  transition: opacity 0.55s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.model-arch-svg.is-visible .arch-node {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.arch-node rect {
+  transition: stroke 0.38s ease, stroke-width 0.38s ease, opacity 0.38s ease;
+}
+
+.arch-flow-stream {
+  animation: archDashFlow 1.8s linear infinite;
+}
+
+.arch-flow-stream-slow {
+  animation: archDashFlow 2.8s linear infinite;
+}
+
+/* Mobile Presentation Schematic (< 760px) */
+.model-arch-mobile {
+  display: none;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+
+.model-arch-mobile-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.model-arch-mobile-title {
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  color: var(--text-silver);
+}
+
+.model-arch-mobile-title.active {
+  color: var(--coral);
+}
+
+.model-arch-mobile-cards {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.6rem;
+}
+
+.model-arch-mobile-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border-hairline);
+  border-top: 3px solid var(--slate-5);
+  border-radius: 10px;
+  padding: 0.78rem 0.9rem;
+}
+
+.model-arch-mobile-arrow {
+  text-align: center;
+  font-family: var(--font-mono);
+  font-size: 1rem;
+  color: var(--coral);
+  opacity: 0.8;
+  line-height: 1;
+}
+
+.model-arch-mobile-loop {
+  text-align: center;
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: var(--coral);
+  background: var(--coral-soft);
+  border: 1px dashed var(--coral);
+  border-radius: 10px;
+  padding: 0.65rem 0.8rem;
+}
+
+@media (max-width: 760px) {
+  .model-arch-svg-wrap {
+    display: none;
+  }
+
+  .model-arch-mobile {
+    display: flex;
+  }
+}
+
+/* Animated Model Preview Chart inside Agenda Blueprint Drawer */
+@keyframes pmBarRise {
+  from {
+    transform: scaleY(0);
+    opacity: 0.35;
+  }
+  to {
+    transform: scaleY(1);
+    opacity: 1;
+  }
+}
+
+@keyframes pmBarGrowX {
+  from {
+    transform: scaleX(0);
+    opacity: 0.4;
+  }
+  to {
+    transform: scaleX(1);
+    opacity: 1;
+  }
+}
+
+@keyframes pmCellPop {
+  from {
+    transform: scale(0.72);
+    opacity: 0;
+  }
+  to {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+@keyframes pmFadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes pmPulseBand {
+  0%, 100% {
+    opacity: 0.55;
+  }
+  50% {
+    opacity: 0.95;
+  }
+}
+
+.pillar-motion-card {
+  background: var(--bg-inset);
+  border: 1px solid var(--border-hairline);
+  border-radius: 12px;
+  padding: 0.85rem 1rem 0.75rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.pillar-motion-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.pillar-motion-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.42rem;
+  font-size: 0.63rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--text-silver);
+}
+
+.pillar-motion-badge {
+  font-size: 0.62rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: var(--coral);
+  background: var(--coral-soft);
+  border: 1px solid rgba(255, 75, 62, 0.35);
+  border-radius: 999px;
+  padding: 0.16rem 0.52rem;
+}
+
+.pillar-motion-svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+.pm-bar-rise {
+  transform: scaleY(0);
+  animation: pmBarRise 0.62s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.pm-bar-grow-x {
+  transform: scaleX(0);
+  animation: pmBarGrowX 0.68s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.pm-line-draw {
+  stroke-dasharray: 100;
+  stroke-dashoffset: 100;
+  animation: sparklineDraw 0.95s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.pm-cell-pop {
+  opacity: 0;
+  animation: pmCellPop 0.42s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.pm-fade-in {
+  opacity: 0;
+  animation: pmFadeIn 0.55s ease forwards;
+}
+
+.pm-pulse-band {
+  animation: pmPulseBand 2.8s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ambient-halo,
+  .hero-anim,
+  .hero-card-anim,
+  .live-pulse-dot,
+  .sparkline-draw,
+  .spark-beacon,
+  .radar-sweep-arm,
+  .radar-redline-pulse,
+  .timeline-draw-path,
+  .timeline-forecast-drift,
+  .arch-flow-stream,
+  .arch-flow-stream-slow,
+  .agenda-drawer-swap,
+  .pm-bar-rise,
+  .pm-bar-grow-x,
+  .pm-line-draw,
+  .pm-cell-pop,
+  .pm-fade-in,
+  .pm-pulse-band {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+    stroke-dashoffset: 0 !important;
+  }
+
+  .landing-reveal,
+  .landing-reveal .agenda-stagger,
+  .arch-node {
+    opacity: 1 !important;
+    transform: none !important;
+    transition: none !important;
+  }
+}
+
+

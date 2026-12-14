@@ -1,7 +1,7 @@
-import { ArrowUpRight } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { type IndustryKey, type Language, type ThemeMode } from '../data/advisoryData';
-import { industryIntakeSpecs, pipelineSteps, type ModelRouteRef } from '../data/processArchitectureData';
+import { useEffect, useState } from 'react';
+import type { IndustryKey, Language, ThemeMode } from '../data/advisoryData';
+import type { ModelRouteRef } from '../data/processArchitectureData';
+import { useInViewOnce, usePrefersReducedMotion } from '../hooks/useLandingMotion';
 
 type EngineTargetRoute = ModelRouteRef | 'process' | 'data';
 
@@ -12,508 +12,795 @@ interface NeuralEngineSectionProps {
   onNavigate?: (route: EngineTargetRoute) => void;
 }
 
-const ROW_Y = [0.17, 0.5, 0.83];
-
-// Cross-matrix of active flow strands connecting left inputs (0..2) -> center pipeline rows (0..2)
-const LEFT_CONNECTIONS: [number, number][] = [
-  [0, 0],
-  [0, 1],
-  [0, 2],
-  [1, 0],
-  [1, 1],
-  [2, 1],
-  [2, 2],
-];
-
-// Cross-matrix connecting center pipeline rows (0..2) -> right executive outputs (0..2)
-const RIGHT_CONNECTIONS: [number, number][] = [
-  [0, 0],
-  [0, 2],
-  [1, 0],
-  [1, 1],
-  [2, 0],
-  [2, 1],
-  [2, 2],
-];
-
-function cubicPt(
-  t: number,
-  p0: { x: number; y: number },
-  p1: { x: number; y: number },
-  p2: { x: number; y: number },
-  p3: { x: number; y: number }
-) {
-  const u = 1 - t;
-  return {
-    x: u * u * u * p0.x + 3 * u * u * t * p1.x + 3 * u * t * t * p2.x + t * t * t * p3.x,
-    y: u * u * u * p0.y + 3 * u * u * t * p1.y + 3 * u * t * t * p2.y + t * t * t * p3.y,
-  };
+interface DiagramNode {
+  id: string;
+  tag: { es: string; en: string };
+  title: { es: string; en: string };
+  formula: { es: string; en: string };
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  phase: 0 | 1 | 2 | 3;
+  accent?: 'coral' | 'emerald' | 'ice';
 }
 
-const INDUSTRY_PILLS: { key: IndustryKey; es: string; en: string }[] = [
-  { key: 'education', es: 'Educación (IPLACEX)', en: 'Higher Ed (IPLACEX)' },
-  { key: 'metro_finance', es: 'Metro / Financiero', en: 'Transit & Finance' },
-  { key: 'airport', es: 'Aeropuerto & Retail', en: 'Airport Retail' },
-  { key: 'health', es: 'Salud Preventiva', en: 'Healthcare' },
-  { key: 'gym', es: 'Gimnasios', en: 'Gyms & Fitness' },
-  { key: 'sports_club', es: 'Clubes Deportivos', en: 'Sports Clubs' },
+const INPUT_NODES: DiagramNode[] = [
+  {
+    id: 'i1',
+    tag: { es: 'HARD DATA', en: 'HARD DATA' },
+    title: { es: 'Histórico & Cohortes', en: 'Historical & Cohorts' },
+    formula: { es: 'Retención · Churn · ARPU', en: 'Retention · Churn · ARPU' },
+    x: 24,
+    y: 66,
+    w: 220,
+    h: 100,
+    phase: 0,
+    accent: 'ice',
+  },
+  {
+    id: 'i2',
+    tag: { es: 'SEÑALES OPERATIVAS', en: 'OPERATIONAL SIGNALS' },
+    title: { es: 'Conducta & Capacidad', en: 'Behavior & Capacity' },
+    formula: { es: 'Uso · Fricción · Colas (λ, μ)', en: 'Usage · Friction · Queues (λ, μ)' },
+    x: 24,
+    y: 192,
+    w: 220,
+    h: 100,
+    phase: 0,
+    accent: 'ice',
+  },
+  {
+    id: 'i3',
+    tag: { es: 'EVIDENCIA DE CAMPO', en: 'FIELD EVIDENCE' },
+    title: { es: 'Priors & Encuestas', en: 'Priors & Field Surveys' },
+    formula: { es: '[Mín, Moda, Máx] · Muestra n', en: '[Min, Mode, Max] · Sample n' },
+    x: 24,
+    y: 318,
+    w: 220,
+    h: 100,
+    phase: 0,
+    accent: 'coral',
+  },
 ];
 
-export function NeuralEngineSection({
-  lang,
-  theme,
-  activeIndustry = 'education',
-  onNavigate,
-}: NeuralEngineSectionProps) {
-  const [selectedIndustry, setSelectedIndustry] = useState<IndustryKey>(activeIndustry);
-  const [selectedStepIdx, setSelectedStepIdx] = useState<number>(0);
-  const [hoveredLeftIdx, setHoveredLeftIdx] = useState<number>(-1);
-  const [hoveredStepIdx, setHoveredStepIdx] = useState<number>(-1);
-  const [hoveredRightIdx, setHoveredRightIdx] = useState<number>(-1);
+const CORE_DIAGNOSTIC_NODES: DiagramNode[] = [
+  {
+    id: 'm1',
+    tag: { es: 'ETAPA 01 · BASE', en: 'STAGE 01 · BASELINE' },
+    title: { es: 'Cohortes & Segmentación', en: 'Cohorts & Segmentation' },
+    formula: { es: 'Línea base · Clusters latentes', en: 'Baseline · Latent clusters' },
+    x: 308,
+    y: 66,
+    w: 256,
+    h: 100,
+    phase: 1,
+    accent: 'ice',
+  },
+  {
+    id: 'm2',
+    tag: { es: 'ETAPA 02 · TIMING', en: 'STAGE 02 · TIMING' },
+    title: { es: 'Supervivencia & Churn', en: 'Survival & Churn ML' },
+    formula: { es: 'S(t) · h(t) · XGBoost + SHAP', en: 'S(t) · h(t) · XGBoost + SHAP' },
+    x: 308,
+    y: 192,
+    w: 256,
+    h: 100,
+    phase: 1,
+    accent: 'ice',
+  },
+  {
+    id: 'm3',
+    tag: { es: 'ETAPA 03 · ESTADOS', en: 'STAGE 03 · STATES' },
+    title: { es: 'Cadenas de Markov', en: 'Absorbing Markov' },
+    formula: { es: 'P(Q, R) · N=(I−Q)⁻¹ · B=NR', en: 'P(Q, R) · N=(I−Q)⁻¹ · B=NR' },
+    x: 308,
+    y: 318,
+    w: 256,
+    h: 100,
+    phase: 1,
+    accent: 'ice',
+  },
+];
 
-  const leftCanvasRef = useRef<HTMLCanvasElement | null>(null);
-  const rightCanvasRef = useRef<HTMLCanvasElement | null>(null);
-  const themeRef = useRef<ThemeMode>(theme);
-  const hoverStateRef = useRef({ left: -1, step: -1, right: -1 });
+const CORE_VALUATION_NODES: DiagramNode[] = [
+  {
+    id: 'm4',
+    tag: { es: 'ETAPA 04 · OPERACIÓN', en: 'STAGE 04 · OPERATIONS' },
+    title: { es: 'Elección Discreta & Colas', en: 'Discrete Choice & Queues' },
+    formula: { es: 'Logit Multinomial · M/M/c ρ<0.85', en: 'Multinomial Logit · M/M/c ρ<0.85' },
+    x: 626,
+    y: 66,
+    w: 256,
+    h: 100,
+    phase: 2,
+    accent: 'ice',
+  },
+  {
+    id: 'm5',
+    tag: { es: 'ETAPA 05 · VALORACIÓN', en: 'STAGE 05 · VALUATION' },
+    title: { es: 'Monte Carlo & EBITDA', en: 'Monte Carlo & EBITDA' },
+    formula: { es: '10,000 iter. · P10 / P50 / P90', en: '10,000 runs · P10 / P50 / P90' },
+    x: 626,
+    y: 192,
+    w: 256,
+    h: 100,
+    phase: 2,
+    accent: 'emerald',
+  },
+  {
+    id: 'm6',
+    tag: { es: 'ETAPA 06 · CALIBRACIÓN', en: 'STAGE 06 · CALIBRATION' },
+    title: { es: 'Inferencia Bayesiana', en: 'Hierarchical Bayesian' },
+    formula: { es: 'Partial pooling · IC 95% continuo', en: 'Partial pooling · Live 95% CrI' },
+    x: 626,
+    y: 318,
+    w: 256,
+    h: 100,
+    phase: 2,
+    accent: 'coral',
+  },
+];
 
+const OUTPUT_NODES: DiagramNode[] = [
+  {
+    id: 'o1',
+    tag: { es: 'DECISIÓN 01', en: 'DECISION 01' },
+    title: { es: 'Caso de Negocio VAN', en: 'Probabilistic NPV Case' },
+    formula: { es: 'P10 / P50 / P90 · Payback · EV', en: 'P10 / P50 / P90 · Payback · EV' },
+    x: 948,
+    y: 66,
+    w: 228,
+    h: 100,
+    phase: 3,
+    accent: 'emerald',
+  },
+  {
+    id: 'o2',
+    tag: { es: 'DECISIÓN 02', en: 'DECISION 02' },
+    title: { es: 'Portafolio & Oferta', en: 'Optimal Offer Design' },
+    formula: { es: 'Adopción focalizada · ROI neto', en: 'Targeted adoption · Net ROI' },
+    x: 948,
+    y: 192,
+    w: 228,
+    h: 100,
+    phase: 3,
+    accent: 'coral',
+  },
+  {
+    id: 'o3',
+    tag: { es: 'DECISIÓN 03', en: 'DECISION 03' },
+    title: { es: 'Gobierno Ejecutivo', en: 'Executive Governance' },
+    formula: { es: 'Informe 7 Secc. · Trazabilidad', en: '7-Sec. Report · Audit Trail' },
+    x: 948,
+    y: 318,
+    w: 228,
+    h: 100,
+    phase: 3,
+    accent: 'ice',
+  },
+];
+
+interface FlowEdge {
+  id: string;
+  d: string;
+  tone: 'ice' | 'coral' | 'emerald';
+  dur: string;
+  begin: string;
+}
+
+const FLOW_EDGES: FlowEdge[] = [
+  // Inputs (x=244) -> Core Diagnostic (x=308)
+  { id: 'e-i1-m1', d: 'M 244 116 C 276 116, 276 116, 308 116', tone: 'ice', dur: '3.0s', begin: '0s' },
+  { id: 'e-i1-m2', d: 'M 244 128 C 280 128, 272 228, 308 228', tone: 'ice', dur: '3.6s', begin: '0.6s' },
+  { id: 'e-i2-m2', d: 'M 244 242 C 276 242, 276 242, 308 242', tone: 'ice', dur: '3.1s', begin: '0.3s' },
+  { id: 'e-i2-m3', d: 'M 244 256 C 280 256, 272 356, 308 356', tone: 'ice', dur: '3.8s', begin: '1.1s' },
+  { id: 'e-i3-m3', d: 'M 244 368 C 276 368, 276 368, 308 368', tone: 'coral', dur: '3.2s', begin: '0.9s' },
+
+  // Core Diagnostic (x=564) -> Core Valuation (x=626)
+  { id: 'e-m1-m4', d: 'M 564 116 C 595 116, 595 116, 626 116', tone: 'ice', dur: '2.9s', begin: '0.2s' },
+  { id: 'e-m2-m4', d: 'M 564 230 C 598 230, 592 130, 626 130', tone: 'ice', dur: '3.5s', begin: '1.0s' },
+  { id: 'e-m2-m5', d: 'M 564 242 C 595 242, 595 242, 626 242', tone: 'emerald', dur: '3.0s', begin: '0.5s' },
+  { id: 'e-m3-m5', d: 'M 564 356 C 598 356, 592 256, 626 256', tone: 'emerald', dur: '3.4s', begin: '1.4s' },
+  { id: 'e-m3-m6', d: 'M 564 368 C 595 368, 595 368, 626 368', tone: 'coral', dur: '3.1s', begin: '0.8s' },
+
+  // Core Valuation (x=882) -> Outputs (x=948)
+  { id: 'e-m4-o2', d: 'M 882 116 C 918 116, 912 228, 948 228', tone: 'coral', dur: '3.4s', begin: '0.4s' },
+  { id: 'e-m5-o1', d: 'M 882 230 C 918 230, 912 116, 948 116', tone: 'emerald', dur: '3.2s', begin: '0.1s' },
+  { id: 'e-m5-o2', d: 'M 882 246 C 915 246, 915 246, 948 246', tone: 'coral', dur: '2.8s', begin: '1.2s' },
+  { id: 'e-m6-o3', d: 'M 882 368 C 915 368, 915 368, 948 368', tone: 'ice', dur: '3.0s', begin: '0.7s' },
+];
+
+const BAYESIAN_FEEDBACK_PATH =
+  'M 754 418 L 754 484 Q 754 508 730 508 L 158 508 Q 134 508 134 484 L 134 422';
+
+const BAYESIAN_BRANCH_PATH = 'M 436 508 L 436 422';
+
+const PRESENTATION_PHASES = [
+  { id: 0, es: '01 · Ingesta', en: '01 · Intake' },
+  { id: 1, es: '02 · Diagnóstico', en: '02 · Diagnostics' },
+  { id: 2, es: '03 · Valoración', en: '03 · Valuation' },
+  { id: 3, es: '04 · Decisiones', en: '04 · Decisions' },
+  { id: 4, es: '05 · Ciclo Bayesiano', en: '05 · Bayesian Loop' },
+] as const;
+
+export function NeuralEngineSection({ lang, theme }: NeuralEngineSectionProps) {
+  const { ref: sectionRef, inView } = useInViewOnce<HTMLElement>(0.12);
+  const reducedMotion = usePrefersReducedMotion();
+  const [spotlightPhase, setSpotlightPhase] = useState<number>(0);
+
+  // Calm, automatic presentation spotlight cycling through the 5 architectural stages
   useEffect(() => {
-    setSelectedIndustry(activeIndustry);
-  }, [activeIndustry]);
-
-  useEffect(() => {
-    themeRef.current = theme;
-  }, [theme]);
-
-  useEffect(() => {
-    hoverStateRef.current = { left: hoveredLeftIdx, step: hoveredStepIdx, right: hoveredRightIdx };
-  }, [hoveredLeftIdx, hoveredStepIdx, hoveredRightIdx]);
-
-  // Dual Animated Bezier Flow Canvases (Left Bridge + Right Bridge)
-  useEffect(() => {
-    const drawBridge = (
-      canvas: HTMLCanvasElement | null,
-      connections: [number, number][],
-      side: 'left' | 'right'
-    ) => {
-      if (!canvas) return () => {};
-      const ctx = canvas.getContext('2d');
-      if (!ctx) return () => {};
-
-      let w = 0;
-      let h = 0;
-      let animId = 0;
-
-      const resize = () => {
-        const dpr = Math.min(window.devicePixelRatio || 1, 2);
-        w = canvas.offsetWidth;
-        h = canvas.offsetHeight;
-        canvas.width = w * dpr;
-        canvas.height = h * dpr;
-        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      };
-
-      window.addEventListener('resize', resize);
-      resize();
-
-      const pulses = connections.flatMap(([a, b], idx) => [
-        { a, b, t: (idx * 0.19) % 1, speed: 0.0048 + (idx % 3) * 0.0014 },
-        { a, b, t: (idx * 0.19 + 0.52) % 1, speed: 0.0044 + (idx % 2) * 0.0015 },
-      ]);
-
-      const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-
-      const animate = () => {
-        const isLight = themeRef.current === 'light';
-        const { left, step, right } = hoverStateRef.current;
-        const activeRowFromStep = step >= 0 ? Math.floor(step / 2) : -1;
-        ctx.clearRect(0, 0, w, h);
-
-        connections.forEach(([fromIdx, toIdx]) => {
-          const y0 = h * ROW_Y[fromIdx];
-          const y1 = h * ROW_Y[toIdx];
-          const isHot =
-            side === 'left'
-              ? (left >= 0 && left === fromIdx) || (activeRowFromStep >= 0 && activeRowFromStep === toIdx)
-              : (activeRowFromStep >= 0 && activeRowFromStep === fromIdx) || (right >= 0 && right === toIdx);
-
-          const isPrimaryCoral = side === 'right' || fromIdx === 2;
-
-          ctx.strokeStyle = isHot
-            ? isPrimaryCoral
-              ? 'rgba(255, 84, 62, 0.92)'
-              : isLight
-              ? 'rgba(24, 54, 66, 0.92)'
-              : 'rgba(147, 191, 209, 0.95)'
-            : isLight
-            ? 'rgba(24, 54, 66, 0.22)'
-            : 'rgba(126, 176, 196, 0.28)';
-
-          ctx.lineWidth = isHot ? 2.6 : 1.45;
-          ctx.beginPath();
-          ctx.moveTo(0, y0);
-          ctx.bezierCurveTo(w * 0.48, y0, w * 0.52, y1, w, y1);
-          ctx.stroke();
-        });
-
-        pulses.forEach((p) => {
-          if (!prefersReducedMotion) {
-            p.t += p.speed;
-            if (p.t > 1) p.t = 0;
-          }
-
-          const y0 = h * ROW_Y[p.a];
-          const y1 = h * ROW_Y[p.b];
-          const pos = cubicPt(
-            p.t,
-            { x: 0, y: y0 },
-            { x: w * 0.48, y: y0 },
-            { x: w * 0.52, y: y1 },
-            { x: w, y: y1 }
-          );
-
-          const isHot =
-            side === 'left'
-              ? (left >= 0 && left === p.a) || (activeRowFromStep >= 0 && activeRowFromStep === p.b)
-              : (activeRowFromStep >= 0 && activeRowFromStep === p.a) || (right >= 0 && right === p.b);
-
-          const useCoral = side === 'right' || p.a === 2;
-          ctx.fillStyle = useCoral
-            ? '#FF543E'
-            : isLight
-            ? '#183642'
-            : isHot
-            ? '#FFFFFF'
-            : '#93BFD1';
-
-          ctx.beginPath();
-          ctx.arc(pos.x, pos.y, isHot ? 3.6 : 2.3, 0, Math.PI * 2);
-          ctx.fill();
-        });
-
-        if (!prefersReducedMotion) {
-          animId = requestAnimationFrame(animate);
-        }
-      };
-
-      const onResize = () => {
-        resize();
-        if (prefersReducedMotion) animate();
-      };
-      window.removeEventListener('resize', resize);
-      window.addEventListener('resize', onResize);
-
-      animate();
-      return () => {
-        cancelAnimationFrame(animId);
-        window.removeEventListener('resize', onResize);
-      };
-    };
-
-    const cleanupLeft = drawBridge(leftCanvasRef.current, LEFT_CONNECTIONS, 'left');
-    const cleanupRight = drawBridge(rightCanvasRef.current, RIGHT_CONNECTIONS, 'right');
-
-    return () => {
-      cleanupLeft();
-      cleanupRight();
-    };
-  }, []);
-
-  const spec = industryIntakeSpecs[selectedIndustry];
-  const activeStep = pipelineSteps[selectedStepIdx] || pipelineSteps[0];
-
-  const outputCards: {
-    route: EngineTargetRoute;
-    kicker: string;
-    title: string;
-    metric: string;
-    badge: string;
-  }[] = useMemo(
-    () => [
-      {
-        route: 'process',
-        kicker: lang === 'es' ? 'ENTREGABLE 01 · INFORME' : 'DELIVERABLE 01 · REPORT',
-        title: lang === 'es' ? 'INFORME EJECUTIVO (7 SECC.)' : '7-SECTION EXECUTIVE REPORT',
-        metric: 'P10 / P50 / P90',
-        badge: lang === 'es' ? 'EXPORT .MD' : 'EXPORT .MD',
-      },
-      {
-        route: 'benefits',
-        kicker: lang === 'es' ? 'ENTREGABLE 02 · PROGRAMA' : 'DELIVERABLE 02 · PROGRAM',
-        title: lang === 'es' ? 'DISEÑO BENEFICIOS & EBITDA' : 'BENEFIT DESIGN & EBITDA',
-        metric: '+7.8 pts / 3.4x',
-        badge: lang === 'es' ? 'ROI & PERT.' : 'ROI & BELONG.',
-      },
-      {
-        route: 'process',
-        kicker: lang === 'es' ? 'ENTREGABLE 03 · GOBERNANZA' : 'DELIVERABLE 03 · GOVERNANCE',
-        title: lang === 'es' ? 'PUENTE CRM · CONTROL PROY.' : 'CRM JSON · CONTROL MODULE',
-        metric: '46y2/control',
-        badge: 'JSON BRIDGE',
-      },
-    ],
-    [lang]
-  );
+    if (!inView || reducedMotion) return;
+    const timer = window.setInterval(() => {
+      setSpotlightPhase((prev) => (prev + 1) % PRESENTATION_PHASES.length);
+    }, 3400);
+    return () => window.clearInterval(timer);
+  }, [inView, reducedMotion]);
 
   const isLight = theme === 'light';
-  const emeraldColor = isLight ? '#059669' : '#4FD1A5';
-  const lineColor = isLight ? '#1D4B61' : '#93BFD1';
+  const strokeIce = isLight ? '#235972' : '#89C2D9';
+  const strokeEmerald = isLight ? '#059669' : '#4FD1A5';
+  const strokeCoral = '#FF4B3E';
+
+  const getToneColor = (tone?: 'ice' | 'coral' | 'emerald') => {
+    if (tone === 'coral') return strokeCoral;
+    if (tone === 'emerald') return strokeEmerald;
+    return strokeIce;
+  };
+
+  const allNodes = [
+    ...INPUT_NODES,
+    ...CORE_DIAGNOSTIC_NODES,
+    ...CORE_VALUATION_NODES,
+    ...OUTPUT_NODES,
+  ];
+
+  const isPhaseActive = (phase: number) => !reducedMotion && spotlightPhase === phase;
+  const isBayesianLoopActive = !reducedMotion && spotlightPhase === 4;
+
+  const mobileGroups = [
+    {
+      phase: 0,
+      header: lang === 'es' ? '01 · INGESTA DE DATOS' : '01 · DATA INTAKE',
+      nodes: INPUT_NODES,
+    },
+    {
+      phase: 1,
+      header: lang === 'es' ? '02 · DIAGNÓSTICO & DINÁMICA' : '02 · DIAGNOSTICS & DYNAMICS',
+      nodes: CORE_DIAGNOSTIC_NODES,
+    },
+    {
+      phase: 2,
+      header: lang === 'es' ? '03 · OPERACIÓN & VALORACIÓN' : '03 · OPERATIONS & VALUATION',
+      nodes: CORE_VALUATION_NODES,
+    },
+    {
+      phase: 3,
+      header: lang === 'es' ? '04 · DECISIONES 46 & 2' : '04 · 46 & 2 DECISIONS',
+      nodes: OUTPUT_NODES,
+    },
+  ];
 
   return (
-    <section id="engine" className="section-block">
+    <section
+      id="engine"
+      ref={sectionRef}
+      className={`section-block landing-reveal ${inView ? 'is-visible' : ''}`}
+    >
       <div className="ambient-halo" style={{ top: '10%', right: '-160px' }} />
       <div className="site-container">
         <div className="section-header-row" style={{ marginBottom: '1.6rem' }}>
           <div>
             <div className="eyebrow">
               {lang === 'es'
-                ? '04 · MOTOR CENTRAL · METODOLOGÍA ESTOCÁSTICA 46 & 2'
-                : '04 · CORE ENGINE · 46 & 2 STOCHASTIC METHODOLOGY'}
+                ? '03 · ARQUITECTURA INSTITUCIONAL · 46 & 2'
+                : '03 · INSTITUTIONAL ARCHITECTURE · 46 & 2'}
             </div>
             <h2 className="section-title">
-              {lang === 'es' ? 'ARQUITECTURA DE PROCESO: ' : 'PROCESS ARCHITECTURE: '}
+              {lang === 'es' ? 'MODELO ESTOCÁSTICO ' : '46 & 2 '}
               <span className="coral">
-                {lang === 'es' ? 'PIPELINE ESTOCÁSTICO' : 'STOCHASTIC PIPELINE'}
+                {lang === 'es' ? 'INTEGRAL 46 & 2' : 'STOCHASTIC ARCHITECTURE'}
               </span>
-              {lang === 'es' ? ' E INSUMOS POR CLIENTE' : ' & CLIENT DATA INTAKE'}
             </h2>
             <p className="section-subtitle">
               {lang === 'es'
-                ? 'Flujo secuencial de 6 etapas que conecta la información requerida de cada cliente/industria (datos duros, proxies conductuales y supuestos de campo) con los 8 modelos estocásticos, actualización Bayesiana e informe ejecutivo para CRM.'
-                : 'Sequential 6-step flow linking each client and industry data intake (hard data, behavioral proxies & field priors) through our 8 stochastic models, Bayesian update loop, and CRM executive reporting.'}
+                ? 'Cómo encadenamos datos históricos, comportamiento operativo y evidencia de campo a través de seis capas cuantitativas para transformar incertidumbre en decisiones de negocio trazables.'
+                : 'How we chain historical data, operational signals, and field evidence across six quantitative layers to turn uncertainty into auditable executive decisions.'}
             </p>
           </div>
         </div>
 
-        <div className="workspace-shell">
-          {/* TOP BAR INSIDE DIAGRAM: INDUSTRY PRESET SWITCHER + DIRECT LAUNCHERS */}
-          <div
-            style={{
-              display: 'flex',
-              flexWrap: 'wrap',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              gap: '0.75rem',
-              paddingBottom: '1rem',
-              marginBottom: '1.15rem',
-              borderBottom: '1px solid var(--border-hairline)',
-            }}
-          >
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.4rem', alignItems: 'center' }}>
-              <span
-                className="font-mono-tech"
-                style={{ fontSize: '0.66rem', color: 'var(--coral)', marginRight: '0.35rem' }}
-              >
-                {lang === 'es' ? 'INDUSTRIA:' : 'INDUSTRY:'}
+        <div className="model-arch-shell">
+          {/* PRESENTATION STATUS STRIP (NON-INTERACTIVE) */}
+          <div className="model-arch-topbar">
+            <div className="model-arch-brand-tag">
+              <span className="live-pulse-dot" aria-hidden="true" />
+              <span className="font-mono-tech">
+                {lang === 'es'
+                  ? '46 & 2 // SISTEMA ESTOCÁSTICO ENCADENADO · 6 MODELOS + RETROALIMENTACIÓN BAYESIANA'
+                  : '46 & 2 // CHAINED STOCHASTIC SYSTEM · 6 MODELS + BAYESIAN FEEDBACK LOOP'}
               </span>
-              {INDUSTRY_PILLS.map((pill) => (
-                <button
-                  key={pill.key}
-                  type="button"
-                  className={`profile-btn ${selectedIndustry === pill.key ? 'active' : ''}`}
-                  style={{ padding: '0.35rem 0.7rem', fontSize: '0.68rem' }}
-                  onClick={() => setSelectedIndustry(pill.key)}
-                >
-                  {lang === 'es' ? pill.es : pill.en}
-                </button>
-              ))}
             </div>
 
-            <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
-              <button
-                type="button"
-                className="btn-outline"
-                style={{ padding: '0.4rem 0.78rem', fontSize: '0.68rem' }}
-                onClick={() => onNavigate?.('data')}
-              >
-                {lang === 'es' ? 'Cargar Datos / CSV' : 'Upload Data / CSV'}
-              </button>
-              <button
-                type="button"
-                className="btn-primary"
-                style={{ padding: '0.4rem 0.85rem', fontSize: '0.68rem' }}
-                onClick={() => onNavigate?.('process')}
-              >
-                {lang === 'es' ? 'Abrir Blueprint & Checklist' : 'Open Blueprint & Checklist'}
-                <ArrowUpRight size={13} />
-              </button>
+            <div className="model-arch-phase-strip" aria-hidden="true">
+              {PRESENTATION_PHASES.map((p) => (
+                <span
+                  key={p.id}
+                  className={`model-arch-phase-pill ${
+                    !reducedMotion && spotlightPhase === p.id ? 'active' : ''
+                  }`}
+                >
+                  {lang === 'es' ? p.es : p.en}
+                </span>
+              ))}
             </div>
           </div>
 
-          {/* 5-ZONE ANIMATED SANKEY / DAG PIPELINE DIAGRAM */}
-          <div className="pipeline-flow-grid">
-            {/* ZONE 1: LEFT CLIENT INTAKE REQUIREMENTS (DYNAMIC BY INDUSTRY) */}
-            <div className="node-stack">
-              <div
-                className="font-mono-tech"
-                style={{ fontSize: '0.65rem', color: 'var(--coral)', letterSpacing: '0.1em' }}
-              >
-                01 · {lang === 'es' ? 'INSUMOS REQUERIDOS' : 'CLIENT INTAKE'}
-              </div>
-              {spec.requirements.map((req, idx) => (
-                <button
-                  key={req.id}
-                  type="button"
-                  className={`io-node-card ${hoveredLeftIdx === idx ? 'hot' : ''}`}
-                  style={{ textAlign: 'left', width: '100%' }}
-                  onMouseEnter={() => setHoveredLeftIdx(idx)}
-                  onMouseLeave={() => setHoveredLeftIdx(-1)}
-                  onClick={() => onNavigate?.('data')}
+          {/* DESKTOP / TABLET PRESENTATION DIAGRAM (PURE VECTOR SVG) */}
+          <div className="model-arch-svg-wrap" role="img" aria-label={
+            lang === 'es'
+              ? 'Diagrama institucional del modelo estocástico 46 & 2: ingesta de datos, núcleo de 6 modelos encadenados, decisiones ejecutivas y ciclo cerrado de actualización Bayesiana'
+              : 'Institutional diagram of the 46 & 2 stochastic model: data intake, 6-stage chained engine, executive decisions, and closed Bayesian feedback loop'
+          }>
+            <svg
+              viewBox="0 0 1200 548"
+              className={`model-arch-svg ${inView ? 'is-visible' : ''}`}
+              preserveAspectRatio="xMidYMid meet"
+            >
+              <defs>
+                <pattern id="archDotGrid" width="24" height="24" patternUnits="userSpaceOnUse">
+                  <circle
+                    cx="2"
+                    cy="2"
+                    r="1"
+                    fill={isLight ? 'rgba(24, 54, 66, 0.14)' : 'rgba(137, 194, 217, 0.16)'}
+                  />
+                </pattern>
+
+                <linearGradient id="archCoreBg" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop
+                    offset="0%"
+                    stopColor={isLight ? 'rgba(35, 89, 114, 0.06)' : 'rgba(137, 194, 217, 0.08)'}
+                  />
+                  <stop
+                    offset="100%"
+                    stopColor={isLight ? 'rgba(255, 75, 62, 0.04)' : 'rgba(255, 75, 62, 0.06)'}
+                  />
+                </linearGradient>
+
+                <linearGradient id="archFeedbackGrad" x1="100%" y1="0%" x2="0%" y2="0%">
+                  <stop offset="0%" stopColor={strokeCoral} />
+                  <stop offset="55%" stopColor={strokeIce} />
+                  <stop offset="100%" stopColor={strokeEmerald} />
+                </linearGradient>
+
+                <filter id="archGlow" x="-30%" y="-30%" width="160%" height="160%">
+                  <feGaussianBlur stdDeviation="3.2" result="blur" />
+                  <feMerge>
+                    <feMergeNode in="blur" />
+                    <feMergeNode in="SourceGraphic" />
+                  </feMerge>
+                </filter>
+
+                <marker
+                  id="arrowIce"
+                  viewBox="0 0 10 10"
+                  refX="8"
+                  refY="5"
+                  markerWidth="6"
+                  markerHeight="6"
+                  orient="auto-start-reverse"
                 >
-                  <div className="io-node-lbl">{req.categoryLabel[lang]}</div>
-                  <div
-                    style={{
-                      fontSize: '0.78rem',
-                      fontWeight: 700,
-                      color: 'var(--text-white)',
-                      lineHeight: 1.25,
-                      marginBottom: '0.35rem',
-                    }}
-                  >
-                    {req.fieldName[lang]}
-                  </div>
-                  <div className="io-node-metrics">
-                    <span style={{ fontSize: '0.65rem', color: 'var(--text-muted)' }}>
-                      {req.sourceSystem[lang]}
-                    </span>
-                    <span style={{ fontSize: '0.65rem' }}>
-                      {idx === 0 ? 'HARD' : idx === 1 ? 'PROXY' : 'PRIOR'}
-                    </span>
-                  </div>
-                </button>
-              ))}
-            </div>
+                  <path d="M 1 2 L 8 5 L 1 8 z" fill={strokeIce} opacity="0.85" />
+                </marker>
+                <marker
+                  id="arrowCoral"
+                  viewBox="0 0 10 10"
+                  refX="8"
+                  refY="5"
+                  markerWidth="6"
+                  markerHeight="6"
+                  orient="auto-start-reverse"
+                >
+                  <path d="M 1 2 L 8 5 L 1 8 z" fill={strokeCoral} />
+                </marker>
+                <marker
+                  id="arrowEmerald"
+                  viewBox="0 0 10 10"
+                  refX="8"
+                  refY="5"
+                  markerWidth="6"
+                  markerHeight="6"
+                  orient="auto-start-reverse"
+                >
+                  <path d="M 1 2 L 8 5 L 1 8 z" fill={strokeEmerald} />
+                </marker>
+              </defs>
 
-            {/* ZONE 2: ANIMATED FLOW BRIDGE LEFT */}
-            <div className="pipeline-bridge-stage">
-              <canvas ref={leftCanvasRef} className="pipeline-bridge-canvas" />
-            </div>
+              {/* Subtle technical dot grid backdrop */}
+              <rect x="0" y="0" width="1200" height="548" rx="14" fill="url(#archDotGrid)" />
 
-            {/* ZONE 3: CENTRAL 6-STEP CHAINED STOCHASTIC PIPELINE CORE */}
-            <div className="pipeline-core-box">
-              <div
-                style={{
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
-                  marginBottom: '0.65rem',
-                }}
+              {/* Central Stochastic Engine Enclosure */}
+              <rect
+                x="286"
+                y="18"
+                width="618"
+                height="422"
+                rx="18"
+                fill="url(#archCoreBg)"
+                stroke={
+                  isPhaseActive(1) || isPhaseActive(2)
+                    ? strokeCoral
+                    : isLight
+                      ? 'rgba(35, 89, 114, 0.28)'
+                      : 'rgba(137, 194, 217, 0.25)'
+                }
+                strokeWidth={isPhaseActive(1) || isPhaseActive(2) ? '1.6' : '1.1'}
+                strokeDasharray="6 5"
+                className="arch-core-enclosure"
+              />
+              <text
+                x="595"
+                y="37"
+                textAnchor="middle"
+                fill={strokeCoral}
+                fontFamily="JetBrains Mono, monospace"
+                fontSize="10.5"
+                fontWeight="700"
+                letterSpacing="1.8"
               >
-                <span className="font-mono-tech" style={{ fontSize: '0.66rem', color: 'var(--coral)' }}>
-                  02 · {lang === 'es' ? 'MOTOR PIPELINE (6 PASOS ENCADENADOS)' : '6-STEP CHAINED ENGINE'}
-                </span>
-                <span className="font-mono-tech" style={{ fontSize: '0.64rem', color: 'var(--text-muted)' }}>
-                  {spec.timeUnit[lang]}
-                </span>
-              </div>
+                {lang === 'es'
+                  ? 'NÚCLEO ESTOCÁSTICO 46 & 2 · 6 ETAPAS ENCADENADAS'
+                  : '46 & 2 STOCHASTIC CORE · 6 CHAINED STAGES'}
+              </text>
 
-              <div className="pipeline-steps-2x3">
-                {pipelineSteps.map((step, idx) => {
-                  const isActive = selectedStepIdx === idx;
-                  const isHovered = hoveredStepIdx === idx;
-                  const primaryRoute = step.models[0]?.route || 'process';
-                  return (
-                    <button
-                      key={step.stepNum}
-                      type="button"
-                      className={`pipeline-step-node ${isActive ? 'selected' : ''} ${isHovered ? 'hot' : ''}`}
-                      onMouseEnter={() => {
-                        setHoveredStepIdx(idx);
-                        setSelectedStepIdx(idx);
-                      }}
-                      onMouseLeave={() => setHoveredStepIdx(-1)}
-                      onClick={() => onNavigate?.(primaryRoute)}
+              {/* Column Layer Titles */}
+              <text
+                x="134"
+                y="46"
+                textAnchor="middle"
+                fill={isPhaseActive(0) ? strokeCoral : 'var(--text-silver)'}
+                fontFamily="JetBrains Mono, monospace"
+                fontSize="10.5"
+                fontWeight="700"
+                letterSpacing="1.4"
+              >
+                {lang === 'es' ? '01 · INGESTA DE DATOS' : '01 · DATA INTAKE'}
+              </text>
+              <text
+                x="436"
+                y="56"
+                textAnchor="middle"
+                fill={isPhaseActive(1) ? strokeCoral : 'var(--text-muted)'}
+                fontFamily="JetBrains Mono, monospace"
+                fontSize="9.8"
+                fontWeight="700"
+                letterSpacing="1.2"
+              >
+                {lang === 'es' ? 'DIAGNÓSTICO & DINÁMICA' : 'DIAGNOSTICS & DYNAMICS'}
+              </text>
+              <text
+                x="754"
+                y="56"
+                textAnchor="middle"
+                fill={isPhaseActive(2) ? strokeCoral : 'var(--text-muted)'}
+                fontFamily="JetBrains Mono, monospace"
+                fontSize="9.8"
+                fontWeight="700"
+                letterSpacing="1.2"
+              >
+                {lang === 'es' ? 'OPERACIÓN & VALORACIÓN' : 'OPERATIONS & VALUATION'}
+              </text>
+              <text
+                x="1062"
+                y="46"
+                textAnchor="middle"
+                fill={isPhaseActive(3) ? strokeEmerald : 'var(--text-silver)'}
+                fontFamily="JetBrains Mono, monospace"
+                fontSize="10.5"
+                fontWeight="700"
+                letterSpacing="1.4"
+              >
+                {lang === 'es' ? '04 · DECISIONES 46 & 2' : '04 · 46 & 2 DECISIONS'}
+              </text>
+
+              {/* Intra-column Sequential Vertical Connectors inside Core */}
+              {[
+                { x: 436, y1: 166, y2: 188, color: strokeIce, marker: 'url(#arrowIce)' },
+                { x: 436, y1: 292, y2: 314, color: strokeIce, marker: 'url(#arrowIce)' },
+                { x: 754, y1: 166, y2: 188, color: strokeEmerald, marker: 'url(#arrowEmerald)' },
+                { x: 754, y1: 292, y2: 314, color: strokeCoral, marker: 'url(#arrowCoral)' },
+              ].map((v, idx) => (
+                <line
+                  key={idx}
+                  x1={v.x}
+                  y1={v.y1}
+                  x2={v.x}
+                  y2={v.y2}
+                  stroke={v.color}
+                  strokeWidth="1.6"
+                  strokeDasharray="3 3"
+                  opacity="0.7"
+                  markerEnd={v.marker}
+                />
+              ))}
+
+              {/* Directional Flow Edges + Animated Light Pulses */}
+              {FLOW_EDGES.map((edge) => {
+                const edgeColor = getToneColor(edge.tone);
+                const markerId =
+                  edge.tone === 'coral'
+                    ? 'url(#arrowCoral)'
+                    : edge.tone === 'emerald'
+                      ? 'url(#arrowEmerald)'
+                      : 'url(#arrowIce)';
+                return (
+                  <g key={edge.id}>
+                    {/* Base subtle track */}
+                    <path
+                      d={edge.d}
+                      fill="none"
+                      stroke={edgeColor}
+                      strokeWidth="1.4"
+                      opacity={isLight ? '0.26' : '0.24'}
+                      markerEnd={markerId}
+                    />
+                    {/* Animated flowing dash overlay */}
+                    <path
+                      d={edge.d}
+                      fill="none"
+                      stroke={edgeColor}
+                      strokeWidth="1.9"
+                      strokeDasharray="5 11"
+                      opacity={isLight ? '0.68' : '0.72'}
+                      className="arch-flow-stream"
+                    />
+                    {/* Traveling glowing pulse packet */}
+                    {!reducedMotion && inView && (
+                      <circle r="3.4" fill={edgeColor} filter="url(#archGlow)">
+                        <animateMotion
+                          dur={edge.dur}
+                          begin={edge.begin}
+                          repeatCount="indefinite"
+                          path={edge.d}
+                        />
+                      </circle>
+                    )}
+                  </g>
+                );
+              })}
+
+              {/* CLOSED BAYESIAN FEEDBACK LOOP (Bottom Return Arc) */}
+              <g className={`arch-feedback-group ${isBayesianLoopActive ? 'is-spotlight' : ''}`}>
+                <path
+                  d={BAYESIAN_FEEDBACK_PATH}
+                  fill="none"
+                  stroke="url(#archFeedbackGrad)"
+                  strokeWidth={isBayesianLoopActive ? '2.6' : '1.9'}
+                  opacity={isBayesianLoopActive ? '0.95' : '0.42'}
+                  markerEnd="url(#arrowEmerald)"
+                />
+                <path
+                  d={BAYESIAN_FEEDBACK_PATH}
+                  fill="none"
+                  stroke="url(#archFeedbackGrad)"
+                  strokeWidth="2.2"
+                  strokeDasharray="7 12"
+                  opacity="0.88"
+                  className="arch-flow-stream-slow"
+                />
+                {/* Branch into Diagnostic/Markov recalibration */}
+                <path
+                  d={BAYESIAN_BRANCH_PATH}
+                  fill="none"
+                  stroke={strokeIce}
+                  strokeWidth="1.5"
+                  strokeDasharray="4 5"
+                  opacity={isBayesianLoopActive ? '0.9' : '0.45'}
+                  markerEnd="url(#arrowIce)"
+                />
+                {!reducedMotion && inView && (
+                  <>
+                    <circle r="4.2" fill={strokeCoral} filter="url(#archGlow)">
+                      <animateMotion
+                        dur="5.2s"
+                        begin="0s"
+                        repeatCount="indefinite"
+                        path={BAYESIAN_FEEDBACK_PATH}
+                      />
+                    </circle>
+                    <circle r="3.6" fill={strokeEmerald} filter="url(#archGlow)">
+                      <animateMotion
+                        dur="5.2s"
+                        begin="2.6s"
+                        repeatCount="indefinite"
+                        path={BAYESIAN_FEEDBACK_PATH}
+                      />
+                    </circle>
+                  </>
+                )}
+
+                {/* Centered Bayesian Feedback Pill Label */}
+                <rect
+                  x="220"
+                  y="493"
+                  width="460"
+                  height="28"
+                  rx="14"
+                  fill="var(--bg-card)"
+                  stroke={isBayesianLoopActive ? strokeCoral : 'var(--border-strong)'}
+                  strokeWidth={isBayesianLoopActive ? '1.5' : '1'}
+                />
+                <text
+                  x="450"
+                  y="511"
+                  textAnchor="middle"
+                  fill={isBayesianLoopActive ? strokeCoral : 'var(--text-silver)'}
+                  fontFamily="JetBrains Mono, monospace"
+                  fontSize="10"
+                  fontWeight="700"
+                  letterSpacing="0.8"
+                >
+                  {lang === 'es'
+                    ? '↻ CICLO BAYESIANO · EVIDENCIA DE CAMPO RECALIBRA PRIORS (IC 95%)'
+                    : '↻ BAYESIAN LOOP · FIELD EVIDENCE RECALIBRATES PRIORS (95% CrI)'}
+                </text>
+              </g>
+
+              {/* ALL ARCHITECTURAL NODES */}
+              {allNodes.map((node, idx) => {
+                const active =
+                  isPhaseActive(node.phase) ||
+                  (isBayesianLoopActive && (node.id === 'm6' || node.id === 'i3'));
+                const accentColor = getToneColor(node.accent);
+                const delayMs = 60 + idx * 55;
+                return (
+                  <g
+                    key={node.id}
+                    className={`arch-node ${active ? 'is-spotlight' : ''}`}
+                    style={{ transitionDelay: `${delayMs}ms` }}
+                  >
+                    {/* Active halo */}
+                    {active && (
+                      <rect
+                        x={node.x - 3}
+                        y={node.y - 3}
+                        width={node.w + 6}
+                        height={node.h + 6}
+                        rx="14"
+                        fill="none"
+                        stroke={accentColor}
+                        strokeWidth="1.5"
+                        opacity="0.45"
+                        filter="url(#archGlow)"
+                      />
+                    )}
+                    {/* Card surface */}
+                    <rect
+                      x={node.x}
+                      y={node.y}
+                      width={node.w}
+                      height={node.h}
+                      rx="12"
+                      fill="var(--bg-card)"
+                      stroke={active ? accentColor : 'var(--border-strong)'}
+                      strokeWidth={active ? '1.6' : '1'}
+                    />
+                    {/* Top accent bar */}
+                    <rect
+                      x={node.x + 14}
+                      y={node.y}
+                      width={active ? node.w - 28 : 42}
+                      height="2.5"
+                      rx="1.25"
+                      fill={accentColor}
+                      opacity={active ? '1' : '0.72'}
+                    />
+                    {/* Kicker tag */}
+                    <text
+                      x={node.x + 16}
+                      y={node.y + 24}
+                      fill={accentColor}
+                      fontFamily="JetBrains Mono, monospace"
+                      fontSize="9.5"
+                      fontWeight="700"
+                      letterSpacing="0.9"
                     >
-                      <div
-                        style={{
-                          display: 'flex',
-                          justifyContent: 'space-between',
-                          alignItems: 'center',
-                          width: '100%',
-                          marginBottom: '0.2rem',
-                        }}
-                      >
-                        <span className="font-mono-tech" style={{ fontSize: '0.64rem', color: 'var(--coral)', fontWeight: 700 }}>
-                          PASO 0{step.stepNum}
-                        </span>
-                        <ArrowUpRight size={12} style={{ color: 'var(--text-muted)' }} />
-                      </div>
-                      <div
-                        style={{
-                          fontSize: '0.8rem',
-                          fontWeight: 700,
-                          color: 'var(--text-white)',
-                          lineHeight: 1.2,
-                          marginBottom: '0.25rem',
-                        }}
-                      >
-                        {step.stepName[lang]}
-                      </div>
-                      <div
-                        className="font-mono-tech"
-                        style={{ fontSize: '0.63rem', color: lineColor }}
-                      >
-                        {step.models.map((m) => m.label[lang]).join(' · ')}
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
+                      {node.tag[lang]}
+                    </text>
+                    {/* Active beacon dot */}
+                    <circle
+                      cx={node.x + node.w - 16}
+                      cy={node.y + 20}
+                      r={active ? '4' : '2.8'}
+                      fill={accentColor}
+                      opacity={active ? '1' : '0.45'}
+                    />
+                    {/* Main Node Title */}
+                    <text
+                      x={node.x + 16}
+                      y={node.y + 52}
+                      fill="var(--text-white)"
+                      fontFamily="Plus Jakarta Sans, sans-serif"
+                      fontSize="14.2"
+                      fontWeight="700"
+                    >
+                      {node.title[lang]}
+                    </text>
+                    {/* Formula / Sub-spec */}
+                    <text
+                      x={node.x + 16}
+                      y={node.y + 78}
+                      fill="var(--text-silver)"
+                      fontFamily="JetBrains Mono, monospace"
+                      fontSize="10.2"
+                    >
+                      {node.formula[lang]}
+                    </text>
+                  </g>
+                );
+              })}
+            </svg>
+          </div>
 
-            {/* ZONE 4: ANIMATED FLOW BRIDGE RIGHT */}
-            <div className="pipeline-bridge-stage">
-              <canvas ref={rightCanvasRef} className="pipeline-bridge-canvas" />
-            </div>
-
-            {/* ZONE 5: RIGHT EXECUTIVE DELIVERABLES */}
-            <div className="node-stack">
-              <div
-                className="font-mono-tech"
-                style={{ fontSize: '0.65rem', color: 'var(--coral)', letterSpacing: '0.1em' }}
-              >
-                03 · {lang === 'es' ? 'ENTREGABLES & CRM' : 'OUTPUTS & CRM'}
-              </div>
-              {outputCards.map((out, idx) => (
-                <button
-                  key={out.kicker}
-                  type="button"
-                  className={`io-node-card output ${hoveredRightIdx === idx ? 'hot' : ''}`}
-                  style={{ textAlign: 'left', width: '100%' }}
-                  onMouseEnter={() => setHoveredRightIdx(idx)}
-                  onMouseLeave={() => setHoveredRightIdx(-1)}
-                  onClick={() => onNavigate?.(out.route)}
+          {/* MOBILE COMPACT PRESENTATION SCHEMATIC (< 760px) */}
+          <div className="model-arch-mobile">
+            {mobileGroups.map((grp, gIdx) => (
+              <div key={grp.header} className="model-arch-mobile-group">
+                <div
+                  className={`model-arch-mobile-title font-mono-tech ${
+                    isPhaseActive(grp.phase) ? 'active' : ''
+                  }`}
                 >
-                  <div className="io-node-lbl">{out.kicker}</div>
-                  <div
-                    style={{
-                      fontSize: '0.78rem',
-                      fontWeight: 700,
-                      color: 'var(--text-white)',
-                      lineHeight: 1.25,
-                      marginBottom: '0.3rem',
-                    }}
-                  >
-                    {out.title}
+                  {grp.header}
+                </div>
+                <div className="model-arch-mobile-cards">
+                  {grp.nodes.map((node) => {
+                    const accentColor = getToneColor(node.accent);
+                    return (
+                      <div
+                        key={node.id}
+                        className="model-arch-mobile-card"
+                        style={{ borderTopColor: accentColor }}
+                      >
+                        <div className="font-mono-tech" style={{ fontSize: '0.62rem', color: accentColor, fontWeight: 700 }}>
+                          {node.tag[lang]}
+                        </div>
+                        <div style={{ fontSize: '0.88rem', fontWeight: 700, color: 'var(--text-white)', margin: '0.2rem 0' }}>
+                          {node.title[lang]}
+                        </div>
+                        <div className="font-mono-tech" style={{ fontSize: '0.68rem', color: 'var(--text-silver)' }}>
+                          {node.formula[lang]}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+                {gIdx < mobileGroups.length - 1 && (
+                  <div className="model-arch-mobile-arrow" aria-hidden="true">
+                    ↓
                   </div>
-                  <div className="io-node-metrics">
-                    <strong style={{ fontSize: '0.92rem' }}>{out.metric}</strong>
-                    <span>{out.badge}</span>
-                  </div>
-                </button>
-              ))}
+                )}
+              </div>
+            ))}
+            <div className="model-arch-mobile-loop font-mono-tech">
+              {lang === 'es'
+                ? '↻ CICLO BAYESIANO · EVIDENCIA DE CAMPO RECALIBRA PRIORS (IC 95%)'
+                : '↻ BAYESIAN LOOP · FIELD EVIDENCE RECALIBRATES PRIORS (95% CrI)'}
             </div>
           </div>
 
-          {/* ENABLING FOUNDATION STRIP (4 GOVERNANCE & HYGIENE PILLARS) */}
+          {/* 4 INSTITUTIONAL METHODOLOGY GUARANTEES */}
           <div className="foundation-strip">
             <div className="foundation-item">
               <span className="font-mono-tech" style={{ color: 'var(--coral)', fontSize: '0.63rem' }}>
-                01 · {lang === 'es' ? 'HIGIENE PRE-CAMPO' : 'PRE-FIELD HYGIENE'}
+                01 · {lang === 'es' ? 'RIGOR DE INSUMOS' : 'INPUT DISCIPLINE'}
               </span>
               <strong>
                 {lang === 'es'
-                  ? 'Datos duros vs. supuestos [mín, moda, máx]'
-                  : 'Hard data vs. [min, mode, max] priors'}
+                  ? 'Separación estricta entre datos duros y priors [mín, moda, máx]'
+                  : 'Strict separation between hard data and [min, mode, max] priors'}
               </strong>
             </div>
             <div className="foundation-item">
@@ -522,134 +809,29 @@ export function NeuralEngineSection({
               </span>
               <strong>
                 {lang === 'es'
-                  ? 'Intervención previa al período de quiebre'
-                  : 'Intervene ahead of hazard acceleration'}
+                  ? 'Intervención cuantificada antes de la ventana de quiebre'
+                  : 'Quantified intervention ahead of hazard acceleration'}
               </strong>
             </div>
             <div className="foundation-item">
               <span className="font-mono-tech" style={{ color: 'var(--coral)', fontSize: '0.63rem' }}>
-                03 · {lang === 'es' ? 'GUARDRAILS OPERATIVOS' : 'GUARDRAILS'}
+                03 · {lang === 'es' ? 'VIABILIDAD OPERATIVA' : 'OPERATIONAL GUARDRAILS'}
               </span>
               <strong>
                 {lang === 'es'
-                  ? 'Saturación ρ < 0.85 y control de canibalización'
-                  : 'Queue load ρ < 0.85 & subsidy control'}
+                  ? 'Control de saturación ρ < 0.85 y disciplina de margen'
+                  : 'Queue utilization ρ < 0.85 & margin discipline'}
               </strong>
             </div>
             <div className="foundation-item">
               <span className="font-mono-tech" style={{ color: 'var(--coral)', fontSize: '0.63rem' }}>
-                04 · {lang === 'es' ? 'ACTUALIZACIÓN BAYESIANA' : 'BAYESIAN UPDATE'}
+                04 · {lang === 'es' ? 'CONVERGENCIA BAYESIANA' : 'BAYESIAN CONVERGENCE'}
               </span>
               <strong>
                 {lang === 'es'
-                  ? 'Focus groups y encuestas estrechan el IC 95%'
-                  : 'Focus groups & surveys tighten 95% CrI'}
+                  ? 'Cada ola de evidencia en campo estrecha el IC 95%'
+                  : 'Every field wave tightens the 95% credible interval'}
               </strong>
-            </div>
-          </div>
-
-          {/* BOTTOM 3 DIAGNOSTIC PANELS (SYNCHRONIZED WITH ACTIVE STEP & INDUSTRY) */}
-          <div className="engine-bottom-panels">
-            {/* PANEL 1: REQUIRED INPUTS WEIGHT BY TIER */}
-            <div className="hud-panel">
-              <div className="hud-title">
-                <span>
-                  {lang === 'es' ? 'MATRIZ DE INSUMOS REQUERIDOS' : 'CLIENT INTAKE ARCHITECTURE'}
-                </span>
-                <span style={{ color: 'var(--coral)' }}>{spec.timeUnit[lang]}</span>
-              </div>
-              <div className="driver-bar-item">
-                <div className="driver-bar-top">
-                  <span>{lang === 'es' ? '1. Datos Históricos / Cohortes (Hard)' : '1. Historical Cohorts (Hard)'}</span>
-                  <span className="font-mono-tech">45%</span>
-                </div>
-                <div className="driver-bar-track">
-                  <div className="driver-bar-fill" style={{ width: '90%', background: emeraldColor }} />
-                </div>
-              </div>
-              <div className="driver-bar-item">
-                <div className="driver-bar-top">
-                  <span>{lang === 'es' ? '2. Proxies Conductuales y Colas (λ, μ)' : '2. Behavioral & Queue Proxies'}</span>
-                  <span className="font-mono-tech">35%</span>
-                </div>
-                <div className="driver-bar-track">
-                  <div className="driver-bar-fill" style={{ width: '74%', background: lineColor }} />
-                </div>
-              </div>
-              <div className="driver-bar-item">
-                <div className="driver-bar-top">
-                  <span>{lang === 'es' ? '3. Focus Groups / Encuestas (Campo)' : '3. Focus Groups / Survey (Field)'}</span>
-                  <span className="font-mono-tech">20%</span>
-                </div>
-                <div className="driver-bar-track">
-                  <div className="driver-bar-fill" style={{ width: '56%', background: '#FF543E' }} />
-                </div>
-              </div>
-            </div>
-
-            {/* PANEL 2: UNCERTAINTY CONVERGENCE CURVE AS FIELD EVIDENCE ARRIVES */}
-            <div className="hud-panel">
-              <div className="hud-title">
-                <span>
-                  {lang === 'es' ? 'CONVERGENCIA DE CERTEZA (PRE → CAMPO)' : 'UNCERTAINTY REDUCTION (PRE → FIELD)'}
-                </span>
-                <span style={{ color: emeraldColor, fontWeight: 700 }}>IC 95%</span>
-              </div>
-              <svg viewBox="0 0 320 120" style={{ width: '100%', height: '120px' }}>
-                <defs>
-                  <linearGradient id="engineConvGrad" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="var(--chart-poly-stroke)" stopOpacity="0.32" />
-                    <stop offset="100%" stopColor="var(--chart-poly-stroke)" stopOpacity="0" />
-                  </linearGradient>
-                </defs>
-                <line x1="0" y1="28" x2="320" y2="28" stroke="var(--chart-grid)" />
-                <line x1="0" y1="64" x2="320" y2="64" stroke="var(--chart-grid)" />
-                <line x1="0" y1="100" x2="320" y2="100" stroke="var(--chart-grid)" />
-                <path
-                  d="M0 102 L48 86 L96 74 L144 58 L192 42 L256 26 L320 18 L320 120 L0 120 Z"
-                  fill="url(#engineConvGrad)"
-                />
-                <path
-                  d="M0 102 L48 86 L96 74 L144 58 L192 42 L256 26 L320 18"
-                  fill="none"
-                  stroke="var(--chart-poly-stroke)"
-                  strokeWidth="2.5"
-                />
-                <circle cx="96" cy="74" r="3.5" fill="var(--text-white)" />
-                <circle cx="320" cy="18" r="4.5" fill="#FF543E" />
-                <text x="6" y="16" fill="var(--text-muted)" fontFamily="JetBrains Mono" fontSize="8.5">
-                  {lang === 'es' ? 'Prior [Mín–Máx] → Piloto → Encuesta (n)' : 'Prior [Min–Max] → Pilot → Survey (n)'}
-                </text>
-              </svg>
-            </div>
-
-            {/* PANEL 3: ACTIVE SELECTED STEP INSPECTOR */}
-            <div className="hud-panel">
-              <div className="hud-title">
-                <span>{activeStep.orderLabel[lang]}</span>
-                <span style={{ color: 'var(--coral)', fontWeight: 700 }}>
-                  {activeStep.phaseTitle[lang].toUpperCase()}
-                </span>
-              </div>
-              <div style={{ fontSize: '0.84rem', fontWeight: 700, color: 'var(--text-white)', marginBottom: '0.35rem' }}>
-                {activeStep.stepName[lang]}
-              </div>
-              <p style={{ fontSize: '0.76rem', color: 'var(--text-silver)', lineHeight: 1.45, marginBottom: '0.6rem' }}>
-                {activeStep.whatWeGet[lang]}
-              </p>
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.4rem' }}>
-                {activeStep.models.map((mod) => (
-                  <button
-                    key={mod.route + mod.label.es}
-                    type="button"
-                    className="btn-outline"
-                    style={{ padding: '0.32rem 0.65rem', fontSize: '0.64rem' }}
-                    onClick={() => onNavigate?.(mod.route)}
-                  >
-                    {mod.label[lang]} →
-                  </button>
-                ))}
-              </div>
             </div>
           </div>
         </div>

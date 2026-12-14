@@ -17,6 +17,7 @@ import { FooterGlobeCanvas } from './components/FooterGlobeCanvas';
 import { HeroGlobeCanvas } from './components/HeroGlobeCanvas';
 import { NeuralEngineSection } from './components/NeuralEngineSection';
 import { OfficialLogo } from './components/OfficialLogo';
+import { PillarMotionChart } from './components/PillarMotionChart';
 import { RadarSection } from './components/RadarSection';
 import { ActivePackageContext } from './context/ActivePackageContext';
 import {
@@ -58,6 +59,7 @@ import {
   importUnifiedJsonPackage,
   normalizeRecords,
 } from './utils/packageImporter';
+import { useCountUp, useInViewOnce } from './hooks/useLandingMotion';
 
 export type PageRoute =
   | 'landing'
@@ -178,6 +180,13 @@ export default function App() {
     Boolean(currentUser) &&
     Boolean(accessStatus?.authorized) &&
     (accessStatus?.role === 'admin' || accessStatus?.role === 'analyst');
+
+  const isLandingVisible =
+    authReady && Boolean(currentUser) && Boolean(accessStatus?.authorized) && activePage === 'landing';
+  const heroKpi1 = useCountUp(18.4, { durationMs: 1150, active: isLandingVisible, decimals: 1 });
+  const heroKpi2 = useCountUp(94.8, { durationMs: 1250, active: isLandingVisible, decimals: 1 });
+  const heroKpi3 = useCountUp(clients.length, { durationMs: 900, active: isLandingVisible, decimals: 0 });
+  const agendaReveal = useInViewOnce<HTMLElement>(0.12);
 
   useEffect(() => {
     checkedIntakeRef.current = checkedIntakeByClient;
@@ -1235,17 +1244,17 @@ export default function App() {
 
             <div className="site-container hero-grid">
               <div className="hero-content">
-                <div className="hero-kicker">{t.heroBadge}</div>
+                <div className="hero-kicker hero-anim hero-anim-1">{t.heroBadge}</div>
 
-                <h1 className="hero-headline">
+                <h1 className="hero-headline hero-anim hero-anim-2">
                   {t.heroHeadlinePre}
                   <span className="coral">{t.heroHeadlineHighlight}</span>
                   {t.heroHeadlinePost}
                 </h1>
 
-                <p className="hero-sub">{t.heroSub}</p>
+                <p className="hero-sub hero-anim hero-anim-3">{t.heroSub}</p>
 
-                <div className="hero-cta-row">
+                <div className="hero-cta-row hero-anim hero-anim-4">
                   <button
                     type="button"
                     className="btn-primary"
@@ -1265,13 +1274,16 @@ export default function App() {
               </div>
 
               <div className="hero-telemetry-stack">
-                <div className="telemetry-card coral-accent">
+                <div className="telemetry-card coral-accent hero-card-anim hero-card-anim-1">
                   <div className="telemetry-top">
                     <span>{t.kpi1Label}</span>
-                    <span>Q4 // AUDIT</span>
+                    <span className="telemetry-live-tag">
+                      <span className="live-pulse-dot" aria-hidden="true" />
+                      Q4 // AUDIT
+                    </span>
                   </div>
                   <div className="telemetry-main">
-                    <div className="telemetry-val">+18.4%</div>
+                    <div className="telemetry-val">+{heroKpi1.toFixed(1)}%</div>
                     <div className="telemetry-delta">{t.kpi1Delta}</div>
                   </div>
                   <svg className="telemetry-spark" viewBox="0 0 240 28" preserveAspectRatio="none">
@@ -1280,18 +1292,21 @@ export default function App() {
                       fill="none"
                       stroke="#FF4B3E"
                       strokeWidth="2.2"
+                      pathLength={100}
+                      className="sparkline-draw sparkline-delay-1"
                     />
+                    <circle cx="240" cy="3" r="6" fill="rgba(255, 75, 62, 0.32)" className="spark-beacon" style={{ transformOrigin: '240px 3px' }} />
                     <circle cx="240" cy="3" r="3.5" fill="var(--text-white)" />
                   </svg>
                 </div>
 
-                <div className="telemetry-card">
+                <div className="telemetry-card hero-card-anim hero-card-anim-2">
                   <div className="telemetry-top">
                     <span>{t.kpi2Label}</span>
                     <span>MONTE CARLO</span>
                   </div>
                   <div className="telemetry-main">
-                    <div className="telemetry-val">94.8%</div>
+                    <div className="telemetry-val">{heroKpi2.toFixed(1)}%</div>
                     <div className="telemetry-delta">{t.kpi2Delta}</div>
                   </div>
                   <svg className="telemetry-spark" viewBox="0 0 240 28" preserveAspectRatio="none">
@@ -1300,18 +1315,21 @@ export default function App() {
                       fill="none"
                       stroke="var(--chart-poly-stroke)"
                       strokeWidth="2.2"
+                      pathLength={100}
+                      className="sparkline-draw sparkline-delay-2"
                     />
+                    <circle cx="240" cy="5" r="6" fill="rgba(137, 194, 217, 0.3)" className="spark-beacon" style={{ transformOrigin: '240px 5px' }} />
                     <circle cx="240" cy="5" r="3.5" fill="var(--text-white)" />
                   </svg>
                 </div>
 
-                <div className="telemetry-card">
+                <div className="telemetry-card hero-card-anim hero-card-anim-3">
                   <div className="telemetry-top">
                     <span>{t.kpi3Label}</span>
                     <span>MULTI-SECTOR</span>
                   </div>
                   <div className="telemetry-main">
-                    <div className="telemetry-val">{clients.length}</div>
+                    <div className="telemetry-val">{heroKpi3}</div>
                     <div className="telemetry-delta">{t.kpi3Delta}</div>
                   </div>
                   <svg className="telemetry-spark" viewBox="0 0 240 28" preserveAspectRatio="none">
@@ -1320,7 +1338,10 @@ export default function App() {
                       fill="none"
                       stroke="var(--slate-5)"
                       strokeWidth="2.2"
+                      pathLength={100}
+                      className="sparkline-draw sparkline-delay-3"
                     />
+                    <circle cx="240" cy="4" r="6" fill="rgba(255, 75, 62, 0.32)" className="spark-beacon" style={{ transformOrigin: '240px 4px' }} />
                     <circle cx="240" cy="4" r="3.5" fill="#FF4B3E" />
                   </svg>
                 </div>
@@ -1329,7 +1350,11 @@ export default function App() {
           </section>
 
           {/* LANDING SECTION: ARCHITECTURAL AGENDA (01–06) WITH DIRECT PAGE LAUNCHERS */}
-          <section id="architecture" className="section-block">
+          <section
+            id="architecture"
+            ref={agendaReveal.ref}
+            className={`section-block landing-reveal ${agendaReveal.inView ? 'is-visible' : ''}`}
+          >
             <div className="ambient-halo" style={{ top: '5%', right: '-150px' }} />
             <div className="site-container">
               <div className="section-header-row">
@@ -1348,7 +1373,8 @@ export default function App() {
                   <button
                     key={pillar.num}
                     type="button"
-                    className={`agenda-item ${idx === selectedAgendaIdx ? 'active' : ''}`}
+                    className={`agenda-item agenda-stagger ${idx === selectedAgendaIdx ? 'active' : ''}`}
+                    style={{ transitionDelay: `${idx * 55}ms` }}
                     onClick={() => setSelectedAgendaIdx(idx)}
                   >
                     <div className="agenda-num-title">
@@ -1360,62 +1386,65 @@ export default function App() {
                 ))}
               </div>
 
-              <div className="agenda-blueprint-drawer">
-                <div>
-                  <div
-                    className="font-mono-tech"
-                    style={{
-                      fontSize: '0.7rem',
-                      letterSpacing: '0.14em',
-                      color: 'var(--coral)',
-                      marginBottom: '0.4rem',
-                    }}
-                  >
-                    {t.blueprintPrefix}
-                    {activePillar.num}
+              <div key={activePillar.num} className="agenda-blueprint-drawer agenda-drawer-swap">
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem', minWidth: 0 }}>
+                  <div>
+                    <div
+                      className="font-mono-tech"
+                      style={{
+                        fontSize: '0.7rem',
+                        letterSpacing: '0.14em',
+                        color: 'var(--coral)',
+                        marginBottom: '0.4rem',
+                      }}
+                    >
+                      {t.blueprintPrefix}
+                      {activePillar.num}
+                    </div>
+                    <h4
+                      className="font-display"
+                      style={{
+                        fontSize: '1.9rem',
+                        color: 'var(--text-white)',
+                        lineHeight: 1,
+                        marginBottom: '0.55rem',
+                      }}
+                    >
+                      {activePillar.title[lang]}
+                    </h4>
+                    <p
+                      style={{
+                        fontSize: '0.92rem',
+                        color: 'var(--text-silver)',
+                        lineHeight: 1.55,
+                        marginBottom: '1rem',
+                      }}
+                    >
+                      {activePillar.deliverable[lang]}
+                    </p>
+                    <button
+                      type="button"
+                      className="btn-outline"
+                      onClick={() => navigateTo(pillarToRoute[activePillar.num] || 'montecarlo')}
+                    >
+                      {lang === 'es' ? 'Abrir Página del Modelo' : 'Open Model Workspace'}
+                      <ArrowUpRight size={14} />
+                    </button>
                   </div>
-                  <h4
-                    className="font-display"
-                    style={{
-                      fontSize: '1.9rem',
-                      color: 'var(--text-white)',
-                      lineHeight: 1,
-                      marginBottom: '0.55rem',
-                    }}
-                  >
-                    {activePillar.title[lang]}
-                  </h4>
-                  <p
-                    style={{
-                      fontSize: '0.92rem',
-                      color: 'var(--text-silver)',
-                      lineHeight: 1.55,
-                      marginBottom: '1rem',
-                    }}
-                  >
-                    {activePillar.deliverable[lang]}
-                  </p>
-                  <button
-                    type="button"
-                    className="btn-outline"
-                    onClick={() => navigateTo(pillarToRoute[activePillar.num] || 'montecarlo')}
-                  >
-                    {lang === 'es' ? 'Abrir Página del Modelo' : 'Open Model Workspace'}
-                    <ArrowUpRight size={14} />
-                  </button>
-                </div>
-                <div className="blueprint-kpis">
-                  <div className="blueprint-kpi-card">
-                    <div className="lbl">{activePillar.kpi1.lbl[lang]}</div>
-                    <div className="val">{activePillar.kpi1.val}</div>
-                  </div>
-                  <div className="blueprint-kpi-card">
-                    <div className="lbl">{activePillar.kpi2.lbl[lang]}</div>
-                    <div className="val" style={{ color: 'var(--coral)' }}>
-                      {activePillar.kpi2.val}
+                  <div className="blueprint-kpis">
+                    <div className="blueprint-kpi-card">
+                      <div className="lbl">{activePillar.kpi1.lbl[lang]}</div>
+                      <div className="val">{activePillar.kpi1.val}</div>
+                    </div>
+                    <div className="blueprint-kpi-card">
+                      <div className="lbl">{activePillar.kpi2.lbl[lang]}</div>
+                      <div className="val" style={{ color: 'var(--coral)' }}>
+                        {activePillar.kpi2.val}
+                      </div>
                     </div>
                   </div>
                 </div>
+                <PillarMotionChart pillarNum={activePillar.num} lang={lang} theme={theme} />
               </div>
             </div>
           </section>
@@ -1427,13 +1456,8 @@ export default function App() {
             onHideTooltip={hideTooltip}
           />
 
-          {/* LANDING SECTION: 46 & 2 STOCHASTIC PROCESS PIPELINE */}
-          <NeuralEngineSection
-            lang={lang}
-            theme={theme}
-            activeIndustry={activeClient.industry}
-            onNavigate={(route) => navigateTo(route)}
-          />
+          {/* LANDING SECTION: 46 & 2 INSTITUTIONAL STOCHASTIC ARCHITECTURE DIAGRAM */}
+          <NeuralEngineSection lang={lang} theme={theme} />
         </>
       )}
 
