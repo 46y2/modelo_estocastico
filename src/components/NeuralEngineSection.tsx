@@ -228,15 +228,25 @@ export function NeuralEngineSection({ lang, theme }: NeuralEngineSectionProps) {
   const { ref: sectionRef, inView } = useInViewOnce<HTMLElement>(0.12);
   const reducedMotion = usePrefersReducedMotion();
   const [spotlightPhase, setSpotlightPhase] = useState<number>(0);
+  const [autoPausedUntil, setAutoPausedUntil] = useState<number>(0);
+  const [hasManualPick, setHasManualPick] = useState<boolean>(false);
 
-  // Calm, automatic presentation spotlight cycling through the 5 architectural stages
+  // Calm, automatic presentation spotlight cycling through the 5 architectural stages;
+  // clicking any stage holds focus for 10s so the user can inspect/present it, then resumes automatically.
   useEffect(() => {
     if (!inView || reducedMotion) return;
     const timer = window.setInterval(() => {
+      if (Date.now() < autoPausedUntil) return;
       setSpotlightPhase((prev) => (prev + 1) % PRESENTATION_PHASES.length);
     }, 3400);
     return () => window.clearInterval(timer);
-  }, [inView, reducedMotion]);
+  }, [inView, reducedMotion, autoPausedUntil]);
+
+  const handleSelectPhase = (phaseId: number) => {
+    setSpotlightPhase(phaseId);
+    setHasManualPick(true);
+    setAutoPausedUntil(Date.now() + 10000);
+  };
 
   const isLight = theme === 'light';
   const strokeIce = isLight ? '#235972' : '#89C2D9';
@@ -256,8 +266,9 @@ export function NeuralEngineSection({ lang, theme }: NeuralEngineSectionProps) {
     ...OUTPUT_NODES,
   ];
 
-  const isPhaseActive = (phase: number) => !reducedMotion && spotlightPhase === phase;
-  const isBayesianLoopActive = !reducedMotion && spotlightPhase === 4;
+  const highlightEnabled = !reducedMotion || hasManualPick;
+  const isPhaseActive = (phase: number) => highlightEnabled && spotlightPhase === phase;
+  const isBayesianLoopActive = highlightEnabled && spotlightPhase === 4;
 
   const mobileGroups = [
     {
@@ -286,7 +297,7 @@ export function NeuralEngineSection({ lang, theme }: NeuralEngineSectionProps) {
     <section
       id="engine"
       ref={sectionRef}
-      className={`section-block landing-reveal ${inView ? 'is-visible' : ''}`}
+      className={`section-block landing-editorial-band landing-reveal ${inView ? 'is-visible' : ''}`}
     >
       <div className="ambient-halo" style={{ top: '10%', right: '-160px' }} />
       <div className="site-container">
@@ -312,7 +323,7 @@ export function NeuralEngineSection({ lang, theme }: NeuralEngineSectionProps) {
         </div>
 
         <div className="model-arch-shell">
-          {/* PRESENTATION STATUS STRIP (NON-INTERACTIVE) */}
+          {/* PRESENTATION STATUS STRIP WITH CLICKABLE PHASE SPOTLIGHT BUTTONS */}
           <div className="model-arch-topbar">
             <div className="model-arch-brand-tag">
               <span className="live-pulse-dot" aria-hidden="true" />
@@ -323,17 +334,25 @@ export function NeuralEngineSection({ lang, theme }: NeuralEngineSectionProps) {
               </span>
             </div>
 
-            <div className="model-arch-phase-strip" aria-hidden="true">
-              {PRESENTATION_PHASES.map((p) => (
-                <span
-                  key={p.id}
-                  className={`model-arch-phase-pill ${
-                    !reducedMotion && spotlightPhase === p.id ? 'active' : ''
-                  }`}
-                >
-                  {lang === 'es' ? p.es : p.en}
-                </span>
-              ))}
+            <div
+              className="model-arch-phase-strip"
+              role="group"
+              aria-label={lang === 'es' ? 'Fases del modelo' : 'Model stages'}
+            >
+              {PRESENTATION_PHASES.map((p) => {
+                const isSelected = highlightEnabled && spotlightPhase === p.id;
+                return (
+                  <button
+                    key={p.id}
+                    type="button"
+                    aria-pressed={isSelected}
+                    className={`model-arch-phase-pill ${isSelected ? 'active' : ''}`}
+                    onClick={() => handleSelectPhase(p.id)}
+                  >
+                    {lang === 'es' ? p.es : p.en}
+                  </button>
+                );
+              })}
             </div>
           </div>
 
@@ -649,30 +668,29 @@ export function NeuralEngineSection({ lang, theme }: NeuralEngineSectionProps) {
               </g>
 
               {/* ALL ARCHITECTURAL NODES */}
-              {allNodes.map((node, idx) => {
+              {allNodes.map((node) => {
                 const active =
                   isPhaseActive(node.phase) ||
                   (isBayesianLoopActive && (node.id === 'm6' || node.id === 'i3'));
+                const dimmed = highlightEnabled && !active;
                 const accentColor = getToneColor(node.accent);
-                const delayMs = 60 + idx * 55;
                 return (
                   <g
                     key={node.id}
-                    className={`arch-node ${active ? 'is-spotlight' : ''}`}
-                    style={{ transitionDelay: `${delayMs}ms` }}
+                    className={`arch-node ${active ? 'is-spotlight' : ''} ${dimmed ? 'is-dimmed' : ''}`}
                   >
-                    {/* Active halo */}
+                    {/* Active luminous halo */}
                     {active && (
                       <rect
-                        x={node.x - 3}
-                        y={node.y - 3}
-                        width={node.w + 6}
-                        height={node.h + 6}
+                        x={node.x - 3.5}
+                        y={node.y - 3.5}
+                        width={node.w + 7}
+                        height={node.h + 7}
                         rx="14"
                         fill="none"
                         stroke={accentColor}
-                        strokeWidth="1.5"
-                        opacity="0.45"
+                        strokeWidth="2.2"
+                        opacity="0.75"
                         filter="url(#archGlow)"
                       />
                     )}
@@ -683,19 +701,19 @@ export function NeuralEngineSection({ lang, theme }: NeuralEngineSectionProps) {
                       width={node.w}
                       height={node.h}
                       rx="12"
-                      fill="var(--bg-card)"
+                      fill={active ? 'var(--bg-card-elevated)' : 'var(--bg-card)'}
                       stroke={active ? accentColor : 'var(--border-strong)'}
-                      strokeWidth={active ? '1.6' : '1'}
+                      strokeWidth={active ? '2' : '1'}
                     />
                     {/* Top accent bar */}
                     <rect
                       x={node.x + 14}
                       y={node.y}
                       width={active ? node.w - 28 : 42}
-                      height="2.5"
-                      rx="1.25"
+                      height={active ? '3' : '2.2'}
+                      rx="1.5"
                       fill={accentColor}
-                      opacity={active ? '1' : '0.72'}
+                      opacity={active ? '1' : '0.62'}
                     />
                     {/* Kicker tag */}
                     <text
@@ -758,11 +776,20 @@ export function NeuralEngineSection({ lang, theme }: NeuralEngineSectionProps) {
                 <div className="model-arch-mobile-cards">
                   {grp.nodes.map((node) => {
                     const accentColor = getToneColor(node.accent);
+                    const active =
+                      isPhaseActive(grp.phase) ||
+                      (isBayesianLoopActive && (node.id === 'm6' || node.id === 'i3'));
+                    const dimmed = highlightEnabled && !active;
                     return (
                       <div
                         key={node.id}
                         className="model-arch-mobile-card"
-                        style={{ borderTopColor: accentColor }}
+                        style={{
+                          borderTopColor: accentColor,
+                          borderColor: active ? accentColor : undefined,
+                          opacity: dimmed ? 0.48 : 1,
+                          transition: 'opacity 0.3s ease, border-color 0.3s ease',
+                        }}
                       >
                         <div className="font-mono-tech" style={{ fontSize: '0.62rem', color: accentColor, fontWeight: 700 }}>
                           {node.tag[lang]}

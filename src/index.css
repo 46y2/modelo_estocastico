@@ -4423,7 +4423,7 @@ html.light {
   align-items: flex-end;
 }
 
-@media (min-width: 1320px) {
+@media (min-width: 1560px) {
   .landing-telemetry-rail {
     display: flex;
   }
@@ -4464,6 +4464,150 @@ html.light {
   background: var(--coral);
 }
 
+/* ==========================================================================
+   COMPACT STRATEGIC HEALTH RADAR (FITS 100% WITHIN SINGLE DESKTOP VIEWPORT)
+   & CENTER-OUTWARD POLYGON BLOOM ON SCROLL REVEAL
+   ========================================================================== */
+.radar-section-compact {
+  padding: clamp(2.1rem, 3.6vh, 3rem) 0;
+}
+
+.radar-top-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 1rem 1.5rem;
+  margin-bottom: 1.05rem;
+}
+
+.radar-title-compact {
+  font-size: clamp(2rem, 3.4vw, 3.05rem);
+  margin-bottom: 0.35rem;
+}
+
+.radar-sub-compact {
+  font-size: 0.88rem;
+  line-height: 1.45;
+  max-width: 620px;
+  margin: 0;
+}
+
+.radar-switcher-compact {
+  margin-bottom: 0;
+}
+
+.radar-shell-compact {
+  padding: clamp(0.95rem, 1.8vw, 1.35rem);
+}
+
+.radar-header-compact {
+  padding-bottom: 0.7rem;
+  margin-bottom: 0.9rem;
+}
+
+.radar-grid-compact {
+  grid-template-columns: minmax(0, 265px) minmax(0, 1fr) minmax(0, 290px);
+  gap: 1rem;
+}
+
+@media (max-width: 1080px) {
+  .radar-grid-compact {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.radar-col-compact {
+  gap: 0.8rem;
+}
+
+.radar-card-compact {
+  padding: 0.82rem 0.95rem;
+}
+
+.radar-card-compact .hud-title {
+  margin-bottom: 0.55rem;
+  font-size: 0.64rem;
+}
+
+.radar-driver-compact {
+  margin-bottom: 0.52rem;
+}
+
+.radar-driver-compact:last-child {
+  margin-bottom: 0;
+}
+
+.radar-rec-compact {
+  padding: 0.42rem 0;
+  font-size: 0.76rem;
+  line-height: 1.38;
+}
+
+.radar-canvas-compact {
+  min-height: 315px;
+  padding: 0.65rem 0.75rem;
+}
+
+.radar-canvas-compact #strategicRadarSvg {
+  max-width: 420px;
+  max-height: 336px;
+}
+
+/* Radar Data Area Growing Outward from Center on Scroll Reveal */
+@keyframes radarCenterBloom {
+  0% {
+    transform: scale(0.04);
+    opacity: 0;
+  }
+  72% {
+    transform: scale(1.03);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+.radar-area-grow {
+  transform: scale(0.04);
+  opacity: 0;
+}
+
+.radar-area-grow.is-visible {
+  animation: radarCenterBloom 0.92s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+/* Interactive Architecture Phase Pills & Crisp Spotlight Dimming */
+.model-arch-phase-pill {
+  cursor: pointer;
+}
+
+.model-arch-phase-pill:hover {
+  border-color: var(--slate-6);
+  color: var(--text-white);
+  background: var(--bg-card-elevated);
+}
+
+.model-arch-phase-pill.active:hover {
+  border-color: var(--coral);
+  color: var(--coral);
+  background: var(--coral-soft);
+}
+
+.model-arch-svg.is-visible .arch-node {
+  transition: opacity 0.32s ease, transform 0.32s ease;
+}
+
+.model-arch-svg.is-visible .arch-node.is-dimmed {
+  opacity: 0.44;
+}
+
+.model-arch-svg.is-visible .arch-node.is-spotlight {
+  opacity: 1;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .ambient-halo,
   .hero-anim,
@@ -4472,6 +4616,7 @@ html.light {
   .live-pulse-dot,
   .sparkline-draw,
   .spark-beacon,
+  .radar-area-grow,
   .radar-sweep-arm,
   .radar-redline-pulse,
   .timeline-draw-path,
@@ -4492,13 +4637,13 @@ html.light {
   }
 
   .landing-reveal,
-  .landing-reveal .agenda-stagger,
-  .arch-node {
+  .landing-reveal .agenda-stagger {
     opacity: 1 !important;
     transform: none !important;
     transition: none !important;
   }
 }
+
 
 
 
