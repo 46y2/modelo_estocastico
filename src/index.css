@@ -4084,10 +4084,391 @@ html.light .param-propose-btn:hover {
   animation: pmPulseBand 2.8s ease-in-out infinite;
 }
 
+/* ==========================================================================
+   FUTURIST-IQ INSPIRED EDITORIAL LAYER + UNIFIED 46 & 2 GLASS-HAIRLINE SYSTEM
+   Cohesive across Landing & Model Pages (.hud-panel / .hud-glass)
+   ========================================================================== */
+
+:root {
+  --bg-glass-surface: linear-gradient(160deg, rgba(13, 22, 28, 0.86), rgba(9, 16, 21, 0.66));
+  --spotlight-ice: rgba(137, 194, 217, 0.11);
+  --spotlight-coral: rgba(255, 75, 62, 0.1);
+  --hero-brand-grad: linear-gradient(100deg, #89C2D9 0%, #D9EEF7 46%, #FF4B3E 100%);
+  --kpi-brand-grad: linear-gradient(110deg, #F4F6F8 0%, #89C2D9 100%);
+  --emerald-accent: #4FD1A5;
+}
+
+html.light {
+  --bg-glass-surface: linear-gradient(160deg, rgba(255, 255, 255, 0.93), rgba(242, 245, 247, 0.8));
+  --spotlight-ice: rgba(29, 75, 97, 0.08);
+  --spotlight-coral: rgba(230, 62, 49, 0.07);
+  --hero-brand-grad: linear-gradient(100deg, #153E52 0%, #2F5E76 52%, #E63E31 100%);
+  --kpi-brand-grad: linear-gradient(110deg, #0D161C 0%, #1D4B61 100%);
+  --emerald-accent: #059669;
+}
+
+/* Fixed Full-Viewport Volumetric Neural Network Backdrop on Landing */
+#heroGlobeCanvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 0;
+  pointer-events: none;
+}
+
+.landing-stage {
+  position: relative;
+  z-index: 1;
+}
+
+.landing-editorial-band {
+  border-top: 1px solid var(--border-hairline);
+}
+
+/* Shared Glass-Hairline Surface (Landing Cards + Model .hud-panel cohesion) */
+.hud-glass {
+  position: relative;
+  background: var(--bg-glass-surface);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border: 1px solid var(--border-hairline);
+  border-radius: 14px;
+  box-shadow: var(--shadow-card);
+  overflow: hidden;
+  transition:
+    transform 0.34s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.34s ease,
+    box-shadow 0.34s ease;
+}
+
+.hud-glass::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    420px circle at var(--mx, 50%) var(--my, 50%),
+    var(--spotlight-ice),
+    transparent 62%
+  );
+  opacity: 0;
+  transition: opacity 0.35s ease;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.hud-glass.active::before {
+  background: radial-gradient(
+    420px circle at var(--mx, 50%) var(--my, 50%),
+    var(--spotlight-coral),
+    transparent 62%
+  );
+}
+
+.hud-glass > * {
+  position: relative;
+  z-index: 1;
+}
+
+.hud-glass:hover::before {
+  opacity: 1;
+}
+
+/* Harmonize Model Pages .hud-panel & Landing Shells with same glass-hairline DNA */
+.hud-panel,
+.radar-shell,
+.model-arch-shell {
+  background: var(--bg-glass-surface);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border-radius: 14px;
+}
+
+/* Subtle Corner Technical Registration Crosshairs */
+.crosshair-corner {
+  position: absolute;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 1;
+  color: var(--text-muted);
+  opacity: 0.44;
+  pointer-events: none;
+  user-select: none;
+  z-index: 2;
+}
+
+.crosshair-tl { top: 10px; left: 12px; }
+.crosshair-tr { top: 10px; right: 12px; }
+.crosshair-bl { bottom: 10px; left: 12px; }
+.crosshair-br { bottom: 10px; right: 12px; }
+
+/* Editorial Hero Scale + Split-Line Masked Headline Reveal */
+.hero.hero-editorial {
+  min-height: auto;
+  display: block;
+  padding-top: clamp(7.2rem, 13vh, 9.6rem);
+  padding-bottom: clamp(3.5rem, 6vh, 5.4rem);
+  border-bottom: none;
+  overflow: visible;
+}
+
+.hero-editorial-header {
+  max-width: 900px;
+}
+
+.hero-headline.hero-headline-editorial {
+  font-size: clamp(3.2rem, 6.8vw, 6.1rem);
+  line-height: 0.93;
+  letter-spacing: 0.02em;
+  margin-bottom: 1.35rem;
+}
+
+.split-line-mask {
+  display: block;
+  overflow: clip;
+  padding-bottom: 0.04em;
+}
+
+.split-line-inner {
+  display: inline-block;
+  transform: translateY(108%);
+  opacity: 0;
+  animation: splitLineReveal 0.85s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.split-d1 { animation-delay: 0.06s; }
+.split-d2 { animation-delay: 0.18s; }
+
+@keyframes splitLineReveal {
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+.hero-gradient-text {
+  background: var(--hero-brand-grad);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  text-shadow: none;
+}
+
+.kpi-gradient-num {
+  background: var(--kpi-brand-grad);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* Flagship Asymmetric Showcase Card (1.2fr Causal Proof / 1fr 2x3 KPI Matrix) */
+.hero-flagship-card {
+  margin-top: clamp(2.8rem, 5vh, 4rem);
+  padding: clamp(1.5rem, 3vw, 2.4rem);
+}
+
+.hero-flagship-card:hover {
+  transform: translateY(-3px);
+  border-color: var(--border-strong);
+}
+
+.hero-flagship-grid {
+  display: grid;
+  grid-template-columns: 1.22fr 1fr;
+  gap: clamp(1.6rem, 3.6vw, 3rem);
+  align-items: center;
+}
+
+@media (max-width: 960px) {
+  .hero-flagship-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.hero-flagship-proof {
+  display: flex;
+  flex-direction: column;
+  gap: 1.15rem;
+  min-width: 0;
+}
+
+.hero-flagship-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--coral);
+}
+
+.hero-flagship-title {
+  font-size: clamp(1.9rem, 3.2vw, 2.75rem);
+  line-height: 0.98;
+  color: var(--text-white);
+  margin: 0;
+}
+
+.hero-flagship-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  font-size: 0.88rem;
+  line-height: 1.55;
+  color: var(--text-silver);
+}
+
+.hero-flagship-list li {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.65rem;
+}
+
+.hero-flagship-list strong {
+  color: var(--text-white);
+  font-weight: 600;
+}
+
+.flag-arrow {
+  font-family: var(--font-mono);
+  font-weight: 700;
+  flex-shrink: 0;
+  margin-top: 0.05rem;
+}
+
+.flag-arrow.ice { color: var(--slate-6); }
+.flag-arrow.coral { color: var(--coral); }
+.flag-arrow.emerald { color: var(--emerald-accent); }
+
+.hero-flagship-sources {
+  padding-top: 0.95rem;
+  border-top: 1px solid var(--border-hairline);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.66rem;
+  letter-spacing: 0.08em;
+  color: var(--text-muted);
+}
+
+.hero-flagship-sources .src-label {
+  color: var(--slate-6);
+  font-weight: 700;
+}
+
+.hero-flagship-matrix {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.85rem;
+}
+
+@media (max-width: 480px) {
+  .hero-flagship-matrix {
+    grid-template-columns: 1fr;
+  }
+}
+
+.flagship-metric-tile {
+  background: var(--bg-inset);
+  border: 1px solid var(--border-hairline);
+  border-radius: 12px;
+  padding: 0.95rem 1.05rem;
+  transition: border-color 0.25s ease;
+}
+
+.flagship-metric-tile:hover {
+  border-color: var(--border-strong);
+}
+
+.flagship-metric-val {
+  font-family: var(--font-display);
+  font-size: clamp(2rem, 2.8vw, 2.55rem);
+  line-height: 0.96;
+  letter-spacing: 0.02em;
+  color: var(--text-white);
+}
+
+.flagship-metric-val.coral {
+  color: var(--coral);
+}
+
+.flagship-metric-val.emerald {
+  color: var(--emerald-accent);
+}
+
+.flagship-metric-lbl {
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  margin-top: 0.35rem;
+}
+
+/* Minimal Right-Edge Section Telemetry Rail */
+.landing-telemetry-rail {
+  position: fixed;
+  right: 18px;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 30;
+  display: none;
+  flex-direction: column;
+  gap: 14px;
+  align-items: flex-end;
+}
+
+@media (min-width: 1320px) {
+  .landing-telemetry-rail {
+    display: flex;
+  }
+}
+
+.landing-rail-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: transparent;
+  border: none;
+  padding: 2px 0;
+  font-family: var(--font-mono);
+  font-size: 0.64rem;
+  letter-spacing: 0.14em;
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: color 0.2s ease;
+}
+
+.landing-rail-item:hover {
+  color: var(--text-white);
+}
+
+.landing-rail-tick {
+  width: 14px;
+  height: 1.5px;
+  background: var(--border-strong);
+  transition: width 0.25s ease, background-color 0.25s ease;
+}
+
+.landing-rail-item.active {
+  color: var(--coral);
+}
+
+.landing-rail-item.active .landing-rail-tick {
+  width: 24px;
+  background: var(--coral);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .ambient-halo,
   .hero-anim,
   .hero-card-anim,
+  .split-line-inner,
   .live-pulse-dot,
   .sparkline-draw,
   .spark-beacon,
@@ -4118,5 +4499,6 @@ html.light .param-propose-btn:hover {
     transition: none !important;
   }
 }
+
 
 

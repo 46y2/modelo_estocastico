@@ -187,6 +187,52 @@ export default function App() {
   const heroKpi2 = useCountUp(94.8, { durationMs: 1250, active: isLandingVisible, decimals: 1 });
   const heroKpi3 = useCountUp(clients.length, { durationMs: 900, active: isLandingVisible, decimals: 0 });
   const agendaReveal = useInViewOnce<HTMLElement>(0.12);
+  const [activeRailSection, setActiveRailSection] = useState<'top' | 'architecture' | 'radar' | 'engine'>('top');
+
+  useEffect(() => {
+    if (!isLandingVisible) return;
+    const ids: ('top' | 'architecture' | 'radar' | 'engine')[] = [
+      'top',
+      'architecture',
+      'radar',
+      'engine',
+    ];
+    const observer = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting && ids.includes(entry.target.id as 'top')) {
+            setActiveRailSection(entry.target.id as 'top' | 'architecture' | 'radar' | 'engine');
+          }
+        });
+      },
+      { threshold: 0.3 }
+    );
+    ids.forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) observer.observe(el);
+    });
+    return () => observer.disconnect();
+  }, [isLandingVisible]);
+
+  useEffect(() => {
+    const onPointerMove = (e: PointerEvent) => {
+      const cards = document.querySelectorAll<HTMLElement>('.hud-glass');
+      cards.forEach((card) => {
+        const rect = card.getBoundingClientRect();
+        if (
+          e.clientX >= rect.left - 80 &&
+          e.clientX <= rect.right + 80 &&
+          e.clientY >= rect.top - 80 &&
+          e.clientY <= rect.bottom + 80
+        ) {
+          card.style.setProperty('--mx', `${e.clientX - rect.left}px`);
+          card.style.setProperty('--my', `${e.clientY - rect.top}px`);
+        }
+      });
+    };
+    window.addEventListener('pointermove', onPointerMove, { passive: true });
+    return () => window.removeEventListener('pointermove', onPointerMove);
+  }, []);
 
   useEffect(() => {
     checkedIntakeRef.current = checkedIntakeByClient;
@@ -1238,226 +1284,306 @@ export default function App() {
          ==================================================================== */}
       {activePage === 'landing' && (
         <>
-          {/* HERO SECTION */}
-          <section id="top" className="hero">
-            <HeroGlobeCanvas theme={theme} />
+          {/* FIXED VOLUMETRIC 3D NEURAL NETWORK BACKDROP (CALIBRATED 70% LUMINANCE) */}
+          <HeroGlobeCanvas theme={theme} />
 
-            <div className="site-container hero-grid">
-              <div className="hero-content">
-                <div className="hero-kicker hero-anim hero-anim-1">{t.heroBadge}</div>
+          {/* MINIMAL RIGHT-EDGE SECTION TELEMETRY RAIL (DESKTOP >= 1320px) */}
+          <aside className="landing-telemetry-rail" aria-label="Landing Sections">
+            {(
+              [
+                { id: 'top', num: '00', lbl: lang === 'es' ? 'Inicio' : 'Top' },
+                { id: 'architecture', num: '01', lbl: lang === 'es' ? 'Pilares' : 'Pillars' },
+                { id: 'radar', num: '02', lbl: 'Radar' },
+                { id: 'engine', num: '03', lbl: lang === 'es' ? 'Arquitectura' : 'Architecture' },
+              ] as const
+            ).map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                className={`landing-rail-item ${activeRailSection === item.id ? 'active' : ''}`}
+                title={item.lbl}
+                onClick={() =>
+                  document.getElementById(item.id)?.scrollIntoView({ behavior: 'smooth' })
+                }
+              >
+                <span>{item.num}</span>
+                <span className="landing-rail-tick" />
+              </button>
+            ))}
+          </aside>
 
-                <h1 className="hero-headline hero-anim hero-anim-2">
-                  {t.heroHeadlinePre}
-                  <span className="coral">{t.heroHeadlineHighlight}</span>
-                  {t.heroHeadlinePost}
-                </h1>
+          <div className="landing-stage">
+            {/* HERO SECTION — EDITORIAL SCALE + FLAGSHIP SHOWCASE CARD */}
+            <section id="top" className="hero hero-editorial">
+              <div className="site-container">
+                <div className="hero-editorial-header">
+                  <div className="hero-kicker hero-anim hero-anim-1">{t.heroBadge}</div>
 
-                <p className="hero-sub hero-anim hero-anim-3">{t.heroSub}</p>
-
-                <div className="hero-cta-row hero-anim hero-anim-4">
-                  <button
-                    type="button"
-                    className="btn-primary"
-                    onClick={() => navigateTo('process')}
-                  >
-                    {lang === 'es' ? 'Arquitectura de Proceso (6 Pasos)' : 'Process Architecture (6 Steps)'}
-                    <ArrowUpRight size={15} />
-                  </button>
-                  <button
-                    type="button"
-                    className="btn-outline"
-                    onClick={() => navigateTo('data')}
-                  >
-                    {t.heroBtnSecondary}
-                  </button>
-                </div>
-              </div>
-
-              <div className="hero-telemetry-stack">
-                <div className="telemetry-card coral-accent hero-card-anim hero-card-anim-1">
-                  <div className="telemetry-top">
-                    <span>{t.kpi1Label}</span>
-                    <span className="telemetry-live-tag">
-                      <span className="live-pulse-dot" aria-hidden="true" />
-                      Q4 // AUDIT
+                  <h1 className="hero-headline hero-headline-editorial">
+                    <span className="split-line-mask">
+                      <span className="split-line-inner split-d1">
+                        {lang === 'es' ? 'DECISIONES ESTOCÁSTICAS,' : 'STOCHASTIC DECISIONS,'}
+                      </span>
                     </span>
-                  </div>
-                  <div className="telemetry-main">
-                    <div className="telemetry-val">+{heroKpi1.toFixed(1)}%</div>
-                    <div className="telemetry-delta">{t.kpi1Delta}</div>
-                  </div>
-                  <svg className="telemetry-spark" viewBox="0 0 240 28" preserveAspectRatio="none">
-                    <path
-                      d="M0 24 L40 21 L80 22 L120 15 L160 13 L200 7 L240 3"
-                      fill="none"
-                      stroke="#FF4B3E"
-                      strokeWidth="2.2"
-                      pathLength={100}
-                      className="sparkline-draw sparkline-delay-1"
-                    />
-                    <circle cx="240" cy="3" r="6" fill="rgba(255, 75, 62, 0.32)" className="spark-beacon" style={{ transformOrigin: '240px 3px' }} />
-                    <circle cx="240" cy="3" r="3.5" fill="var(--text-white)" />
-                  </svg>
-                </div>
+                    <span className="split-line-mask">
+                      <span className="split-line-inner split-d2 hero-gradient-text">
+                        {lang === 'es' ? 'NO SUPUESTOS EN LÁMINAS.' : 'NOT SLIDEWARE ASSUMPTIONS.'}
+                      </span>
+                    </span>
+                  </h1>
 
-                <div className="telemetry-card hero-card-anim hero-card-anim-2">
-                  <div className="telemetry-top">
-                    <span>{t.kpi2Label}</span>
-                    <span>MONTE CARLO</span>
-                  </div>
-                  <div className="telemetry-main">
-                    <div className="telemetry-val">{heroKpi2.toFixed(1)}%</div>
-                    <div className="telemetry-delta">{t.kpi2Delta}</div>
-                  </div>
-                  <svg className="telemetry-spark" viewBox="0 0 240 28" preserveAspectRatio="none">
-                    <path
-                      d="M0 20 L40 18 L80 14 L120 15 L160 9 L200 8 L240 5"
-                      fill="none"
-                      stroke="var(--chart-poly-stroke)"
-                      strokeWidth="2.2"
-                      pathLength={100}
-                      className="sparkline-draw sparkline-delay-2"
-                    />
-                    <circle cx="240" cy="5" r="6" fill="rgba(137, 194, 217, 0.3)" className="spark-beacon" style={{ transformOrigin: '240px 5px' }} />
-                    <circle cx="240" cy="5" r="3.5" fill="var(--text-white)" />
-                  </svg>
-                </div>
+                  <p className="hero-sub hero-anim hero-anim-3">{t.heroSub}</p>
 
-                <div className="telemetry-card hero-card-anim hero-card-anim-3">
-                  <div className="telemetry-top">
-                    <span>{t.kpi3Label}</span>
-                    <span>MULTI-SECTOR</span>
-                  </div>
-                  <div className="telemetry-main">
-                    <div className="telemetry-val">{heroKpi3}</div>
-                    <div className="telemetry-delta">{t.kpi3Delta}</div>
-                  </div>
-                  <svg className="telemetry-spark" viewBox="0 0 240 28" preserveAspectRatio="none">
-                    <path
-                      d="M0 25 L40 23 L80 19 L120 16 L160 11 L200 9 L240 4"
-                      fill="none"
-                      stroke="var(--slate-5)"
-                      strokeWidth="2.2"
-                      pathLength={100}
-                      className="sparkline-draw sparkline-delay-3"
-                    />
-                    <circle cx="240" cy="4" r="6" fill="rgba(255, 75, 62, 0.32)" className="spark-beacon" style={{ transformOrigin: '240px 4px' }} />
-                    <circle cx="240" cy="4" r="3.5" fill="#FF4B3E" />
-                  </svg>
-                </div>
-              </div>
-            </div>
-          </section>
-
-          {/* LANDING SECTION: ARCHITECTURAL AGENDA (01–06) WITH DIRECT PAGE LAUNCHERS */}
-          <section
-            id="architecture"
-            ref={agendaReveal.ref}
-            className={`section-block landing-reveal ${agendaReveal.inView ? 'is-visible' : ''}`}
-          >
-            <div className="ambient-halo" style={{ top: '5%', right: '-150px' }} />
-            <div className="site-container">
-              <div className="section-header-row">
-                <div>
-                  <div className="eyebrow">{t.sec01Eyebrow}</div>
-                  <h2 className="section-title">
-                    {t.sec01TitlePre}
-                    <span className="coral">{t.sec01TitleHighlight}</span>
-                  </h2>
-                  <p className="section-subtitle">{t.sec01Sub}</p>
-                </div>
-              </div>
-
-              <div className="agenda-grid">
-                {agendaPillars.map((pillar, idx) => (
-                  <button
-                    key={pillar.num}
-                    type="button"
-                    className={`agenda-item agenda-stagger ${idx === selectedAgendaIdx ? 'active' : ''}`}
-                    style={{ transitionDelay: `${idx * 55}ms` }}
-                    onClick={() => setSelectedAgendaIdx(idx)}
-                  >
-                    <div className="agenda-num-title">
-                      <div className="agenda-num">{pillar.num}</div>
-                      <h3 className="agenda-title">{pillar.title[lang]}</h3>
-                    </div>
-                    <p className="agenda-desc">{pillar.desc[lang]}</p>
-                  </button>
-                ))}
-              </div>
-
-              <div key={activePillar.num} className="agenda-blueprint-drawer agenda-drawer-swap">
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem', minWidth: 0 }}>
-                  <div>
-                    <div
-                      className="font-mono-tech"
-                      style={{
-                        fontSize: '0.7rem',
-                        letterSpacing: '0.14em',
-                        color: 'var(--coral)',
-                        marginBottom: '0.4rem',
-                      }}
+                  <div className="hero-cta-row hero-anim hero-anim-4">
+                    <button
+                      type="button"
+                      className="btn-primary"
+                      onClick={() => navigateTo('process')}
                     >
-                      {t.blueprintPrefix}
-                      {activePillar.num}
-                    </div>
-                    <h4
-                      className="font-display"
-                      style={{
-                        fontSize: '1.9rem',
-                        color: 'var(--text-white)',
-                        lineHeight: 1,
-                        marginBottom: '0.55rem',
-                      }}
-                    >
-                      {activePillar.title[lang]}
-                    </h4>
-                    <p
-                      style={{
-                        fontSize: '0.92rem',
-                        color: 'var(--text-silver)',
-                        lineHeight: 1.55,
-                        marginBottom: '1rem',
-                      }}
-                    >
-                      {activePillar.deliverable[lang]}
-                    </p>
+                      {lang === 'es'
+                        ? 'Arquitectura de Proceso (6 Pasos)'
+                        : 'Process Architecture (6 Steps)'}
+                      <ArrowUpRight size={15} />
+                    </button>
                     <button
                       type="button"
                       className="btn-outline"
-                      onClick={() => navigateTo(pillarToRoute[activePillar.num] || 'montecarlo')}
+                      onClick={() => navigateTo('data')}
                     >
-                      {lang === 'es' ? 'Abrir Página del Modelo' : 'Open Model Workspace'}
-                      <ArrowUpRight size={14} />
+                      {t.heroBtnSecondary}
                     </button>
                   </div>
-                  <div className="blueprint-kpis">
-                    <div className="blueprint-kpi-card">
-                      <div className="lbl">{activePillar.kpi1.lbl[lang]}</div>
-                      <div className="val">{activePillar.kpi1.val}</div>
+                </div>
+
+                {/* ASYMMETRIC FLAGSHIP SHOWCASE CARD (1.2fr CAUSAL PROOF / 1fr 2x3 KPI MATRIX) */}
+                <div className="hud-glass hero-flagship-card hero-card-anim hero-card-anim-1">
+                  <span className="crosshair-corner crosshair-tl" aria-hidden="true">+</span>
+                  <span className="crosshair-corner crosshair-tr" aria-hidden="true">+</span>
+                  <span className="crosshair-corner crosshair-bl" aria-hidden="true">+</span>
+                  <span className="crosshair-corner crosshair-br" aria-hidden="true">+</span>
+
+                  <div className="hero-flagship-grid">
+                    <div className="hero-flagship-proof">
+                      <div className="hero-flagship-kicker font-mono-tech">
+                        <span className="live-pulse-dot" aria-hidden="true" />
+                        <span>
+                          {lang === 'es'
+                            ? 'MOTOR EJECUTIVO 46 & 2 · EVIDENCIA TRAZABLE'
+                            : '46 & 2 EXECUTIVE ENGINE · TRACEABLE EVIDENCE'}
+                        </span>
+                      </div>
+
+                      <h2 className="hero-flagship-title font-display">
+                        {lang === 'es'
+                          ? 'DEL DATO CRÍTICO AL VAN PROBABILÍSTICO CON CALIBRACIÓN CONTINUA'
+                          : 'FROM CRITICAL SIGNAL TO PROBABILISTIC NPV WITH LIVE CALIBRATION'}
+                      </h2>
+
+                      <ul className="hero-flagship-list">
+                        <li>
+                          <span className="flag-arrow ice" aria-hidden="true">→</span>
+                          <span>
+                            <strong>
+                              {lang === 'es' ? 'Timing de fuga S(t):' : 'Churn timing S(t):'}
+                            </strong>{' '}
+                            {lang === 'es'
+                              ? 'identifica la ventana crítica M2–M4 antes de que impacte EBITDA y flujo de caja.'
+                              : 'pinpoints the critical M2–M4 hazard window before it erodes EBITDA and cash flow.'}
+                          </span>
+                        </li>
+                        <li>
+                          <span className="flag-arrow coral" aria-hidden="true">→</span>
+                          <span>
+                            <strong>
+                              {lang === 'es' ? 'Riesgo real P10 / P50 / P90:' : 'True P10 / P50 / P90 risk:'}
+                            </strong>{' '}
+                            {lang === 'es'
+                              ? '10,000 trayectorias estocásticas en vez de promedios deterministas optimistas.'
+                              : '10,000 stochastic trajectories instead of fragile single-point averages.'}
+                          </span>
+                        </li>
+                        <li>
+                          <span className="flag-arrow emerald" aria-hidden="true">→</span>
+                          <span>
+                            <strong>
+                              {lang === 'es' ? 'Recalibración Bayesiana:' : 'Bayesian recalibration:'}
+                            </strong>{' '}
+                            {lang === 'es'
+                              ? 'cada encuesta u ola de campo reduce el intervalo de credibilidad IC 95%.'
+                              : 'every field survey wave tightens the 95% credibility interval continuously.'}
+                          </span>
+                        </li>
+                      </ul>
+
+                      <div className="hero-flagship-sources font-mono-tech">
+                        <span className="src-label">
+                          {lang === 'es' ? 'FUENTES //' : 'SOURCES //'}
+                        </span>
+                        <span>ERP &amp; FINANZAS</span>
+                        <span>·</span>
+                        <span>CRM &amp; COHORTES</span>
+                        <span>·</span>
+                        <span>{lang === 'es' ? 'ENCUESTAS CAMPO' : 'FIELD SURVEYS'}</span>
+                        <span>·</span>
+                        <span>MONTE CARLO</span>
+                        <span>·</span>
+                        <span>BAYES</span>
+                      </div>
                     </div>
-                    <div className="blueprint-kpi-card">
-                      <div className="lbl">{activePillar.kpi2.lbl[lang]}</div>
-                      <div className="val" style={{ color: 'var(--coral)' }}>
-                        {activePillar.kpi2.val}
+
+                    <div className="hero-flagship-matrix">
+                      <div className="flagship-metric-tile">
+                        <div className="flagship-metric-val kpi-gradient-num">
+                          +{heroKpi1.toFixed(1)}%
+                        </div>
+                        <div className="flagship-metric-lbl">{t.kpi1Label}</div>
+                      </div>
+                      <div className="flagship-metric-tile">
+                        <div className="flagship-metric-val coral">
+                          {heroKpi2.toFixed(1)}%
+                        </div>
+                        <div className="flagship-metric-lbl">{t.kpi2Label}</div>
+                      </div>
+                      <div className="flagship-metric-tile">
+                        <div className="flagship-metric-val kpi-gradient-num">10,000</div>
+                        <div className="flagship-metric-lbl">
+                          {lang === 'es' ? 'TRAYECTORIAS MC' : 'MC TRAJECTORIES'}
+                        </div>
+                      </div>
+                      <div className="flagship-metric-tile">
+                        <div className="flagship-metric-val emerald">−58%</div>
+                        <div className="flagship-metric-lbl">
+                          {lang === 'es' ? 'REDUCCIÓN IC 95%' : '95% CrI NARROWING'}
+                        </div>
+                      </div>
+                      <div className="flagship-metric-tile">
+                        <div className="flagship-metric-val kpi-gradient-num">{heroKpi3}</div>
+                        <div className="flagship-metric-lbl">{t.kpi3Label}</div>
+                      </div>
+                      <div className="flagship-metric-tile">
+                        <div className="flagship-metric-val kpi-gradient-num">ρ &lt; 0.85</div>
+                        <div className="flagship-metric-lbl">
+                          {lang === 'es' ? 'CAPACIDAD COLAS' : 'QUEUE CAPACITY'}
+                        </div>
                       </div>
                     </div>
                   </div>
                 </div>
-                <PillarMotionChart pillarNum={activePillar.num} lang={lang} theme={theme} />
               </div>
-            </div>
-          </section>
+            </section>
 
-          {/* LANDING SECTION: STRATEGIC & FINANCIAL RADAR */}
-          <RadarSection
-            lang={lang}
-            onShowTooltip={showTooltip}
-            onHideTooltip={hideTooltip}
-          />
+            {/* LANDING SECTION: ARCHITECTURAL AGENDA (01–06) WITH DIRECT PAGE LAUNCHERS */}
+            <section
+              id="architecture"
+              ref={agendaReveal.ref}
+              className={`section-block landing-editorial-band landing-reveal ${agendaReveal.inView ? 'is-visible' : ''}`}
+            >
+              <div className="ambient-halo" style={{ top: '5%', right: '-150px' }} />
+              <div className="site-container">
+                <div className="section-header-row">
+                  <div>
+                    <div className="eyebrow">{t.sec01Eyebrow}</div>
+                    <h2 className="section-title">
+                      {t.sec01TitlePre}
+                      <span className="coral">{t.sec01TitleHighlight}</span>
+                    </h2>
+                    <p className="section-subtitle">{t.sec01Sub}</p>
+                  </div>
+                </div>
 
-          {/* LANDING SECTION: 46 & 2 INSTITUTIONAL STOCHASTIC ARCHITECTURE DIAGRAM */}
-          <NeuralEngineSection lang={lang} theme={theme} />
+                <div className="agenda-grid">
+                  {agendaPillars.map((pillar, idx) => (
+                    <button
+                      key={pillar.num}
+                      type="button"
+                      className={`agenda-item hud-glass agenda-stagger ${idx === selectedAgendaIdx ? 'active' : ''}`}
+                      style={{ transitionDelay: `${idx * 55}ms` }}
+                      onClick={() => setSelectedAgendaIdx(idx)}
+                    >
+                      <div className="agenda-num-title">
+                        <div className="agenda-num">{pillar.num}</div>
+                        <h3 className="agenda-title">{pillar.title[lang]}</h3>
+                      </div>
+                      <p className="agenda-desc">{pillar.desc[lang]}</p>
+                    </button>
+                  ))}
+                </div>
+
+                <div key={activePillar.num} className="agenda-blueprint-drawer hud-glass agenda-drawer-swap">
+                  <span className="crosshair-corner crosshair-tl" aria-hidden="true">+</span>
+                  <span className="crosshair-corner crosshair-tr" aria-hidden="true">+</span>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem', minWidth: 0 }}>
+                    <div>
+                      <div
+                        className="font-mono-tech"
+                        style={{
+                          fontSize: '0.7rem',
+                          letterSpacing: '0.14em',
+                          color: 'var(--coral)',
+                          marginBottom: '0.4rem',
+                        }}
+                      >
+                        {t.blueprintPrefix}
+                        {activePillar.num}
+                      </div>
+                      <h4
+                        className="font-display"
+                        style={{
+                          fontSize: '1.9rem',
+                          color: 'var(--text-white)',
+                          lineHeight: 1,
+                          marginBottom: '0.55rem',
+                        }}
+                      >
+                        {activePillar.title[lang]}
+                      </h4>
+                      <p
+                        style={{
+                          fontSize: '0.92rem',
+                          color: 'var(--text-silver)',
+                          lineHeight: 1.55,
+                          marginBottom: '1rem',
+                        }}
+                      >
+                        {activePillar.deliverable[lang]}
+                      </p>
+                      <button
+                        type="button"
+                        className="btn-outline"
+                        onClick={() => navigateTo(pillarToRoute[activePillar.num] || 'montecarlo')}
+                      >
+                        {lang === 'es' ? 'Abrir Página del Modelo' : 'Open Model Workspace'}
+                        <ArrowUpRight size={14} />
+                      </button>
+                    </div>
+                    <div className="blueprint-kpis">
+                      <div className="blueprint-kpi-card">
+                        <div className="lbl">{activePillar.kpi1.lbl[lang]}</div>
+                        <div className="val">{activePillar.kpi1.val}</div>
+                      </div>
+                      <div className="blueprint-kpi-card">
+                        <div className="lbl">{activePillar.kpi2.lbl[lang]}</div>
+                        <div className="val" style={{ color: 'var(--coral)' }}>
+                          {activePillar.kpi2.val}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                  <PillarMotionChart pillarNum={activePillar.num} lang={lang} theme={theme} />
+                </div>
+              </div>
+            </section>
+
+            {/* LANDING SECTION: STRATEGIC & FINANCIAL RADAR */}
+            <RadarSection
+              lang={lang}
+              onShowTooltip={showTooltip}
+              onHideTooltip={hideTooltip}
+            />
+
+            {/* LANDING SECTION: 46 & 2 INSTITUTIONAL STOCHASTIC ARCHITECTURE DIAGRAM */}
+            <NeuralEngineSection lang={lang} theme={theme} />
+          </div>
         </>
       )}
 
